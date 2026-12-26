@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { command, isNoise } from "./browsers.ts";
@@ -236,6 +238,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         await check();
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Settings" }).click();
+        await page.getByText("About", { exact: true }).click();
+        await check();
+        await page.goto("/");
+        await expect(page.getByRole("link", { name: "Beepette on GitHub" })).toBeVisible();
         await check();
     });
 }
@@ -311,4 +317,39 @@ test("sending a poll leaves an unfinished draft on its network after the default
     await expect(page.getByRole("textbox", { name: /Message Nadia Haddad on WhatsApp/ })).toHaveValue("Still writing");
     await box(page).fill("");
     await expect(page.getByRole("button", { name: /^Send on Signal/ })).toBeVisible();
+});
+
+test("project links use the build revision and open safely from the keyboard", async ({ page }) => {
+    const repo = "https://github.com/astiskala/beepette";
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://beepette.app/");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    const about = dialog.getByText("About", { exact: true });
+    await about.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toContainText("Beepette " + version);
+    const check = async (name: string, path: string) => {
+        const link = page.getByRole("link", { name, exact: true });
+        await expect(link).toBeFocused();
+        await expect(link).toHaveAttribute("href", repo + path);
+        await expect(link).toHaveAttribute("target", "_blank");
+        await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+        await expect(link).toHaveAttribute("title", /new tab/);
+    };
+    await page.keyboard.press("Tab");
+    await check("Commit " + sha.slice(0, 8), "/commit/" + sha);
+    for (const [label, path] of [
+        ["View source on GitHub", ""],
+        ["Report an issue", "/issues/new"],
+        ["Licence", "/blob/main/LICENSE"],
+    ] as const) {
+        await page.keyboard.press("Tab");
+        await check(label, path);
+    }
+    await page.goto("/");
+    await page.getByRole("link", { name: "Beeper's terms" }).focus();
+    await page.keyboard.press("Tab");
+    await check("Beepette on GitHub", "");
 });

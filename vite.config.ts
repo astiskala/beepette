@@ -1,9 +1,25 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string; repository: { url: string } };
+
+/** Source archives may have no Git history. Never turn an unchecked environment value into a link. */
+function revision(): string | null {
+    try {
+        return execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+    } catch {
+        const sha = process.env.CF_PAGES_COMMIT_SHA ?? process.env.GITHUB_SHA;
+        return sha && /^[a-f0-9]{40}$/.test(sha) ? sha : null;
+    }
+}
 
 const BEEPER = "https://matrix.beeper.com";
 const HOMESERVER = process.env.BEEPETTE_HOMESERVER ?? BEEPER;
@@ -46,6 +62,9 @@ const offline = (): Plugin => ({
             worker.code = worker.code
                 .replaceAll("__FILES__", JSON.stringify(["/", ...[...built, ...still].map((name) => `/${name}`)]))
                 .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
+            // Cloudflare reads this file at deploy time. It has no public URL for the offline cache.
+            const rules = Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`);
+            this.emitFile({ type: "asset", fileName: "_headers", source: ["/*", ...rules, ""].join("\n") });
         },
     },
 });
@@ -54,7 +73,14 @@ export default defineConfig({
     // The app has one page, so any other address is a mistake and not another way in.
     appType: "mpa",
     preview: { headers: HEADERS },
-    define: { __HOMESERVER__: JSON.stringify(HOMESERVER) },
+    define: {
+        __PROJECT__: JSON.stringify({
+            version: pkg.version,
+            repository: pkg.repository.url.replace(/^git\+|\.git$/g, ""),
+            sha: revision(),
+        }),
+        __HOMESERVER__: JSON.stringify(HOMESERVER),
+    },
     optimizeDeps: { exclude: ["@matrix-org/matrix-sdk-crypto-wasm"] },
     build: { target: "es2024" },
     plugins: [

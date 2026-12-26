@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { activity, newlyActive, worthAlert } from "../domain/alerts.ts";
-import { unreadTotals, type Conversation } from "../domain/inbox.ts";
+import type { Conversation } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { useSnapshot, useSource, type Inbox } from "./data.ts";
 import { useUi } from "./state.ts";
@@ -27,7 +27,7 @@ function show(title: string, body: string, tag: string, onClick: () => void): vo
 const allowed = (): boolean =>
     useUi.getState().alerts !== "off" && "Notification" in window && Notification.permission === "granted";
 
-/** Notifies about new messages while the page is open but not in front, and keeps the count in the tab title. */
+/** Notifies about new messages while the page is open but not in front. */
 export function useAlerts(inbox: Inbox): void {
     const source = useSource();
     const live = useSnapshot().status.kind === "live";
@@ -41,8 +41,6 @@ export function useAlerts(inbox: Inbox): void {
     }, []);
     useEffect(() => {
         latest.current = inbox;
-        const count = unreadTotals(inbox.all).all;
-        document.title = count ? `(${count}) Beepette` : "Beepette";
         if (!live) return;
         const fresh = seen.current ? newlyActive(seen.current.at, inbox.all, seen.current.since) : [];
         // Messages from before the page was ready are not news.

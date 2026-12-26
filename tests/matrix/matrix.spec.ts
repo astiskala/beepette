@@ -506,7 +506,7 @@ test("notifies about new messages only while another window is in front", async 
     const shown = () => page.evaluate(() => (window as unknown as { shown: string[] }).shown);
     await say(world.friend, world.chats.basic, "Are you there?");
     await expect.poll(shown).toEqual(["Farid: Are you there?"]);
-    await expect(page).toHaveTitle(/^\(\d+\) Beepette$/);
+    await expect(page).toHaveTitle("Beepette · Web client for Beeper");
     await page.evaluate(() => (document.hasFocus = () => true));
     await say(world.friend, world.chats.basic, "Hello?");
     await expect(row(world.chats.basic)).toContainText("Hello?");

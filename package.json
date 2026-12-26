@@ -4,7 +4,7 @@
     "private": true,
     "description": "Independent web client for Beeper. Not affiliated with Beeper.",
     "license": "AGPL-3.0-only",
-    "homepage": "https://github.com/astiskala/beepette#readme",
+    "homepage": "https://beepette.app",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/astiskala/beepette.git"

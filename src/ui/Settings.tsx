@@ -1,3 +1,4 @@
+import { About } from "./About.tsx";
 import { useState } from "react";
 import { LIST } from "./layout.ts";
 import { LockSetting } from "./LockSetting.tsx";
@@ -88,7 +89,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
     const set = useUi((s) => s.set);
     return (
         <Modal label="Settings" onClose={onClose} className="my-auto w-[min(28rem,calc(100vw-2rem))]">
-            <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 max-[490px]:p-4">
+            <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 max-[490px]:px-4 max-[490px]:py-2">
                 <h2 className="text-title font-semibold">Settings</h2>
                 <Notifications />
                 <label className="mt-3 flex min-h-6 items-center gap-2 text-sm font-medium">
@@ -116,6 +117,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                 <ListWidth />
                 <LockSetting />
                 <Report />
+                <About />
                 <SignOut>
                     <button
                         type="button"

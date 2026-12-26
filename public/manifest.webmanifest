@@ -1,7 +1,7 @@
 {
     "name": "Beepette",
     "short_name": "Beepette",
-    "description": "An unofficial client for your Beeper chats",
+    "description": "An independent web client for Beeper. Browse your chats in one keyboard-friendly inbox or try the demo without an account.",
     "id": "/",
     "start_url": "/",
     "scope": "/",

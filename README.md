@@ -1,5 +1,11 @@
 # Beepette
 
+**[Launch Beepette](https://beepette.app)** · **[Try the demo](https://beepette.app/?demo)**
+
+[![Website status](https://img.shields.io/website?url=https%3A%2F%2Fbeepette.app&label=deployment)](https://beepette.app)
+[![CI](https://github.com/astiskala/beepette/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/astiskala/beepette/actions/workflows/check.yml)
+[![Licence: AGPL v3](https://img.shields.io/badge/licence-AGPL--3.0-8a2a63)](LICENSE)
+
 Beepette is a desktop-style web client for [Beeper](https://www.beeper.com). It puts your WhatsApp, Signal, Telegram and other chats in one keyboard-friendly inbox, and talks directly to Beeper's servers from your browser.
 
 Beepette is an independent, unofficial project. It is not made, endorsed or supported by Beeper.
@@ -20,7 +26,11 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 
 What you can do in a chat depends on its network. Beepette only offers what the network says it supports.
 
-## Quick start
+## Use the hosted app
+
+Open [Beepette](https://beepette.app) in your browser. No installation is needed. The [demo](https://beepette.app/?demo) uses invented chats and needs no account.
+
+## Self-host
 
 You need [Node.js](https://nodejs.org) 24.15 or newer.
 
@@ -33,9 +43,11 @@ npm start
 
 To look around without an account, open <http://127.0.0.1:5180/?demo>. Everything in the demo is invented, and nothing leaves your browser.
 
-To use your own chats:
+For a static host, run `npm run build` from a Git checkout and serve `dist/` at the root of an HTTPS origin. Cloudflare Workers Static Assets reads the generated `dist/_headers` file. On other hosts, configure the same [security headers](vite.config.ts) on every response. Settings → About identifies the build by its package version and Git revision.
 
-1. Open <http://127.0.0.1:5180> and sign in with your Beeper username and password.
+## Sign in
+
+1. Open the hosted app or your own copy (<http://127.0.0.1:5180> for local use) and sign in with your Beeper username and password.
 2. Press **Verify** and enter your recovery key. This lets the browser read encrypted messages. You can't send or change anything before it.
 
 Opening a chat marks it as read, and people may see when you're typing, as in Beeper's free plan.
@@ -77,5 +89,7 @@ Much of Beepette was written with AI coding assistants, directed by its maintain
 ## Licence
 
 Beepette is licensed under the [GNU Affero General Public License, version 3](LICENSE).
+
+The GitHub mark comes from [Octicons](https://github.com/primer/octicons) ([MIT](docs/octicons-LICENSE)).
 
 Network names and logos belong to their owners, and only show which service a chat belongs to. Most logos come from [Simple Icons](https://github.com/simple-icons/simple-icons/tree/16.41.0) (CC0). LinkedIn and Slack are recoloured from [Font Awesome Free](https://fontawesome.com/license/free) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The [Google Messages icon](<https://commons.wikimedia.org/wiki/File:Google_Messages_icon_(2022).svg>) is Google's, from Wikimedia Commons, which lists it as public domain. The FLOE test file is Snowflake Labs’ [Go test vector](https://github.com/Snowflake-Labs/floe-specification/blob/main/kats/go_GCM256_IV256_4K_ct.txt), converted from hex to binary ([Apache-2.0](src/matrix/fixtures/LICENSE)).

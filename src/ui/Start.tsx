@@ -1,3 +1,4 @@
+import { GitHub } from "./About.tsx";
 import { KeyRound, X } from "lucide-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Session, Stage } from "../source/source.ts";
@@ -97,6 +98,7 @@ function SignIn({ session }: { session: Session }) {
                 </a>
                 , and you use Beepette at your own risk.
             </p>
+            <GitHub />
         </Screen>
     );
 }
