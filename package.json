@@ -30,7 +30,7 @@
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "test:browser": "playwright test --project=chrome",
-        "test:browsers": "playwright test filter",
+        "test:browsers": "playwright test",
         "test:speed": "SPEED=1 playwright test speed --project=chrome --workers=1",
         "test:matrix:browsers": "playwright test -c playwright.matrix.config.ts",
         "test:matrix": "playwright test -c playwright.matrix.config.ts --project=chrome"

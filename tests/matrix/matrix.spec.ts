@@ -56,7 +56,6 @@ test.beforeAll(async ({ browser }) => {
     page = await context.newPage();
     page.on("pageerror", (e) => !isBroken(e.message) && problems.push(e.message));
     page.on("console", (m) => {
-        if (m.text().startsWith("DBG")) console.log(m.text());
         if (m.type() === "error" && !isBroken(m.text())) problems.push(m.text());
     });
     await page.goto("/");
