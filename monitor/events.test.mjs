@@ -107,6 +107,24 @@ test("counts only builds that the site has served, and mentions the rest once a 
     assert.ok(!s.releases.includes("0123abcd"));
 });
 
+test("blocked inline styles wait for the daily summary, and nothing else does", () => {
+    const s = state();
+    const add = (kind) => {
+        for (let i = 0; i < 20; i++) record(s, { kind, release: "0123abcd" }, i);
+    };
+    probe(s, true, 0);
+    for (const kind of ["style-src/inline", "style-src-elem/inline", "style-src-attr/inline"]) add(kind);
+    assert.deepEqual(s.pending, []);
+    for (const kind of ["style-src-elem/external", "script-src-elem/inline", "img-src/external"]) {
+        s.pending = [];
+        add(kind);
+        assert.ok(s.pending[0].startsWith(kind));
+    }
+    s.pending = [];
+    probe(s, true, 86400000);
+    assert.match(s.pending[0], /20 x style-src-elem\/inline/);
+});
+
 test("a forged report can't silence a real fault", () => {
     const s = state();
     learn(s, "4567cdef");

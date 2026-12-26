@@ -138,6 +138,8 @@ export function record(state, event, now) {
     entry.detail = [kind, release, browser, os].filter(Boolean).join(" | ");
     entry.recent = entry.recent.filter((t) => t > now - 10 * minute).slice(-4);
     entry.recent.push(now);
+    // Browser extensions add styles to any page. The policy has already blocked them, so the daily summary will do.
+    if (/^style-src(-elem|-attr)?\/inline$/.test(kind)) return;
     if (entry.last !== null && now - entry.last < 6 * 60 * minute) {
         entry.since = (entry.since ?? 0) + 1;
         if (entry.since < (entry.next ?? 10)) return;
