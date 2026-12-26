@@ -102,10 +102,14 @@
     .icon-btn {
         @apply grid size-8 shrink-0 place-items-center rounded-md text-soft enabled:hover:bg-hover enabled:hover:text-ink enabled:active:bg-line aria-pressed:bg-tint aria-pressed:text-accent aria-expanded:bg-tint aria-expanded:text-accent;
     }
+    .message-content {
+        grid-column: 2;
+        max-width: min(100%, 34rem, 78cqw);
+    }
     .message-tools {
         --tool: 2rem;
         width: var(--tool);
-        @apply flex shrink-0 self-center;
+        @apply row-start-2 flex self-center;
     }
     .message-tools[data-tools="2"] {
         width: calc(2 * var(--tool));

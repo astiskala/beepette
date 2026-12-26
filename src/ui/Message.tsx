@@ -263,7 +263,7 @@ function Unsent({ m, id }: { m: Message; id: string }) {
 
 /** The sender's picture beside the last message of a run, which opens their menu. */
 const SenderFace = ({ row }: { row: TimelineRow }) => (
-    <span className="w-7 shrink-0">
+    <span className="col-start-1 row-start-2 mr-2 w-7 self-end">
         {row.endsRun && (
             <PersonMenu
                 chatId={row.message.chatId}
@@ -305,30 +305,33 @@ function bubbleOf({ body, mine, replyTo }: Message): string {
     return body.kind === "image" || body.kind === "video" ? `${fill} p-1!` : fill;
 }
 
-/** A message in its bubble, with its sender, status and tools. */
+/** Only the bubble sets the row for the avatar and tools. Names and receipts can wrap independently. */
 function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
     const m = row.message;
     const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;
     return (
         <div
-            className={`flex items-end gap-2 ${m.mine ? "flex-row-reverse" : ""} ${row.startsRun ? "mt-3" : "mt-0.5"}`}
+            className={`grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-3" : "mt-0.5"}`}
         >
             {!m.mine && showSender && <SenderFace row={row} />}
-            <div className={`flex max-w-[min(34rem,78%)] min-w-0 flex-col ${m.mine ? "items-end" : "items-start"}`}>
-                {showSender && row.startsRun && !m.mine && (
-                    <PersonMenu
-                        chatId={m.chatId}
-                        personId={m.senderId}
-                        className="max-w-full truncate px-3 text-sm leading-6 font-semibold text-accent"
-                    >
-                        {m.senderName}
-                    </PersonMenu>
-                )}
-                <div className={`max-w-full rounded-2xl px-3 py-1.5 wrap-anywhere ${bubbleOf(m)}`}>
-                    {m.replyTo && <Quote of={m.replyTo} chatId={m.chatId} />}
-                    <BodyView m={m} can={can} />
-                    <LinkCards m={m} />
-                </div>
+            {showSender && row.startsRun && !m.mine && (
+                <PersonMenu
+                    chatId={m.chatId}
+                    personId={m.senderId}
+                    className="message-content row-start-1 truncate px-3 text-sm leading-6 font-semibold text-accent"
+                >
+                    {m.senderName}
+                </PersonMenu>
+            )}
+            <div
+                data-bubble
+                className={`message-content row-start-2 rounded-2xl px-3 py-1.5 wrap-anywhere ${bubbleOf(m)}`}
+            >
+                {m.replyTo && <Quote of={m.replyTo} chatId={m.chatId} />}
+                <BodyView m={m} can={can} />
+                <LinkCards m={m} />
+            </div>
+            <div className={`message-content row-start-3 flex flex-col ${m.mine ? "items-end" : "items-start"}`}>
                 {!!m.reactions?.length && <Reactions m={m} list={m.reactions} can={can.react} />}
                 {(row.endsRun || needsStatus(m, bad) || !!remindAt) && (
                     <Status m={m} group={showSender} remindAt={remindAt} />

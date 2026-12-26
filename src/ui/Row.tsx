@@ -97,7 +97,10 @@ export const Row = memo(function Row({
                     can={allowed}
                     toolbar={
                         tools > 0 ? (
-                            <span className="message-tools" data-tools={tools}>
+                            <span
+                                className={`message-tools ${m.mine ? "col-start-1 mr-2" : "col-start-3 ml-2"}`}
+                                data-tools={tools}
+                            >
                                 {active && (
                                     <Toolbar
                                         convo={convo}
