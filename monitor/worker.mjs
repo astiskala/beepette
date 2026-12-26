@@ -1,20 +1,27 @@
 import { DurableObject } from "cloudflare:workers";
-import { brief, isKnown, learn, origin, parse, probe, record, releaseOf } from "./events.mjs";
+import { isKnown, learn, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
 
 /** Aggregate only sanitized events. Alarms run without any visitor request attached. */
 export class Incidents extends DurableObject {
-    /** When the site was last asked for its build. Kept in memory: losing it costs one extra request. */
     asked = 0;
+    /**
+     * The build the site serves, asked at most every two seconds and shared by all who wait for it. Every report from
+     * an unknown build gets an answer this fresh, so forged ones can't use up the check that a real one needs.
+     */
+    current(now) {
+        if (!this.lookup || now - this.asked > 2000) {
+            this.asked = now;
+            this.lookup = served().catch(() => undefined);
+        }
+        return this.lookup;
+    }
 
     async update(events, healthy, release) {
         const now = Date.now();
         const store = this.ctx.storage;
         const before = await store.get("counters");
         // A new build can report a fault before the next scheduled check has seen it.
-        if (events.some((e) => !isKnown(before ?? {}, e.release)) && now - this.asked > 30000) {
-            this.asked = now;
-            release = await served().catch(() => undefined);
-        }
+        if (events.some((e) => !isKnown(before ?? {}, e.release))) release = await this.current(now);
         // Read again, because other reports may have been counted meanwhile.
         const state = (await store.get("counters")) ?? { groups: {}, pending: [] };
         learn(state, release);
@@ -33,10 +40,11 @@ export class Incidents extends DurableObject {
         // The site check is our own, so its result never shares a message with reports that anyone can send.
         const outages = (state.outages ?? []).splice(0);
         if (outages.length) console.error("Beepette site check: " + outages.join(" | "));
-        const batch = state.pending.splice(0);
-        if (batch.length) console.error("Beepette unverified reports: " + brief(batch).join(" | "));
+        const batch = take(state);
+        if (batch.length) console.error("Beepette unverified reports: " + batch.join(" | "));
         state.next = Date.now() + 60000;
         await store.put("counters", state);
+        if (state.pending.length) await store.setAlarm(state.next);
     }
 }
 

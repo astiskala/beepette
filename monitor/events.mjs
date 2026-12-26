@@ -157,9 +157,12 @@ export function record(state, event, now) {
     state.pending.push(entry.detail + " | " + entry.recent.length + " in 10 min");
 }
 
-/** At most this many lines, so that a flood of reports can't push the rest out of a message. */
-export function brief(lines) {
-    return lines.length > 20 ? [...lines.slice(0, 20), "and " + (lines.length - 20) + " more"] : lines;
+const urgent = (line) => line.startsWith("script-src");
+const urgentFirst = (a, b) => Number(urgent(b)) - Number(urgent(a));
+
+/** The next lines to send, blocked scripts first. The rest stay queued, so a flood can delay an alert but not drop it. */
+export function take(state) {
+    return state.pending.sort(urgentFirst).splice(0, 20);
 }
 
 /** A daily summary only when there was activity. The five-minute probe detects outages and recovery. */
@@ -169,8 +172,9 @@ export function probe(state, healthy, now) {
     if (today > state.day) {
         const counts = Object.values(state.groups)
             .filter((x) => x.total)
-            .sort((a, b) => b.total - a.total);
-        const lines = brief(counts.map((x) => x.total + " x " + x.detail));
+            .sort((a, b) => urgentFirst(a.detail, b.detail) || b.total - a.total);
+        const lines = counts.slice(0, 20).map((x) => x.total + " x " + x.detail);
+        if (counts.length > 20) lines.push("and " + (counts.length - 20) + " more categories");
         if (state.unknown) lines.push(state.unknown + " x ignored, from builds the site never served");
         if (lines.length)
             state.pending.push("Daily summary (UTC), counts with last observed platform:\n" + lines.join("\n"));

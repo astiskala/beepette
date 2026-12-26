@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { brief, learn, origin, parse, probe, record, releaseOf } from "./events.mjs";
+import { learn, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
 
 const post = (type, body, resource = "csp", from = origin) =>
     new Request(origin + "/_reports/" + resource + "/0123abcd", {
@@ -126,8 +126,22 @@ test("a forged report can't silence a real fault", () => {
     assert.match(s.pending[3], /4567cdef/);
 });
 
-test("a flood of categories still gives a short message", () => {
-    const lines = Array.from({ length: 50 }, (_, i) => String(i));
-    assert.equal(brief(lines).length, 21);
-    assert.equal(brief(lines).at(-1), "and 30 more");
+test("a flood of alerts goes out in parts, blocked scripts first, and loses none", () => {
+    const s = state();
+    const flood = Array.from({ length: 50 }, (_, i) => "img-src/" + i);
+    s.pending = [...flood, "script-src/inline"];
+    const parts = [take(s), take(s), take(s)];
+    assert.deepEqual(
+        parts.map((x) => x.length),
+        [20, 20, 11],
+    );
+    assert.deepEqual(parts.flat(), ["script-src/inline", ...flood]);
+    for (let i = 0; i < 50; i++) record(s, { kind: "img-src/" + i, release: "0123abcd" }, i);
+    for (let i = 0; i < 50; i++) record(s, { kind: "img-src/" + i, release: "0123abcd" }, i);
+    record(s, { kind: "script-src/inline", release: "0123abcd" }, 0);
+    take(s);
+    probe(s, true, 0);
+    probe(s, true, 86400000);
+    assert.match(s.pending[0], /:\n1 x script-src\/inline/);
+    assert.match(s.pending[0], /and 31 more categories$/);
 });
