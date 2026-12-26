@@ -405,6 +405,44 @@ test("archive, pin, low priority, read and unread reach the account", async () =
     await expect(row(id)).toContainText("Back again");
 });
 
+test("archives a chat on reply once the network has it, and not if it fails", async () => {
+    const id = world.chats.basic;
+    const done = () => roomData(world, id, "com.beeper.inbox.done");
+    const setting = async (on: boolean) => {
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("checkbox", { name: "Archive chats when you reply" }).setChecked(on);
+        await page.getByRole("button", { name: "Close", exact: true }).click();
+    };
+    await row(id).click();
+    await setting(true);
+
+    await write("This one fails");
+    const failed = await arrived(id, "This one fails");
+    const before = JSON.stringify(done());
+    await report(world, id, failed.id, { status: "FAIL_PERMANENT" });
+    await expect(bubble("This one fails")).toContainText("Not sent");
+    await expect(row(id)).toBeVisible();
+    expect(JSON.stringify(done())).toBe(before);
+
+    await page.reload();
+    await live();
+    await row(id).click();
+    await write("This one works");
+    const works = await arrived(id, "This one works");
+    await expect(row(id)).toBeVisible();
+    await report(world, id, works.id, { status: "SUCCESS" });
+    await expect(row(id)).toHaveCount(0);
+    await until("a new archive marker", () => typeof done().at_order === "number" && JSON.stringify(done()) !== before);
+    // It covers the person's own message, so the chat stays away until someone else writes.
+    await page.reload();
+    await live();
+    await expect(row(world.chats.merged)).toBeVisible();
+    await expect(row(id)).toHaveCount(0);
+    await say(world.friend, id, "Good to hear");
+    await expect(row(id)).toContainText("Good to hear");
+    await setting(false);
+});
+
 test("a new order of the pins reaches the account, and keeps what it doesn't know", async () => {
     const { basic, merged } = world.chats;
     const type = "com.beeper.favourites_order" as never;

@@ -72,6 +72,8 @@ Changes show at once and are written in order. If one fails, the screen returns 
 
 Archiving moves the focus to the next chat without opening it, because opening marks it as read and the other person may see that.
 
+Archiving on reply waits until the network has the message, so that one that fails stays in sight. It doesn't happen if the person is already writing more, or someone has answered.
+
 ## Timeline and search
 
 Within one chat, the server's order holds, whatever the clocks say. A merged timeline starts at the point that every member has loaded to. Otherwise it would look complete while messages from one network were missing.

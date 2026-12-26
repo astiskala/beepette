@@ -2,6 +2,7 @@ import { Check, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { choose, pollProblem } from "../domain/polls.ts";
 import type { Chat, Message, Poll, PollOption } from "../domain/types.ts";
+import { sendIn } from "./archiveOnReply.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { Modal } from "./Modal.tsx";
 import { say, withReason, wordsOf } from "./notice.ts";
@@ -111,7 +112,7 @@ export function PollDialog({ chat, place, onSent, onClose }: DialogProps) {
         setProblem(wrong);
         if (wrong) return;
         try {
-            source.send(chat.id, { text: words, poll: { options: list, most: several ? list.length : 1 } });
+            sendIn(source, chat.id, [{ text: words, poll: { options: list, most: several ? list.length : 1 } }]);
             onSent();
             onClose();
         } catch (e) {

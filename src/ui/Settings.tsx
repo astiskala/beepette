@@ -86,6 +86,7 @@ function ListWidth() {
 export function Settings({ onClose }: { onClose: () => void }) {
     const letterKeys = useUi((s) => s.letterKeys);
     const markers = useUi((s) => s.markers);
+    const archiveOnReply = useUi((s) => s.archiveOnReply);
     const set = useUi((s) => s.set);
     return (
         <Modal label="Settings" onClose={onClose} className="my-auto w-[min(28rem,calc(100vw-2rem))]">
@@ -115,6 +116,18 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         />
                         Use single-letter shortcuts
                     </label>
+                    <label className="mt-3 flex min-h-6 items-center gap-2 text-sm font-medium">
+                        <input
+                            type="checkbox"
+                            checked={archiveOnReply}
+                            onChange={(e) => set({ archiveOnReply: e.target.checked })}
+                            className="size-4 accent-(--accent)"
+                        />
+                        Archive chats when you reply
+                    </label>
+                    <p className="mt-1 ml-6 text-sm text-soft">
+                        Once your message has been sent. Pinned chats stay, and a new message brings a chat back.
+                    </p>
                     <ListWidth />
                     <LockSetting />
                     <Report />

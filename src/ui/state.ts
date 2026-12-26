@@ -54,6 +54,9 @@ export interface UiState {
     alerts: Alerts;
     listWidth: number;
     letterKeys: boolean;
+    archiveOnReply: boolean;
+    /** Chats to archive once a reply has arrived, with the messages that were there before it. */
+    replied: Record<string, string[]>;
     drafts: Record<string, string>;
     /** People picked while writing each draft. */
     people: Record<string, Person[]>;
@@ -92,7 +95,7 @@ export interface UiState {
 }
 
 const KEY = "beepette-ui";
-const kept = ["theme", "alerts", "listWidth", "letterKeys", "markers", "details"] as const;
+const kept = ["theme", "alerts", "listWidth", "letterKeys", "markers", "details", "archiveOnReply"] as const;
 
 /** The part of the state that stays between visits. */
 const only = (s: Partial<UiState>): Partial<UiState> =>
@@ -125,6 +128,8 @@ export const useUi = create<UiState>()((set) => ({
     alerts: "off",
     listWidth: 312,
     letterKeys: true,
+    archiveOnReply: false,
+    replied: {},
     drafts: {},
     people: {},
     replies: {},

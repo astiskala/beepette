@@ -9,7 +9,8 @@ const at = (executablePath: string | undefined) => (executablePath ? { executabl
  * day would land in the middle of them. The names have their signs the other way round: `Etc/GMT-5` is ahead of UTC.
  */
 const ahead = 12 - new Date().getUTCHours();
-const timezoneId = `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}`;
+// Firefox doesn't know `Etc/GMT+0`.
+const timezoneId = ahead ? `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}` : "UTC";
 
 /** Runs against the built app, so the content security policy is tested too. */
 const projects: NonNullable<PlaywrightTestConfig["projects"]> = [

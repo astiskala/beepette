@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import type { Source } from "../source/source.ts";
+import { useArchiveOnReply } from "./archiveOnReply.ts";
 import { ChatList } from "./ChatList.tsx";
 import { Conversation } from "./Conversation.tsx";
 import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnapshot, useSource } from "./data.ts";
@@ -38,6 +39,7 @@ function Shell() {
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
     useAlerts(inbox);
+    useArchiveOnReply(inbox, order);
     useNoStrayDrop();
     useEffect(() => {
         if (theme === "system") delete document.documentElement.dataset.theme;

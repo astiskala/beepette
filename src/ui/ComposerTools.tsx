@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { MapPin, Smile } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import type { Chat, Spot } from "../domain/types.ts";
+import { sendIn } from "./archiveOnReply.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { EmojiPicker } from "./Emoji.tsx";
 import { mapOf } from "./format.ts";
@@ -93,7 +94,7 @@ function LocationDialog({ chat, place, onSent, onClose }: LocationProps & { onCl
     };
     const send = (spot: Spot) => {
         try {
-            source.send(chat.id, { text: "My location", spot });
+            sendIn(source, chat.id, [{ text: "My location", spot }]);
             onSent(chat);
             onClose();
         } catch (e) {
