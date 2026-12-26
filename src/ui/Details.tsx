@@ -8,7 +8,7 @@ import type { Chat } from "../domain/types.ts";
 import { ConversationFace, Face, LabelBadge, NetworkBadge } from "./bits.tsx";
 import { chatActions } from "./chatActions.ts";
 import { dueTime, reminderText } from "./format.ts";
-import { placeName, placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
+import { membersOf, placeName, placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { GroupSettings } from "./GroupSettings.tsx";
 import { useLayout } from "./layout.ts";
 import { attempt, mergeActions, takeOut } from "./merging.ts";
@@ -175,8 +175,7 @@ function Content({ c, onClose, onAction }: { c: Conversation; onClose: () => voi
             )}
             <FromBeeper c={c} />
             {on && c.merged && <DefaultRoute c={c} />}
-            <Shared c={c} onAction={onAction} />
-            {c.chats.map((chat) => {
+            {membersOf(c, dir).map((chat) => {
                 const bots = chat.participants.filter((p) => p.role !== "person" && p.role !== "self").length;
                 const blocked = blockedReason(chat);
                 return (
@@ -216,7 +215,7 @@ function Content({ c, onClose, onAction }: { c: Conversation; onClose: () => voi
                 );
             })}
             {actions.length > 0 && (
-                <div className="flex flex-col items-start gap-2 px-4 py-3">
+                <div className="flex flex-col items-start gap-2 border-b border-line px-4 py-3">
                     {actions.map((a) => (
                         <button
                             key={a.id}
@@ -232,6 +231,8 @@ function Content({ c, onClose, onAction }: { c: Conversation; onClose: () => voi
                     ))}
                 </div>
             )}
+            {/* Last, as it grows and shrinks while messages load, and would move what is being clicked. */}
+            <Shared c={c} onAction={onAction} />
             {c.fixed && (
                 <p className="px-4 py-3 text-sm text-soft">
                     This merged chat has a form Beepette doesn't know, so it can only be changed in Beeper.

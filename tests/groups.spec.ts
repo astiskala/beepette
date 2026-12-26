@@ -73,3 +73,12 @@ test("deletes a chat only after asking, and never one inside a merged chat", asy
     await row(page, "merged-nadia").click();
     await expect(details(page).getByRole("button", { name: "Delete chat" })).toHaveCount(0);
 });
+
+test("what loads by itself in the details comes last, so it moves nothing the person clicks", async ({ page }) => {
+    // A merged chat has the most there.
+    await row(page, "merged-nadia").click();
+    await expect(details(page).getByRole("button", { name: "Split into separate chats" })).toBeVisible();
+    const shared = details(page).getByRole("region", { name: "Shared here" });
+    await expect(shared).toHaveCount(1);
+    await expect(shared.locator("xpath=following-sibling::*")).toHaveCount(0);
+});

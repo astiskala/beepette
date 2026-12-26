@@ -274,6 +274,24 @@ test("one chat that is stuck holds up no other, and nothing repeats after a relo
     expect(turns(signal)).toEqual([1, 2, 3].map((n) => `Signal turn ${n}`));
 });
 
+test("the networks to choose from stay in place while messages arrive", async () => {
+    const { whatsapp, signal, merged } = world.chats;
+    await row(merged).click();
+    await page.locator("#route").click();
+    const choices = page.getByRole("menuitemradio");
+    const before = await choices.allInnerTexts();
+    expect(before).toHaveLength(2);
+    // Whichever was used last, one of these changes that.
+    for (const id of [whatsapp, signal, whatsapp]) {
+        const text = `Moves nothing ${await say(world.friend, id, "Hello")}`;
+        await say(world.friend, id, text);
+        await expect(bubble(text)).toBeVisible();
+        expect(await choices.allInnerTexts()).toEqual(before);
+    }
+    await page.keyboard.press("Escape");
+    await expect(choices).toHaveCount(0);
+});
+
 test("a refused message says so and can be deleted", async () => {
     await choose("WhatsApp");
     proxy.faults = ["refuse"];

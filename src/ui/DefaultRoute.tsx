@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { Conversation } from "../domain/inbox.ts";
-import { routeName, useInbox } from "./data.ts";
+import { membersOf, routeName, useInbox } from "./data.ts";
 import { omit, useUi } from "./state.ts";
 
 /** Which network a merged chat goes back to. Beeper's apps each keep their own too. */
@@ -26,7 +26,7 @@ export function DefaultRoute({ c }: { c: Conversation }) {
                 className="mt-1 w-full rounded-md border border-edge bg-page px-2 py-1"
             >
                 <option value="">None, use the latest</option>
-                {c.chats.map((chat) => (
+                {membersOf(c, dir).map((chat) => (
                     <option key={chat.id} value={chat.id}>
                         {routeName(chat, c, dir)}
                     </option>

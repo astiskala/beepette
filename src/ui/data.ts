@@ -155,6 +155,12 @@ export function memberName(chat: Chat, c: Conversation, dir: Directory): string 
     return c.chats.some((x) => x.id !== chat.id && placeName(x, dir) === place) ? `${place}, ${chat.name}` : place;
 }
 
+/** The members of a merged chat by name. `chats` puts the latest first, so a message would move what is being clicked. */
+export function membersOf(c: Conversation, dir: Directory): Chat[] {
+    const name = (x: Chat) => memberName(x, c, dir);
+    return c.chats.toSorted((a, b) => name(a).localeCompare(name(b)) || a.id.localeCompare(b.id));
+}
+
 /** The same where the person picks a place to send to, with when it was last used if the name still doesn't settle it. */
 export function routeName(chat: Chat, c: Conversation, dir: Directory): string {
     const name = memberName(chat, c, dir);

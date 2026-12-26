@@ -263,6 +263,9 @@ test("a file whose upload was cut off can be sent again, even after a reload", a
     proxy.failUploads = 0;
     await page.locator(`[data-chat="${world.chats.merged}"]`).click();
     await bubble("late.txt").getByRole("button", { name: "Try again" }).click();
+    // Checked apart, to tell a file that never left from one that the friend can't read.
+    await expect(bubble("late.txt").getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(bubble("late.txt").getByRole("img", { name: /^(Sending|Waiting to send)$/ })).toHaveCount(0);
     const late = await got("the late file", (c) => c.filename === "late.txt");
     expect((await openFile(world.friend, late.getContent().file as never)).toString()).toBe("still here");
     // The copy kept for sending is gone again.

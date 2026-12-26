@@ -5,7 +5,7 @@ import { networkIdOf, type Conversation as Convo } from "../domain/inbox.ts";
 import { blockedReason } from "../domain/route.ts";
 import type { Chat } from "../domain/types.ts";
 import { NetworkBadge } from "./bits.tsx";
-import { routeName, useInbox } from "./data.ts";
+import { membersOf, routeName, useInbox } from "./data.ts";
 import { useUi } from "./state.ts";
 
 /** The badge of the network that a chat is on. */
@@ -43,7 +43,7 @@ export function RoutePicker({ c, target }: { c: Convo; target: Chat | undefined 
                                 useUi.setState((s) => ({ routes: { ...s.routes, [c.id]: v } }))
                             }
                         >
-                            {c.chats.map((x) => (
+                            {membersOf(c, dir).map((x) => (
                                 <Menu.RadioItem
                                     key={x.id}
                                     value={x.id}
