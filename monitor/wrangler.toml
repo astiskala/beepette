@@ -9,6 +9,12 @@ routes = [{ pattern = "beepette.app/_reports/*", zone_name = "beepette.app" }]
 enabled = true
 redact_query_string = true
 
+# Link report handling, rate limits and storage to the incoming Cloudflare trace.
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+
+
 [observability.issues]
 enabled = true
 
