@@ -8,6 +8,7 @@ import { EmojiPicker } from "./Emoji.tsx";
 import { mapOf } from "./format.ts";
 import { Modal } from "./Modal.tsx";
 import { wordsOf } from "./notice.ts";
+import { PopoverPanel } from "./Panel.tsx";
 
 /** Puts an emoji where the cursor is in the message box. */
 export function EmojiButton({ box }: { box: RefObject<HTMLTextAreaElement | null> }) {
@@ -25,13 +26,9 @@ export function EmojiButton({ box }: { box: RefObject<HTMLTextAreaElement | null
             <Popover.Trigger className="icon-btn" aria-label="Add an emoji" title="Add an emoji">
                 <Smile size={17} />
             </Popover.Trigger>
-            <Popover.Portal>
-                <Popover.Positioner side="top" align="start" sideOffset={6} className="z-50 outline-none">
-                    <Popover.Popup aria-label="Choose an emoji" finalFocus={box} className="menu min-w-0! p-0!">
-                        <EmojiPicker verb="Add" onPick={insert} />
-                    </Popover.Popup>
-                </Popover.Positioner>
-            </Popover.Portal>
+            <PopoverPanel label="Choose an emoji" side="top" align="start" sideOffset={6} finalFocus={box}>
+                <EmojiPicker verb="Add" onPick={insert} />
+            </PopoverPanel>
         </Popover.Root>
     );
 }

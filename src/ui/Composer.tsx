@@ -12,6 +12,7 @@ import { MentionList } from "./Mentions.tsx";
 import { hints, invitation } from "./outgoing.ts";
 import { PlaceBadge, RoutePicker } from "./RoutePicker.tsx";
 import { useUi } from "./state.ts";
+import { useTouch } from "./touch.ts";
 import { addFiles } from "./tray.ts";
 import { useComposer } from "./useComposer.ts";
 import { useMentions } from "./useMentions.ts";
@@ -41,7 +42,7 @@ const Banner = ({
         <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
             <span className="font-medium">{title}</span> <span className="text-soft">{text}</span>
         </span>
-        <button type="button" className="icon-btn size-6!" aria-label={stop} onClick={onStop}>
+        <button type="button" className="icon-btn size-6! touch:size-9!" aria-label={stop} onClick={onStop}>
             <X size={14} />
         </button>
     </div>
@@ -100,12 +101,32 @@ function Notes({ draft, via }: { draft: ReturnType<typeof useComposer>; via: str
     );
 }
 
+/** Sends what was written, or saves the edit. */
+function SendButton({ draft: { edit, why, ready, send } }: { draft: ReturnType<typeof useComposer> }) {
+    const touch = useTouch();
+    return (
+        <button
+            type="button"
+            aria-label={edit ? "Save edit" : "Send"}
+            title={edit ? "Save edit" : why}
+            disabled={!ready}
+            // On a phone the keyboard goes away with the focus, and would come back for the next message.
+            onMouseDown={(e) => touch && e.preventDefault()}
+            onClick={send}
+            className="grid size-8 touch:size-10 place-items-center rounded-lg bg-accent text-on-accent enabled:hover:brightness-110 enabled:active:brightness-95 disabled:bg-hover disabled:text-soft"
+        >
+            {edit ? <Check size={18} /> : <ArrowUp size={18} />}
+        </button>
+    );
+}
+
 /** Where messages are written, with everything that belongs to them. */
 export function Composer({ c }: { c: Convo }) {
     const source = useSource();
     const [capturing, setRecording] = useState(false);
     const preparing = useUi((s) => !!s.preparingVoice[c.id]);
     const recording = capturing || preparing;
+    const enterSends = useUi((s) => s.enterSends);
     useEffect(() => {
         if (capturing) keepOpen(c);
     }, [capturing, c]);
@@ -133,7 +154,7 @@ export function Composer({ c }: { c: Convo }) {
     }
 
     return (
-        <div className="px-4 pb-4 sm:px-6">
+        <div className="px-4 pb-4 sm:px-6 phone:px-2 phone:pb-2">
             <div className="mx-auto max-w-3xl rounded-xl border border-edge bg-panel focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
                 <Bound edit={edit?.message} reply={reply} via={via} clearEdit={clearEdit} clearReply={clearReply} />
                 {files.length > 0 && <Tray convo={c.id} files={files} />}
@@ -146,6 +167,7 @@ export function Composer({ c }: { c: Convo }) {
                     value={text}
                     aria-label={target ? `Message ${c.name} on ${label}` : `Message ${c.name}`}
                     aria-describedby="composer-notes"
+                    enterKeyHint={enterSends ? "send" : "enter"}
                     placeholder={invitation(files)}
                     onChange={(e) => {
                         draft.setText(e.target.value);
@@ -191,16 +213,7 @@ export function Composer({ c }: { c: Convo }) {
                                     onRecording={setRecording}
                                 />
                             )}
-                            <button
-                                type="button"
-                                aria-label={edit ? "Save edit" : "Send"}
-                                title={edit ? "Save edit" : draft.why}
-                                disabled={!draft.ready}
-                                onClick={draft.send}
-                                className="grid size-8 place-items-center rounded-lg bg-accent text-on-accent enabled:hover:brightness-110 enabled:active:brightness-95 disabled:bg-hover disabled:text-soft"
-                            >
-                                {edit ? <Check size={18} /> : <ArrowUp size={18} />}
-                            </button>
+                            <SendButton draft={draft} />
                         </span>
                     </div>
                 </div>

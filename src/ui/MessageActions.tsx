@@ -10,7 +10,10 @@ import { EmojiPicker } from "./Emoji.tsx";
 import { download } from "./files.ts";
 import { canForward } from "./forwarding.ts";
 import { copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
+import { QuickReactions } from "./QuickReactions.tsx";
 import { useUi } from "./state.ts";
+import { useTouch } from "./touch.ts";
+import { MenuPanel, PopoverPanel } from "./Panel.tsx";
 
 /** The same choices for the button and for a right click. */
 export function MessageItems({
@@ -33,8 +36,10 @@ export function MessageItems({
     const { dir } = useInbox();
     const chat = chats.find((c) => c.id === m.chatId);
     const noEdit = chat && changes === "on" && !can.edit ? whyNoEdit(m, chat, placeName(chat, dir)) : undefined;
+    const touch = useTouch();
     return (
         <>
+            {touch && can.react && <QuickReactions m={m} />}
             {place && (
                 <p className="max-w-60 truncate px-2 py-1 text-xs text-soft" title={place}>
                     {m.mine ? "Sent through" : "From"} {place}
@@ -121,20 +126,16 @@ export function Toolbar({
                     <Popover.Trigger className="icon-btn" aria-label={`React to ${about}`} title="React">
                         <SmilePlus size={16} />
                     </Popover.Trigger>
-                    <Popover.Portal>
-                        <Popover.Positioner side="top" sideOffset={6} className="z-50 outline-none">
-                            <Popover.Popup aria-label="Choose a reaction" className="menu min-w-0! p-0!">
-                                <EmojiPicker
-                                    only={reactions}
-                                    onPick={(k) => {
-                                        react(source, m, k, true);
-                                        setPicking(false);
-                                        onHold(false);
-                                    }}
-                                />
-                            </Popover.Popup>
-                        </Popover.Positioner>
-                    </Popover.Portal>
+                    <PopoverPanel label="Choose a reaction" side="top" sideOffset={6}>
+                        <EmojiPicker
+                            only={reactions}
+                            onPick={(k) => {
+                                react(source, m, k, true);
+                                setPicking(false);
+                                onHold(false);
+                            }}
+                        />
+                    </PopoverPanel>
                 </Popover.Root>
             )}
             {can.reply && (
@@ -168,13 +169,9 @@ export function Toolbar({
                     >
                         <Ellipsis size={16} />
                     </Menu.Trigger>
-                    <Menu.Portal>
-                        <Menu.Positioner side="top" sideOffset={6} className="z-50 outline-none">
-                            <Menu.Popup className="menu">
-                                <MessageItems convo={convo} m={m} place={place} can={can} />
-                            </Menu.Popup>
-                        </Menu.Positioner>
-                    </Menu.Portal>
+                    <MenuPanel side="top" sideOffset={6}>
+                        <MessageItems convo={convo} m={m} place={place} can={can} />
+                    </MenuPanel>
                 </Menu.Root>
             )}
         </>

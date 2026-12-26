@@ -24,6 +24,8 @@ export interface ChatAction {
     id: string;
     icon: LucideIcon;
     label: string;
+    /** The label in a word or two, for where there is little room. */
+    short?: string;
     /** The letter that does the same to the open chat. */
     key?: string;
     /** It can't be undone, so it stands out. */
@@ -44,6 +46,7 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
             id: "archive",
             icon: c.archived ? ArchiveRestore : Archive,
             label: c.archived ? "Move to inbox" : "Archive",
+            short: c.archived ? "Inbox" : "Archive",
             key: "E",
             run: () => archive(source, c, neighbour(order, c.id)),
         },
@@ -78,6 +81,7 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
             id: "unread",
             icon: unread ? MailOpen : Mail,
             label: unread ? "Mark as read" : "Mark as unread",
+            short: unread ? "Read" : "Unread",
             key: "U",
             run: () => toggleUnread(source, c),
         },
@@ -107,4 +111,10 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
               ]
             : []),
     ];
+}
+
+/** What swiping a chat each way does. */
+export function swipeActions(source: Source, c: Conversation, order: Conversation[]) {
+    const actions = chatActions(source, c, order);
+    return { left: actions.find((a) => a.id === "archive"), right: actions.find((a) => a.id === "unread") };
 }

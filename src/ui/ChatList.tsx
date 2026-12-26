@@ -1,7 +1,7 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlarmClock, BellOff, Search, TriangleAlert } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactElement } from "react";
 import { isUnread, listFor, type Conversation, type View } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
@@ -14,8 +14,11 @@ import { filterName } from "./filters.ts";
 import { ComingRows, FirstLoad } from "./FirstLoad.tsx";
 import { LIST, useLayout } from "./layout.ts";
 import { useUi } from "./state.ts";
+import { SwipeWays } from "./ChatSwipe.tsx";
+import { useChatSwipe } from "./useChatSwipe.ts";
 import { usePinDrag } from "./usePinDrag.ts";
 import { ViewSwitcher } from "./ViewSwitcher.tsx";
+import { MenuPanel } from "./Panel.tsx";
 
 const EMPTY: Record<View, [string, string]> = {
     inbox: ["Inbox is clear", "New messages bring chats back here."],
@@ -36,26 +39,25 @@ function RowMenu({ c, order, children }: { c: Conversation; order: Conversation[
     return (
         <ContextMenu.Root>
             <ContextMenu.Trigger render={children} />
-            <ContextMenu.Portal>
-                <ContextMenu.Positioner className="z-50 outline-none">
-                    <ContextMenu.Popup className="menu">
-                        {items.map((i) => (
-                            <ContextMenu.Item
-                                key={i.label}
-                                className={`pick menu-item ${i.danger ? "text-danger" : ""}`}
-                                onClick={i.run}
-                            >
-                                <i.icon size={15} className={i.danger ? "" : "text-soft"} />
-                                <span className="flex-1">{i.label}</span>
-                                {i.key && letterKeys && <span className="text-xs text-soft">{i.key}</span>}
-                            </ContextMenu.Item>
-                        ))}
-                    </ContextMenu.Popup>
-                </ContextMenu.Positioner>
-            </ContextMenu.Portal>
+            <MenuPanel atPointer>
+                {items.map((i) => (
+                    <ContextMenu.Item
+                        key={i.label}
+                        className={`pick menu-item ${i.danger ? "text-danger" : ""}`}
+                        onClick={i.run}
+                    >
+                        <i.icon size={15} className={i.danger ? "" : "text-soft"} />
+                        <span className="flex-1">{i.label}</span>
+                        {i.key && letterKeys && <span className="text-xs text-soft touch:hidden">{i.key}</span>}
+                    </ContextMenu.Item>
+                ))}
+            </MenuPanel>
         </ContextMenu.Root>
     );
 }
+
+/** Whether a click only ends the long press that opened the menu. */
+const pressed = (e: MouseEvent<HTMLElement>) => e.currentTarget.dataset.popupOpen !== undefined;
 
 /** How much is unread, or a dot for a chat that was marked as unread by hand. */
 function Count({ c }: { c: Conversation }) {
@@ -97,8 +99,8 @@ function Row({ c, order }: { c: Conversation; order: Conversation[] }) {
                 type="button"
                 data-chat={c.id}
                 aria-current={active || undefined}
-                onClick={() => open(source, c)}
-                className="flex h-14.5 w-full items-center gap-3.5 pick rounded-lg px-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
+                onClick={(e) => !pressed(e) && open(source, c)}
+                className="swipe-moves flex h-14.5 w-full items-center gap-3.5 pick rounded-lg touch:active:bg-hover px-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
             >
                 <ConversationFace c={c} size={38} />
                 <span className="min-w-0 flex-1">
@@ -149,7 +151,7 @@ function Pinned({ c, pins, order }: { c: Conversation; pins: Conversation[]; ord
                 data-chat={c.id}
                 aria-current={active || undefined}
                 title={c.name}
-                onClick={() => open(source, c)}
+                onClick={(e) => !pressed(e) && open(source, c)}
                 {...drag}
                 className="data-[over]:bg-tint pick-under flex w-1/4 min-w-0 flex-col items-center gap-2 rounded-xl px-1 pt-2.5 pb-2 hover:bg-hover aria-[current]:bg-tint"
             >
@@ -233,6 +235,7 @@ export function ChatList() {
     const switcher = useRef<HTMLButtonElement>(null);
     const [margin, setMargin] = useState(0);
     const order = [...pinned, ...rest];
+    const { swipes, handlers } = useChatSwipe(order);
     // eslint-disable-next-line react-hooks/incompatible-library -- this component is not memoised by the compiler
     const rows = useVirtualizer({
         count: rest.length,
@@ -286,7 +289,7 @@ export function ChatList() {
         <section
             aria-label="Chats"
             style={{ "--w": `${list}px` } as React.CSSProperties}
-            className="relative flex min-w-0 flex-1 flex-col rounded-l-xl bg-panel md:w-(--w) md:flex-none"
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-l-xl phone:rounded-none bg-panel md:w-(--w) md:flex-none"
         >
             <div className="flex flex-col gap-2 px-3 pt-2 pb-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -296,10 +299,10 @@ export function ChatList() {
                 <button
                     type="button"
                     onClick={() => set({ dialog: "palette" })}
-                    className="flex h-8 items-center gap-2 rounded-lg border border-line bg-page px-2.5 text-sm text-soft hover:border-edge hover:text-ink"
+                    className="flex h-8 touch:h-10 items-center gap-2 rounded-lg border border-line bg-page px-2.5 text-sm text-soft hover:border-edge hover:text-ink"
                 >
                     <Search size={14} /> <span className="flex-1 text-left">Find a chat or action</span>{" "}
-                    <kbd className="key leading-4">{MOD === "⌘" ? MOD : "Ctrl "}K</kbd>
+                    <kbd className="key leading-4 touch:hidden">{MOD === "⌘" ? MOD : "Ctrl "}K</kbd>
                 </button>
             </div>
             {/* The arrow keys move between the buttons inside. */}
@@ -334,7 +337,7 @@ export function ChatList() {
                     </>
                 )}
                 {!first && order.length === 0 && <Nothing />}
-                <ul className="relative" style={{ height: rows.getTotalSize() }}>
+                <ul className="relative" {...handlers} style={{ height: rows.getTotalSize() }}>
                     {rows.getVirtualItems().map((v) => {
                         const c = rest[v.index];
                         return (
@@ -346,7 +349,10 @@ export function ChatList() {
                                     className="absolute inset-x-0 top-0"
                                     style={{ height: ROW, transform: `translateY(${v.start - margin}px)` }}
                                 >
-                                    <Row c={c} order={order} />
+                                    <div className="swipes [--moving:var(--panel)]" data-swipes={c.id}>
+                                        {swipes && <SwipeWays c={c} />}
+                                        <Row c={c} order={order} />
+                                    </div>
                                 </li>
                             )
                         );

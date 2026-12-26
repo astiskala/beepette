@@ -15,6 +15,8 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
     <img src="docs/images/light.png" alt="Beepette showing the inbox on the left and an open group chat on the right, with invented chats" />
 </picture>
 
+<img src="docs/images/phone.png" alt="Beepette on a phone: a chat being swiped to archive it, an open chat, and the menu of a message with quick reactions" />
+
 ## Features
 
 - **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unanswered chats, drafts, direct chats or groups.
@@ -22,6 +24,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Search:** full-text search of the messages this browser has read.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
+- **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.
 - **Offline and private:** opens without a connection, keeps its saved data encrypted, and can lock with a passphrase.
 
 What you can do in a chat depends on its network. Beepette only offers what the network says it supports.

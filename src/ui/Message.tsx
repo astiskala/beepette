@@ -311,7 +311,7 @@ function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
     const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;
     return (
         <div
-            className={`grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-3" : "mt-0.5"}`}
+            className={`swipe-moves grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-3" : "mt-0.5"}`}
         >
             {!m.mine && showSender && <SenderFace row={row} />}
             {showSender && row.startsRun && !m.mine && (

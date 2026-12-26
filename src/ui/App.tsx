@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from "react";
 import type { Source } from "../source/source.ts";
 import { useArchiveOnReply } from "./archiveOnReply.ts";
+import { useBack, useBackButton } from "./back.ts";
 import { ChatList } from "./ChatList.tsx";
 import { Conversation } from "./Conversation.tsx";
 import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { Details } from "./Details.tsx";
 import { FirstLoad } from "./FirstLoad.tsx";
 import { MOD, useShortcuts } from "./keys.ts";
+import { useLayout } from "./layout.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
@@ -35,7 +37,8 @@ function Shell() {
     const inbox = useInbox();
     const { first } = useSnapshot();
     const { pinned, rest } = useList();
-    const { selected, details, theme } = useUi();
+    const { selected, details, theme, set } = useUi();
+    const { split } = useLayout();
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
     useAlerts(inbox);
@@ -46,9 +49,11 @@ function Shell() {
         else document.documentElement.dataset.theme = theme;
     }, [theme]);
     const c = selected ? inbox.byId.get(selected) : undefined;
+    useBackButton();
+    useBack(!!c && !split, () => set({ selected: undefined }), true);
     return (
         <div className="flex h-full">
-            <div className={`${c ? "hidden md:flex" : "flex flex-1 md:flex-none"} min-w-0`}>
+            <div className={`${c ? "hidden md:flex" : "flex flex-1 md:flex-none"} min-w-0 phone:flex-col-reverse`}>
                 <Rail />
                 <ChatList />
             </div>
@@ -64,8 +69,11 @@ function Shell() {
                             <FirstLoad />
                         ) : (
                             <p>
-                                Pick a chat, or press <kbd className="key">{MOD}</kbd> <kbd className="key">K</kbd> to
-                                find one.
+                                Pick a chat
+                                <span className="touch:hidden">
+                                    , or press <kbd className="key">{MOD}</kbd> <kbd className="key">K</kbd> to find one
+                                </span>
+                                .
                             </p>
                         )}
                     </main>

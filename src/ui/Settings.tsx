@@ -8,6 +8,7 @@ import { Modal } from "./Modal.tsx";
 import { Report } from "./Report.tsx";
 import { SignOut } from "./SignOut.tsx";
 import { useUi, type Alerts, type UiState } from "./state.ts";
+import { usePhone, useTouch } from "./touch.ts";
 
 const ALERTS: [Alerts, string][] = [
     ["off", "Off"],
@@ -62,7 +63,7 @@ function Toggle({ of, label, note }: { of: Switch; label: string; note?: string 
     );
 }
 
-const select = "h-8 min-w-0 max-w-[60%] shrink-0 rounded-lg border border-edge bg-page px-2 font-normal";
+const select = "h-8 touch:h-10 min-w-0 max-w-[60%] shrink-0 rounded-lg border border-edge bg-page px-2 font-normal";
 
 /** The choice of what notifications show, which also asks the browser for permission. */
 function Notifications() {
@@ -170,13 +171,14 @@ function SkinTone() {
     );
 }
 
-/** The reaction that a double click on a message adds. */
+/** The reaction that a double click or a double tap on a message adds. */
 function DoubleClick() {
+    const press = useTouch() ? "Double-tap" : "Double-click";
     const chosen = useUi((s) => s.doubleClick);
     const tone = useUi((s) => s.skinTone);
     const set = useUi((s) => s.set);
     return (
-        <Line label="Double-click a message to react" note="Others see it at once. Double-click again to take it back.">
+        <Line label={`${press} a message to react`} note={`Others see it at once. ${press} again to take it back.`}>
             {(noteId) => (
                 <select
                     value={chosen}
@@ -198,6 +200,8 @@ function DoubleClick() {
 
 /** The dialog with the person's settings. */
 export function Settings({ onClose }: { onClose: () => void }) {
+    const touch = useTouch();
+    const phone = usePhone();
     return (
         <Modal label="Settings" onClose={onClose} className="my-auto w-[min(34rem,calc(100vw-2rem))]">
             <div className="flex max-h-[calc(100dvh-2rem)] flex-col p-5 max-[490px]:px-4 max-[490px]:py-2">
@@ -208,7 +212,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <Toggle
                             of="enterSends"
                             label="Send with Enter"
-                            note={`When off, Enter starts a new line. ${MOD}+Enter always sends.`}
+                            note={`When off, Enter starts a new line.${touch ? "" : ` ${MOD}+Enter always sends.`}`}
                         />
                         <Toggle
                             of="markers"
@@ -232,8 +236,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
                             label="Show deleted messages"
                             note="Leaves a note where a message was deleted or disappeared."
                         />
-                        <Toggle of="letterKeys" label="Use single-letter shortcuts" />
-                        <ListWidth />
+                        {!phone && <Toggle of="letterKeys" label="Use single-letter shortcuts" />}
+                        {!phone && <ListWidth />}
                     </Group>
                     <Group title="Photos and GIFs">
                         <Toggle
@@ -259,7 +263,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                     <button
                         type="button"
                         onClick={onClose}
-                        className="h-8 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
+                        className="h-8 touch:h-10 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
                     >
                         Close
                     </button>

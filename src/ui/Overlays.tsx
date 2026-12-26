@@ -16,6 +16,7 @@ import { Settings } from "./Settings.tsx";
 import { FILTERS } from "./filters.ts";
 import { viewsFor } from "./views.ts";
 import { useUi } from "./state.ts";
+import { useTouch } from "./touch.ts";
 
 /** Closes the open dialog. */
 const close = () => useUi.getState().set({ dialog: undefined });
@@ -30,6 +31,7 @@ interface Item {
 
 /** The palette to find a chat or an action by typing. */
 function Palette() {
+    const touch = useTouch();
     const source = useSource();
     const { changes } = useSnapshot();
     const { all, byId, dir, labels } = useInbox();
@@ -98,13 +100,13 @@ function Palette() {
             id: "search",
             icon: <MessagesSquare size={18} className="mx-1 text-soft" />,
             label: words ? `Search messages for “${words}”` : "Search messages",
-            hint: `${MOD} Shift F`,
+            hint: touch ? "" : `${MOD} Shift F`,
             run: searchAll,
         };
         const q = words.toLocaleLowerCase();
         const matching = actions.filter((a) => a.label.toLocaleLowerCase().includes(q));
         return q ? [...chats, ...matching, search] : [...chats.slice(0, 8), search, ...matching];
-    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll]);
+    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, touch]);
 
     const active = Math.min(index, items.length - 1);
     useEffect(() => {
@@ -166,7 +168,7 @@ function Palette() {
                     type="button"
                     aria-label="Search messages"
                     title="Search messages"
-                    className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-accent hover:bg-tint"
+                    className="flex h-8 touch:h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-accent hover:bg-tint"
                     onClick={searchAll}
                 >
                     <MessagesSquare size={16} />
@@ -199,7 +201,7 @@ function Palette() {
                         aria-selected={n === active}
                         onMouseMove={() => setIndex(n)}
                         onClick={() => run(i)}
-                        className="pick flex min-h-9 items-center gap-3.5 rounded-lg px-2.5 py-1.5 aria-selected:bg-tint"
+                        className="pick flex min-h-9 touch:min-h-11 items-center gap-3.5 rounded-lg px-2.5 py-1.5 aria-selected:bg-tint"
                     >
                         {i.icon}
                         <span title={i.label} className="min-w-0 flex-1 truncate">
@@ -261,7 +263,7 @@ function Help() {
                     <button
                         type="button"
                         onClick={close}
-                        className="h-8 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
+                        className="h-8 touch:h-10 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
                     >
                         Close
                     </button>
@@ -293,7 +295,7 @@ function Toast() {
         <div
             role="status"
             style={{ "--w": `${list}px` } as CSSProperties}
-            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:bottom-9 md:left-14 md:w-(--w) ${selected ? "top-16" : "bottom-9"}`}
+            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:bottom-9 md:left-14 md:w-(--w) ${selected ? "top-16" : "bottom-9 phone:bottom-24"}`}
         >
             {toast && (
                 // Only the time it stays depends on these. Its buttons do the work.
@@ -323,7 +325,7 @@ function Toast() {
                         <button
                             type="button"
                             aria-label="Dismiss"
-                            className="grid size-7 shrink-0 place-items-center rounded-md"
+                            className="grid size-7 touch:size-9 shrink-0 place-items-center rounded-md"
                             onClick={close}
                         >
                             <X size={15} />

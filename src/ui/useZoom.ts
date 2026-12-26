@@ -6,6 +6,8 @@ const CLICK = 2.5;
 /** A pointer that moved less than this was meant to stay still. */
 const SLACK = 4;
 const STRIDE = 80;
+/** How far a finger pulls a whole photo down to put it away. */
+const AWAY = 90;
 /** Browsers count a wheel in pixels, lines or pages. */
 const WHEEL_UNIT = [1, 16, 400];
 const ARROWS: Record<string, Point> = {
@@ -30,11 +32,15 @@ const middleOf = (points: Point[]): Point => ({
 /** How far apart two fingers are. Zero with only one. */
 const spread = ([a, b]: Point[]): number => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0);
 
-/** Lets the person enlarge and move the photo in `stage`. A click beside the photo calls `onLeave`. */
+/**
+ * Lets the person enlarge and move the photo in `stage`. A click beside the photo calls `onLeave`, and so does pulling a
+ * whole photo down with a finger. `drop` is how far it has been pulled.
+ */
 export function useZoom(stage: RefObject<HTMLElement | null>, onLeave: () => void) {
     const [zoom, setZoom] = useState<Zoom>(FIT);
     /** Steps glide. What follows a finger or a wheel must not lag behind it. */
     const [glides, setGlides] = useState(false);
+    const [drop, setDrop] = useState(0);
 
     const sizes = (): Sizes | undefined => {
         const img = stage.current?.querySelector("img");
@@ -55,7 +61,7 @@ export function useZoom(stage: RefObject<HTMLElement | null>, onLeave: () => voi
     const controls = { closer: () => step(STEP), further: () => step(1 / STEP), fit: () => change(() => FIT, true) };
 
     // Set up anew at each render, so it always holds the latest `onLeave`. What a gesture remembers is kept apart.
-    const [gesture] = useState(() => ({ fingers: new Map<number, Point>(), moved: false, pinch: 1 }));
+    const [gesture] = useState(() => ({ fingers: new Map<number, Point>(), moved: false, pinch: 1, pulled: 0 }));
     useEffect(() => {
         const el = stage.current;
         if (!el) return;
@@ -66,8 +72,9 @@ export function useZoom(stage: RefObject<HTMLElement | null>, onLeave: () => voi
         };
         const onDown = (e: PointerEvent) => {
             if (e.button) return;
-            if (!fingers.size) gesture.moved = false;
-            else gesture.moved = true;
+            gesture.moved = fingers.size > 0;
+            gesture.pulled = 0;
+            setDrop(0);
             fingers.set(e.pointerId, fromMiddle(e));
         };
         const onMove = (e: PointerEvent) => {
@@ -81,9 +88,23 @@ export function useZoom(stage: RefObject<HTMLElement | null>, onLeave: () => voi
             const after = [...fingers.values()];
             const [from, at] = [middleOf(before), middleOf(after)];
             const factor = spread(before) ? spread(after) / spread(before) : 1;
+            if (e.pointerType !== "mouse" && zoom.scale === 1 && fingers.size === 1) {
+                gesture.pulled += at.y - from.y;
+                setGlides(false);
+                setDrop(Math.max(0, gesture.pulled));
+                return;
+            }
             change((z, s) => moveBy(zoomBy(z, factor, from, s), { x: at.x - from.x, y: at.y - from.y }, s), false);
         };
-        const onEnd = (e: PointerEvent) => void fingers.delete(e.pointerId);
+        const onEnd = (e: PointerEvent) => {
+            fingers.delete(e.pointerId);
+            const away = gesture.pulled >= AWAY && e.type === "pointerup";
+            if (!gesture.pulled) return;
+            gesture.pulled = 0;
+            setGlides(true);
+            setDrop(0);
+            if (away) onLeave();
+        };
         const onClick = (e: MouseEvent) => {
             // The second click of a double click would undo the first.
             if (gesture.moved || e.detail > 1) return;
@@ -134,5 +155,5 @@ export function useZoom(stage: RefObject<HTMLElement | null>, onLeave: () => voi
             el.addEventListener(type, onPinch, { signal, passive: false });
         return () => off.abort();
     });
-    return { zoom, glides, ...controls };
+    return { zoom, drop, glides, ...controls };
 }

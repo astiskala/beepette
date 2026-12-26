@@ -66,7 +66,7 @@ export function Details({ c }: { c: Conversation }) {
         <Modal
             label="Details"
             onClose={closeSheet}
-            className="mr-0! h-dvh max-h-none! w-full max-w-none! rounded-none! border-y-0! border-r-0! sm:w-72"
+            className="mr-0! h-dvh max-h-none! w-full max-w-none! rounded-none! border-y-0! border-r-0! sm:w-72 phone:border-0! phone:py-[env(safe-area-inset-top)] phone:sm:w-full"
         >
             <div className="flex h-full flex-col overflow-y-auto bg-panel">
                 {/* What an action says or asks next would be out of reach under the sheet. */}

@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Used by touch first, whatever the size, and that on a small screen. touch.ts asks the same. */
+@custom-variant touch (@media (pointer: coarse));
+@custom-variant phone (@media (pointer: coarse) and (width < 48rem));
+
 :root {
     color-scheme: light dark;
     --bg: light-dark(#eceff1, #14171a);
@@ -59,6 +63,31 @@
         position: relative;
         overflow: clip;
     }
+    @variant touch {
+        html {
+            /* Pulling a list down at its top would reload the page, and with it lose what was open. */
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-size: 0.9375rem;
+        }
+        /* The camera, the round corners and the bar at the bottom of the screen cover a part of the page. */
+        #root {
+            height: var(--seen, 100%);
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+                env(safe-area-inset-left);
+        }
+        [data-keyboard] #root {
+            padding-bottom: 0;
+        }
+        /* Safari enlarges the page around a field with smaller text, and leaves it that way. */
+        input,
+        textarea,
+        select {
+            font-size: max(1rem, 16px) !important;
+        }
+    }
     kbd {
         font-family: inherit;
     }
@@ -102,6 +131,11 @@
     .icon-btn {
         @apply grid size-8 shrink-0 place-items-center rounded-md text-soft enabled:hover:bg-hover enabled:hover:text-ink enabled:active:bg-line aria-pressed:bg-tint aria-pressed:text-accent aria-expanded:bg-tint aria-expanded:text-accent;
     }
+    @variant touch {
+        .icon-btn {
+            @apply size-10;
+        }
+    }
     .message-content {
         grid-column: 2;
         max-width: min(100%, 34rem, 78cqw);
@@ -129,6 +163,50 @@
             width: var(--tool);
         }
     }
+    @variant touch {
+        /* A finger never points without pressing. The menu of a long press has the same, and these stay for screen readers. */
+        .message-tools:not(:focus-within) {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+        /* A long press opens the menu. Selecting the words under it as well would cover them with handles. */
+        [data-bubble] {
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        [data-bubble] a {
+            -webkit-touch-callout: default;
+        }
+    }
+    /* What a swipe can pull aside. Up and down stay with the browser. */
+    .swipes {
+        position: relative;
+        touch-action: pan-y pinch-zoom;
+    }
+    .swipes[data-swipe] {
+        overflow-x: clip;
+    }
+    .swipes[data-swipe] > .swipe-moves {
+        transform: translateX(var(--swipe, 0));
+        background: var(--moving, transparent);
+    }
+    .swipes[data-settling] > .swipe-moves {
+        transition: transform 0.2s ease-out;
+    }
+    /* What the swipe would do, seen behind what is pulled aside. It lights up once letting go does it. */
+    .swipe-way {
+        @apply pointer-events-none invisible absolute inset-y-0 flex w-16 flex-col items-center justify-center gap-0.5 text-xs font-medium text-soft;
+    }
+    .swipes[data-swipe="left"] > .swipe-way[data-way="left"],
+    .swipes[data-swipe="right"] > .swipe-way[data-way="right"] {
+        visibility: visible;
+    }
+    .swipes[data-armed] > .swipe-way {
+        @apply text-accent;
+    }
     /* A checkbox drawn as a switch. The border and the knob's place show its state without colour. */
     .switch {
         @apply relative h-5 w-9 shrink-0 appearance-none rounded-full border border-edge bg-page checked:border-accent checked:bg-accent;
@@ -150,7 +228,7 @@
         }
     }
     .side-btn {
-        @apply flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-hover;
+        @apply flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-hover touch:min-h-10 touch:px-3.5;
     }
     /* Marks the chosen one. A tint alone has too little contrast to be seen. */
     .pick,
@@ -181,11 +259,32 @@
             background: Highlight !important;
         }
     }
+    .menu-place {
+        @apply z-50 outline-none;
+    }
     .menu {
         @apply z-50 min-w-48 rounded-lg border border-line bg-page p-1 text-sm shadow-lg max-h-(--available-height) overflow-y-auto outline-none;
     }
     .menu-item {
-        @apply flex items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none select-none;
+        @apply flex items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none select-none touch:min-h-11 touch:gap-3.5 touch:px-3 touch:text-[0.9375rem];
+    }
+    /* On a phone a menu comes up from the bottom, wherever it was opened. Its library places it with styles of its own. */
+    .menu-backdrop {
+        @apply fixed inset-0 z-50;
+        background: rgb(10 14 18 / 0.42);
+    }
+    @variant phone {
+        .menu-place {
+            position: fixed !important;
+            inset: auto 0 0 !important;
+            width: auto !important;
+            transform: none !important;
+        }
+        .menu {
+            @apply max-h-[75dvh] max-w-none rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-2;
+            padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+            animation: rise 0.18s ease-out;
+        }
     }
     .key {
         @apply rounded border border-line bg-panel px-1.5 py-0.5 text-xs text-soft;
@@ -207,6 +306,13 @@
         transition: none !important;
         animation: none !important;
         scroll-behavior: auto !important;
+    }
+}
+
+@keyframes rise {
+    from {
+        transform: translateY(2rem);
+        opacity: 0;
     }
 }
 
