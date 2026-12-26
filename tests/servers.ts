@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { PlaywrightTestConfig } from "@playwright/test";
 
@@ -66,6 +66,21 @@ export async function checkPolicy(address: string): Promise<void> {
     const page = await (await fetch(address)).text();
     if (!page.includes("Content-Security-Policy"))
         throw new Error("The page under test has no content security policy.");
+    // Vite preview does not apply the Workers _headers file.
+    const dir = built(Number(new URL(address).port));
+    const headers = readFileSync(`${dir}/_headers`, "utf8");
+    const css = /rel="stylesheet"[^>]*href="([^"]+)"/.exec(page)?.[1];
+    if (!css || !headers.includes(`Link: <${css}>; rel=preload; as=style; crossorigin`))
+        throw new Error("Early Hints must preload the page's stylesheet");
+    if (
+        !headers.includes("/assets/*\n  Cache-Control: public, max-age=31536000, immutable") ||
+        !readdirSync(`${dir}/assets`).every((file) => /-[\w-]{8,}\.\w+$/.test(file))
+    )
+        throw new Error("Only versioned assets can be immutable");
+    if (!headers.includes("/sw.js\n  Cache-Control: no-cache") || !headers.includes("max-age=0, must-revalidate"))
+        throw new Error("The page and worker must revalidate");
+    if (headers.includes("no-transform") === (process.env.BEEPETTE_CLOUDFLARE_ANALYTICS === "1"))
+        throw new Error("Only the analytics build can allow Cloudflare to transform HTML");
 }
 
 export const removeBuilds = (): void => {

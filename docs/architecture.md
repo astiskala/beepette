@@ -119,6 +119,8 @@ Two versions of TypeScript are installed. `@typescript/native` is the compiler t
 
 ## Performance
 
+Cloudflare can preload the stylesheet and browsers can reuse files under `/assets/` for a year because the build puts a content hash in each name. Keep the page and the service worker revalidating so browsers discover updates. Social previews and crawler instructions stay out of the offline cache.
+
 `npm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:
 
 | Measure                              | Budget |

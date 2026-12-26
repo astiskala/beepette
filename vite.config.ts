@@ -41,9 +41,33 @@ const HEADERS = {
     "Content-Security-Policy": "frame-ancestors 'none'",
     "Cross-Origin-Opener-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), display-capture=(), payment=(), usb=(), geolocation=(self), microphone=(self)",
 };
 
-/** Builds the service worker, and tells it every file of this version. */
+/** Tell Cloudflare which files can outlive a deploy and which stylesheet the browser will need first. */
+function assetHeaders(files: string[]): string {
+    const rules = Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`);
+    const transform = analytics ? "" : "no-transform, ";
+    const hints = files
+        .filter((file) => /^assets\/index-[\w-]+\.css$/.test(file))
+        .map((file) => `  Link: </${file}>; rel=preload; as=style; crossorigin`);
+    return [
+        "/*",
+        ...rules,
+        "/",
+        `  Cache-Control: public, ${transform}max-age=0, must-revalidate`,
+        ...hints,
+        "/sw.js",
+        "  Cache-Control: no-cache",
+        "/assets/*",
+        "  Cache-Control: public, max-age=31536000, immutable",
+        "",
+    ].join("\n");
+}
+
+/** Cache the app for offline use. Social previews and crawler instructions are only for other clients. */
 const offline = (): Plugin => ({
     name: "offline",
     apply: "build",
@@ -57,7 +81,7 @@ const offline = (): Plugin => ({
             const worker = bundle["sw.js"];
             if (worker?.type !== "chunk") throw new Error("The service worker wasn't built");
             const hash = createHash("sha256");
-            const still = readdirSync("public");
+            const still = readdirSync("public").filter((name) => name !== "preview.png" && name !== "robots.txt");
             for (const name of still) hash.update(readFileSync(`public/${name}`));
             const built = Object.keys(bundle).filter((name) => name !== "sw.js" && name !== "index.html");
             const page = bundle["index.html"];
@@ -68,15 +92,7 @@ const offline = (): Plugin => ({
                 .replaceAll("__FILES__", JSON.stringify(["/", ...[...built, ...still].map((name) => `/${name}`)]))
                 .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
             // Cloudflare reads this file at deploy time. It has no public URL for the offline cache.
-            const rules = Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`);
-            // Cloudflare needs permission to insert its script into HTML only.
-            const transform = analytics ? "" : "no-transform, ";
-            const pageRule = `  Cache-Control: public, ${transform}max-age=0, must-revalidate`;
-            this.emitFile({
-                type: "asset",
-                fileName: "_headers",
-                source: ["/*", ...rules, "/", pageRule, ""].join("\n"),
-            });
+            this.emitFile({ type: "asset", fileName: "_headers", source: assetHeaders(built) });
         },
     },
 });
