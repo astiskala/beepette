@@ -4,6 +4,7 @@ import type { MatrixEvent, Room } from "matrix-js-sdk";
 import { moment, callIn, deliveryOf, disappearing, num, obj, placeIn, str, type Json } from "../beeper/formats.ts";
 import { linkInfos } from "../beeper/links.ts";
 import { answersIn, POLL_END, pollIn, VOTE } from "../beeper/polls.ts";
+import { bare } from "../domain/emoji.ts";
 import { tally } from "../domain/polls.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
 import { pictureOfMember, startedAt } from "./rooms.ts";
@@ -252,8 +253,6 @@ function replyIn(room: Room, id: string, me: string): NonNullable<Message["reply
     return { id, senderName, text: bodyText(eventBody(original)) };
 }
 
-/** Two apps can send the same emoji with or without the mark that asks for colour. */
-const sameEmoji = (key: string) => key.replace(/\uFE0F/g, "");
 /** How far a message got, without the reason for a problem. */
 const statusOf = (room: Room, id: string) => deliveryIn(room, id).delivery;
 
@@ -274,16 +273,16 @@ function reactionEvents(room: Room, id: string): { key: string; event: MatrixEve
 
 /** The person's own reaction to a message with this emoji, if there is one. */
 export const myReaction = (room: Room, id: string, me: string, key: string): MatrixEvent | undefined =>
-    reactionEvents(room, id).find((r) => sameEmoji(r.key) === sameEmoji(key) && r.event.getSender() === me)?.event;
+    reactionEvents(room, id).find((r) => bare(r.key) === bare(key) && r.event.getSender() === me)?.event;
 
 /** Counts the reactions to a message by emoji, and notes which are the person's own. */
 function reactionsIn(room: Room, id: string, me: string): Reaction[] {
     const found = new Map<string, Reaction>();
     for (const { key, event } of reactionEvents(room, id)) {
         const label = labelOf(key, event);
-        const entry = found.get(sameEmoji(key)) ?? { key, label, count: 0, mine: false, by: [] };
+        const entry = found.get(bare(key)) ?? { key, label, count: 0, mine: false, by: [] };
         const sender = event.getSender() ?? "";
-        found.set(sameEmoji(key), {
+        found.set(bare(key), {
             ...entry,
             count: entry.count + 1,
             mine: entry.mine || sender === me,

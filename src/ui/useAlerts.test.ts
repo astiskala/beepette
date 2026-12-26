@@ -50,7 +50,7 @@ beforeEach(() => {
     Object.defineProperty(Notification, "permission", { get: () => permission });
     inFront = false;
     vi.spyOn(document, "hasFocus").mockImplementation(() => inFront);
-    useUi.setState({ alerts: "text" });
+    useUi.setState({ alerts: "text", requestAlerts: false });
     root = createRoot(document.createElement("div"));
     render(chat());
 });
@@ -62,6 +62,15 @@ afterEach(() => {
 const arrives = (extra: Partial<Conversation> = {}) =>
     render(chat({ unread: 1, lastActivity: Date.now() + 5, ...extra }));
 
+it("shows a message request only if the person wants that", () => {
+    arrives({ aside: "request" });
+    vi.advanceTimersByTime(5000);
+    expect(shown).toEqual([]);
+    useUi.setState({ requestAlerts: true });
+    render(chat({ aside: "request", unread: 2, lastActivity: Date.now() + 5 }));
+    vi.advanceTimersByTime(5000);
+    expect(shown).toEqual([["Dana", "hi"]]);
+});
 it("shows a new message once", () => {
     arrives();
     vi.advanceTimersByTime(5000);

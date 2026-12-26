@@ -129,6 +129,26 @@
             width: var(--tool);
         }
     }
+    /* A checkbox drawn as a switch. The border and the knob's place show its state without colour. */
+    .switch {
+        @apply relative h-5 w-9 shrink-0 appearance-none rounded-full border border-edge bg-page checked:border-accent checked:bg-accent;
+    }
+    .switch::before {
+        content: "";
+        @apply absolute top-1/2 left-0.5 size-3.5 -translate-y-1/2 rounded-full bg-edge transition-[left];
+    }
+    .switch:checked::before {
+        @apply left-[calc(100%-1rem)] bg-on-accent;
+    }
+    @media (forced-colors: active) {
+        .switch::before {
+            forced-color-adjust: none;
+            background: ButtonText;
+        }
+        .switch:checked::before {
+            background: Highlight;
+        }
+    }
     .side-btn {
         @apply flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-hover;
     }

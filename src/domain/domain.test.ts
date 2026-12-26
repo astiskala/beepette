@@ -12,7 +12,7 @@ import {
     type View,
 } from "./inbox.ts";
 import { resolveRoute, type RouteInput } from "./route.ts";
-import { firstNew, joinPages, layoutTimeline } from "./timeline.ts";
+import { firstNew, joinPages, layoutTimeline, withoutDeleted } from "./timeline.ts";
 import type { Chat, Message } from "./types.ts";
 
 const dir: Directory = {
@@ -471,4 +471,24 @@ describe("where new messages start", () => {
         expect(firstNew(list, { a: 7 }, 6)).toBeUndefined();
         expect(firstNew(list, {}, 6)).toBeUndefined();
     });
+});
+
+it("leaves out deleted messages, but not one whose deletion may have failed or that the person went to", () => {
+    const deleted = { body: { kind: "deleted" } };
+    const list = [
+        { id: "text", body: { kind: "text", text: "hi" } },
+        { id: "gone", ...deleted },
+        { id: "mine", ...deleted, delivery: "sent" },
+        { id: "failed", ...deleted, delivery: "failed" },
+        { id: "unsure", ...deleted, delivery: "unknown" },
+        { id: "queued", ...deleted, queuedId: "1" },
+        { id: "wanted", ...deleted },
+    ] as Message[];
+    expect(withoutDeleted(list, (m) => m.id === "wanted").map((m) => m.id)).toEqual([
+        "text",
+        "failed",
+        "unsure",
+        "queued",
+        "wanted",
+    ]);
 });

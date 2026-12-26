@@ -13,8 +13,8 @@ const chat = (id: string, extra: Partial<Conversation> = {}) =>
         lowPriority: false,
         ...extra,
     }) as Conversation;
-const ids = (list: Conversation[], before: Conversation[] = [], since = 10) =>
-    newlyActive(activity(before), list, since).map((c) => c.id);
+const ids = (list: Conversation[], before: Conversation[] = [], since = 10, requests = false) =>
+    newlyActive(activity(before), list, since, requests).map((c) => c.id);
 
 it("announces new unread messages once", () => {
     expect(ids([chat("a")])).toEqual(["a"]);
@@ -33,5 +33,10 @@ it("stays quiet about old, read, archived, muted and low priority chats", () => 
             chat("snoozed", { snoozedUntil: 99, mentions: 1 }),
         ]),
     ).toEqual([]);
+});
+it("announces message requests if the person wants that, but not other quiet chats", () => {
+    const request = chat("request", { aside: "request" });
+    const others = [chat("hidden", { aside: "hidden" }), chat("muted", { aside: "request", muted: true })];
+    expect(ids([request, ...others], [], 10, true)).toEqual(["request"]);
 });
 it("lets a mention through a mute", () => expect(ids([chat("a", { muted: true, mentions: 1 })])).toEqual(["a"]));

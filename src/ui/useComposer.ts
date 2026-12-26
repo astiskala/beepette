@@ -86,11 +86,16 @@ function useDraft(c: Convo, recording: boolean) {
     };
 }
 
+/** Whether a key press sends. Shift always starts a new line, and Ctrl or Cmd always sends. */
+const isSend = (e: KeyboardEvent, enterSends: boolean): boolean =>
+    e.key === "Enter" && !e.shiftKey && (enterSends || e.metaKey || e.ctrlKey);
+
 /** Everything the composer can do, apart from how it looks. */
 export function useComposer(c: Convo, recording: boolean) {
     const source = useSource();
     const { dir } = useInbox();
     const { changes } = useSnapshot();
+    const enterSends = useUi((s) => s.enterSends);
     const draft = useDraft(c, recording);
     const { text, people, edit, reply, attached, reading, route, target } = draft;
     const clearReply = () => useUi.setState((s) => ({ replies: omit(s.replies, c.id) }));
@@ -143,7 +148,7 @@ export function useComposer(c: Convo, recording: boolean) {
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.nativeEvent.isComposing) return;
         const mark = (e.metaKey || e.ctrlKey) && !e.shiftKey && { b: "**", i: "*", e: "`" }[e.key];
-        if (e.key === "Enter" && !e.shiftKey) {
+        if (isSend(e, enterSends)) {
             e.preventDefault();
             send();
         } else if (e.key === "Escape") {

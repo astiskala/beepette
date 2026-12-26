@@ -1,3 +1,4 @@
+import type { Chat } from "../domain/types.ts";
 import { moved } from "../domain/pins.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { isUnread } from "../domain/inbox.ts";
@@ -8,8 +9,8 @@ import { say, withReason } from "./notice.ts";
 type Part = [id: string, change: Organise];
 
 /** Changes to a merged chat apply to each of its members. Beeper also keeps a pin on the merged chat itself. */
-const partsOf = (c: Conversation, change: Organise): Part[] => [
-    ...c.chats.map((chat): Part => [chat.id, change]),
+const partsOf = (c: Conversation, change: Organise, also?: (chat: Chat) => Organise): Part[] => [
+    ...c.chats.map((chat): Part => [chat.id, { ...change, ...also?.(chat) }]),
     ...(c.merged && change.pinned !== undefined ? [[c.id, { pinned: change.pinned }] as Part] : []),
 ];
 
@@ -30,15 +31,18 @@ async function run(source: Source, name: string, parts: Part[], some = false): P
     say(withReason(text, why), { again });
 }
 
-/** Changes a conversation's settings on every chat in it. */
-function change(source: Source, c: Conversation, what: Organise): void {
+/** Changes a conversation's settings on every chat in it. `also` adds to that for some of them. */
+function change(source: Source, c: Conversation, what: Organise, also?: (chat: Chat) => Organise): void {
     const { toast, set } = useUi.getState();
     if (toast?.again) set({ toast: undefined });
-    void run(source, c.name, partsOf(c, what));
+    void run(source, c.name, partsOf(c, what, also));
 }
 
 /** Whether this browser may change anything. */
 export const canChange = (source: Source): boolean => source.snapshot().changes === "on";
+
+/** Whether one chat of a conversation has something new, or was marked as unread. */
+const unreadIn = (chat: Chat): boolean => chat.unread > 0 || chat.markedUnread;
 
 /** Archives a chat or brings it back, with a way to undo. If it was open it closes, and `next` gets the focus. */
 export function archive(source: Source, c: Conversation, next: string | undefined): void {
@@ -46,11 +50,15 @@ export function archive(source: Source, c: Conversation, next: string | undefine
     const archived = !c.archived;
     // A pin would keep the chat in the inbox.
     const pin = c.pinOrder === undefined ? {} : { pinned: !archived };
-    change(source, c, { archived, ...pin });
+    const reads = archived && ui.readOnArchive;
+    /** Only the chats that were unread change, so that undoing it doesn't mark others. */
+    const read = (on: boolean) => (chat: Chat) => (reads && unreadIn(chat) ? { markedUnread: !on } : {});
+    change(source, c, { archived, ...pin }, read(true));
     if (ui.selected === c.id) ui.set({ selected: undefined, landing: { id: next } });
     say(archived ? `Archived ${c.name}` : `Moved ${c.name} to the inbox`, {
         undo: () => {
-            change(source, c, { archived: !archived, ...(c.pinOrder === undefined ? {} : { pinned: true }) });
+            const pinned = c.pinOrder === undefined ? {} : { pinned: true };
+            change(source, c, { archived: !archived, ...pinned }, read(false));
             useUi.getState().set({ selected: c.id });
         },
     });

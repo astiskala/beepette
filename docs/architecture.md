@@ -70,7 +70,7 @@ Changes show at once and are written in order. If one fails, the screen returns 
 - **Group changes** need both the network's support and the person's rights, checked again as the request leaves. The bridge confirms or reverts them.
 - **Deleting a chat** asks the bridge. Leaving the Matrix room instead would leave the person in the group on the network.
 
-Archiving moves the focus to the next chat without opening it, because opening marks it as read and the other person may see that.
+Archiving moves the focus to the next chat without opening it, because opening marks it as read and the other person may see that. For the same reason, archiving leaves a chat unread unless the person turned that setting on.
 
 Archiving on reply waits until the network has the message, so that one that fails stays in sight. It doesn't happen if the person is already writing more, or someone has answered.
 

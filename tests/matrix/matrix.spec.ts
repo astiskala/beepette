@@ -405,6 +405,40 @@ test("archive, pin, low priority, read and unread reach the account", async () =
     await expect(row(id)).toContainText("Back again");
 });
 
+test("archiving marks a chat as read only if the person wants that", async () => {
+    const id = world.chats.basic;
+    const setting = async (on: boolean) => {
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("checkbox", { name: "Mark chats as read when you archive them" }).setChecked(on);
+        await page.getByRole("button", { name: "Close", exact: true }).click();
+    };
+    const archive = async (text: string) => {
+        await say(world.friend, id, text);
+        await expect(row(id)).toContainText(text);
+        await row(id).click({ button: "right" });
+        await page.getByRole("menuitem", { name: "Archive" }).click();
+        await expect(row(id)).toHaveCount(0);
+        await until(
+            "the archive marker",
+            () => typeof roomData(world, id, "com.beeper.inbox.done").at_order === "number",
+        );
+        const room = world.friend.getRoom(id);
+        return {
+            read: () => room?.getEventReadUpTo(world.owner.getSafeUserId()) === room?.getLastLiveEvent()?.getId(),
+        };
+    };
+    // Another chat is open, so that this one stays unread.
+    await row(world.chats.merged).click();
+    const left = await archive("Leave me unread");
+    expect(left.read()).toBe(false);
+    await setting(true);
+    const seen = await archive("Mark me as read");
+    await until("the read receipt", seen.read);
+    await setting(false);
+    await say(world.friend, id, "Back once more");
+    await expect(row(id)).toContainText("Back once more");
+});
+
 test("archives a chat on reply once the network has it, and not if it fails", async () => {
     const id = world.chats.basic;
     const done = () => roomData(world, id, "com.beeper.inbox.done");

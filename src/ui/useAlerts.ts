@@ -50,7 +50,8 @@ export function useAlerts(inbox: Inbox): void {
     useEffect(() => {
         latest.current = inbox;
         if (!live) return;
-        const fresh = seen.current ? newlyActive(seen.current.at, inbox.all, seen.current.since) : [];
+        const { requestAlerts } = useUi.getState();
+        const fresh = seen.current ? newlyActive(seen.current.at, inbox.all, seen.current.since, requestAlerts) : [];
         // Messages from before the page was ready are not news.
         seen.current = { since: seen.current?.since ?? Date.now(), at: activity(inbox.all) };
         if (!fresh.length || !allowed()) return;
@@ -58,10 +59,10 @@ export function useAlerts(inbox: Inbox): void {
             waiting.current.delete(timer);
             // Asked again, because all of this can change while it waits.
             if (document.hasFocus() || !allowed() || source.snapshot().changes === "ended") return;
-            const { alerts } = useUi.getState();
+            const { alerts, requestAlerts: requests } = useUi.getState();
             const still = fresh
                 .map((c) => latest.current.byId.get(c.id))
-                .filter((c): c is Conversation => !!c && worthAlert(c));
+                .filter((c): c is Conversation => !!c && worthAlert(c, requests));
             if (still.length > MOST)
                 show("Beepette", `New messages in ${still.length} chats`, "beepette", () => undefined);
             else

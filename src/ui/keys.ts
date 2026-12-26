@@ -22,6 +22,7 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["U"], label: "Mark as read or unread", changes: true },
     { keys: ["M"], label: "Mute or unmute", changes: true },
     { keys: ["R"], label: "Write a message, or reply to the one in focus", changes: true },
+    { keys: ["Mod", "Enter"], label: "Send", changes: true },
     { keys: ["↑"], label: "Edit your last message, from an empty box", changes: true },
     { keys: ["↑", "↓"], label: "Move between messages, from the message list" },
     { keys: ["Mod", "B"], label: "Bold. I is italic and E is code", changes: true },
