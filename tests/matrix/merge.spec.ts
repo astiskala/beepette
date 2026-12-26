@@ -134,10 +134,12 @@ test("splits, brings it back, and splits again, without leaving a chat", async (
     await expect(row(again.id)).toBeVisible();
     // It has a new id, and still comes before the other pin.
     await until("its place among the pins", () => order(again.id, basic)[0] === again.id);
-    await row(basic).click();
-    await page.keyboard.press("p");
-    await row(again.id).click();
-    await page.keyboard.press("p");
+    // A pin that goes moves the others, so the next click waits for it, as a person would.
+    for (const id of [basic, again.id]) {
+        await row(id).click();
+        await page.keyboard.press("p");
+        await expect(page.getByRole("group", { name: "Pinned" }).locator(`[data-chat="${id}"]`)).toHaveCount(0);
+    }
     await expect(page.getByRole("group", { name: "Pinned" })).toHaveCount(0);
     await split();
     await until("the merged chat to end again", () => unions().length === 0);
