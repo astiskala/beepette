@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts a throwaway Synapse on SYNAPSE_PORT with new data in SYNAPSE_DIR. Needs Python 3.10 or newer.
+# Starts a throwaway Synapse on SYNAPSE_PORT with new data in SYNAPSE_DIR. Needs Python 3.11 or newer.
 set -eu
 version=1.167.1
 port="${SYNAPSE_PORT:-8008}"

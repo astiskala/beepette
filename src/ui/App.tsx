@@ -71,17 +71,17 @@ function Shell() {
 /** Works out the conversations once, for everything below it. */
 function WithInbox() {
     return (
-        <InboxContext.Provider value={useBuildInbox()}>
+        <InboxContext value={useBuildInbox()}>
             <Shell />
-        </InboxContext.Provider>
+        </InboxContext>
     );
 }
 
 /** The whole app for one source, whether that is a real account or the demo. */
 export function App({ source }: { source: Source }) {
     return (
-        <SourceContext.Provider value={source}>
+        <SourceContext value={source}>
             <WithInbox />
-        </SourceContext.Provider>
+        </SourceContext>
     );
 }

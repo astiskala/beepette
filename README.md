@@ -22,7 +22,7 @@ What you can do in a chat depends on its network. Beepette only offers what the 
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 24.15 or newer.
 
 ```sh
 git clone https://github.com/astiskala/beepette.git

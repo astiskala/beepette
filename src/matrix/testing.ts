@@ -23,6 +23,8 @@ export function testClient(fetchFn: typeof fetch = () => Promise.reject(new Erro
         fetchFn,
         logger: quiet,
         scheduler: new sdk.MatrixScheduler(undefined, () => null),
+        // Without one, the library reaches for localStorage.
+        store: new sdk.MemoryStore(),
     });
 }
 

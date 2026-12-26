@@ -1,0 +1,23 @@
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: monthly
+      groups:
+          # The two have to match, because matrix-js-sdk names one exact version of its encryption.
+          matrix:
+              patterns: [matrix-js-sdk, "@matrix-org/*"]
+          app:
+              dependency-type: production
+              update-types: [minor, patch]
+          tools:
+              dependency-type: development
+              update-types: [minor, patch]
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: monthly
+      groups:
+          actions:
+              patterns: ["*"]

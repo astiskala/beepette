@@ -59,6 +59,8 @@ export async function passwordSignIn(homeserver: string, user: string, password:
     const client = sdk.createClient({
         baseUrl: homeserver,
         fetchFn: guardedFetch(homeserver, newGuard()),
+        // Without one, the library reaches for localStorage.
+        store: new sdk.MemoryStore(),
         logger: silent,
     });
     const identifier =

@@ -115,6 +115,8 @@ A maintained library is preferred when it does the whole job. These parts are Be
 
 Mediabunny and ical.js are large and rarely needed, so they load on first use.
 
+Two versions of TypeScript are installed. `@typescript/native` is the compiler that checks the types. `typescript` is version 6, because typescript-eslint's support for the native compiler is still experimental. Drop it once that is stable.
+
 ## Performance
 
 `npm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:

@@ -274,14 +274,14 @@ function TakeOver({ session }: { session: Session }) {
 function Open({ session, stage }: { session: Session; stage: Extract<Stage, { kind: "open" }> }) {
     useKeptDrafts(session);
     return (
-        <SessionContext.Provider value={session}>
+        <SessionContext value={session}>
             <div className="flex h-full flex-col">
                 {stage.verification === "needed" && <Verify session={session} />}
                 <div className="min-h-0 flex-1">
                     <App source={stage.source} />
                 </div>
             </div>
-        </SessionContext.Provider>
+        </SessionContext>
     );
 }
 

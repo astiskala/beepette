@@ -4,7 +4,7 @@ Bug reports, fixes and documentation improvements are welcome. Please open an is
 
 ## Setup
 
-You need Node.js 22.12 or newer. The Matrix tests also need Python 3.10 or newer.
+You need Node.js 24.15 or newer; [.nvmrc](.nvmrc) names the version that development and CI use. The Matrix tests also need Python 3.11 or newer.
 
 ```sh
 npm ci
