@@ -114,3 +114,25 @@ test("a name in a group leads to a chat with only that person", async ({ page })
     await expect(page.getByRole("textbox", { name: "Message Greta Novak on WhatsApp, Work" })).toBeVisible();
     await expect(page.locator('[data-chat^="direct-"]')).toHaveCount(1);
 });
+
+for (const width of [360, 1280])
+    test(`actions and avatars align with the bubble at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await row(page, "family").click();
+        for (const text of ["it'll be soup", "Who's cooking this week", "Soup is fine"]) {
+            const message = bubble(page, text);
+            const body = message.locator("[data-bubble]");
+            await body.hover();
+            const tools = message.locator(".message-tools");
+            await expect(tools.getByRole("button").first()).toBeVisible();
+            const rect = await body.boundingBox();
+            const bar = await tools.boundingBox();
+            if (!rect || !bar) throw new Error("Missing bubble or actions");
+            expect(Math.abs(rect.y + rect.height / 2 - bar.y - bar.height / 2)).toBeLessThan(1);
+            if (text !== "it'll be soup") {
+                const avatar = await message.getByRole("button", { name: /Chat with/ }).boundingBox();
+                if (!avatar) throw new Error("Missing avatar");
+                expect(Math.abs(rect.y + rect.height - avatar.y - avatar.height)).toBeLessThan(1);
+            }
+        }
+    });

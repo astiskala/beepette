@@ -107,6 +107,7 @@ Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github
 
 - Anything that covers the chat is a native modal dialog, so that nobody can type into or send from something they can't see.
 - `src/ui/layout.ts` alone decides what sits side by side. The chat keeps at least 360 pixels, so that its name and the sending account stay readable.
+- Message actions centre on the bubble and the avatar sits at its lower edge, so wrapping names, reactions and receipts cannot shift either.
 - `src/ui/chatActions.ts` lists what can be done to a chat, for menus, the palette and shortcuts alike. `src/ui/outgoing.ts` builds the messages and the notes that describe them from the same rules, so that they can't disagree.
 
 ## Dependencies
