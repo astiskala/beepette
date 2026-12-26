@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { origin, parse, record, probe } from "./events.mjs";
+import { brief, learn, origin, parse, probe, record, releaseOf } from "./events.mjs";
 
 const post = (type, body, resource = "csp", from = origin) =>
     new Request(origin + "/_reports/" + resource + "/0123abcd", {
@@ -15,7 +15,7 @@ const report = (blocked, more = {}) => ({
     body: { blockedURL: blocked, effectiveDirective: "connect-src", sample: "never transmit", ...more },
 });
 const reports = (...items) => parse(post("application/reports+json", JSON.stringify(items)));
-const state = () => ({ groups: {}, pending: [] });
+const state = () => ({ groups: {}, pending: [], releases: ["0123abcd"] });
 
 test("accepts only fixed same-origin fault codes, with no attached payload", async () => {
     assert.deepEqual(await app("crypto"), [
@@ -77,13 +77,57 @@ test("two failed probes page once, then send recovery and only non-empty daily s
     assert.equal(s.pending.length, 0);
     probe(s, false, 300000);
     probe(s, false, 600000);
-    assert.equal(s.pending.length, 1);
+    assert.equal(s.outages.length, 1);
     probe(s, true, 900000);
     probe(s, true, 1200000);
-    assert.match(s.pending[1], /recovered/);
-    record(s, { kind: "render" }, 1500000);
+    assert.match(s.outages[1], /recovered/);
+    record(s, { kind: "render", release: "0123abcd" }, 1500000);
     probe(s, true, 86400000);
     probe(s, true, 172800000);
-    assert.equal(s.pending.length, 3);
-    assert.match(s.pending[2], /1 x render/);
+    assert.equal(s.outages.length, 2);
+    assert.equal(s.pending.length, 1);
+    assert.match(s.pending[0], /1 x render/);
+});
+
+test("counts only builds that the site has served, and mentions the rest once a day", () => {
+    const s = { groups: {}, pending: [] };
+    probe(s, true, 0);
+    record(s, { kind: "script-src/inline", release: "0123abcd" }, 0);
+    assert.deepEqual([s.groups, s.pending], [{}, []]);
+    const headers = new Headers({ "Reporting-Endpoints": `faults="${origin}/_reports/csp/0123abcd"` });
+    learn(s, releaseOf(headers));
+    learn(s, releaseOf(new Headers()));
+    assert.deepEqual(s.releases, ["0123abcd"]);
+    record(s, { kind: "script-src/inline", release: "0123abcd" }, 1);
+    assert.equal(s.pending.length, 1);
+    probe(s, true, 86400000);
+    assert.match(s.pending[1], /1 x script-src\/inline.*\n1 x ignored/);
+    for (let i = 0; i < 9; i++) learn(s, "0000000" + i);
+    assert.equal(s.releases.length, 8);
+    assert.ok(!s.releases.includes("0123abcd"));
+});
+
+test("a forged report can't silence a real fault", () => {
+    const s = state();
+    learn(s, "4567cdef");
+    const add = (release, times, t) => {
+        for (let i = 0; i < times; i++) record(s, { kind: "script-src/inline", release }, t);
+    };
+    add("0123abcd", 1, 0);
+    add("0123abcd", 9, 1);
+    assert.equal(s.pending.length, 1);
+    add("0123abcd", 1, 2);
+    assert.match(s.pending[1], /10 more/);
+    add("0123abcd", 89, 3);
+    assert.equal(s.pending.length, 2);
+    add("0123abcd", 1, 4);
+    assert.match(s.pending[2], /100 more/);
+    add("4567cdef", 1, 5);
+    assert.match(s.pending[3], /4567cdef/);
+});
+
+test("a flood of categories still gives a short message", () => {
+    const lines = Array.from({ length: 50 }, (_, i) => String(i));
+    assert.equal(brief(lines).length, 21);
+    assert.equal(brief(lines).at(-1), "and 30 more");
 });

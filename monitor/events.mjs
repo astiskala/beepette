@@ -109,14 +109,42 @@ export async function parse(request) {
 const minute = 60000;
 const day = 1440 * minute;
 
-/** Keep bounded per-category counters, never per visitor. Trusted probes are separate from public reports. */
+/** The build that the site itself says it serves. Unlike a report, nobody else can write this. */
+export function releaseOf(headers) {
+    return /\/_reports\/csp\/([a-f0-9]{8})\b/.exec(headers.get("reporting-endpoints") ?? "")?.[1];
+}
+
+/** Browsers keep earlier builds for offline use, so the last few still count. */
+export function learn(state, release) {
+    state.releases ??= [];
+    if (release && !state.releases.includes(release)) state.releases = [...state.releases, release].slice(-8);
+}
+
+export const isKnown = (state, release) => (state.releases ?? []).includes(release);
+
+/**
+ * Counts by category and build, never by visitor. A public page can't hold a secret, so anyone can forge a report.
+ * Forged ones may cause an alert, but must not hide a real fault: a new build starts afresh, and a growing count
+ * alerts again before the six hours are over.
+ */
 export function record(state, event, now) {
     const { kind, release, browser, os } = event;
-    const entry = (state.groups[kind] ??= { recent: [], last: null, total: 0 });
+    if (!isKnown(state, release)) {
+        state.unknown = (state.unknown ?? 0) + 1;
+        return;
+    }
+    const entry = (state.groups[release + " " + kind] ??= { recent: [], last: null, total: 0 });
     entry.total++;
     entry.detail = [kind, release, browser, os].filter(Boolean).join(" | ");
     entry.recent = entry.recent.filter((t) => t > now - 10 * minute).slice(-4);
     entry.recent.push(now);
+    if (entry.last !== null && now - entry.last < 6 * 60 * minute) {
+        entry.since = (entry.since ?? 0) + 1;
+        if (entry.since < (entry.next ?? 10)) return;
+        entry.next = entry.since * 10;
+        state.pending.push(entry.detail + " | " + entry.since + " more since the first alert");
+        return;
+    }
     const threshold = kind.startsWith("script-src")
         ? 1
         : ["startup", "crypto", "import"].includes(kind)
@@ -124,9 +152,14 @@ export function record(state, event, now) {
           : ["delivery", "sync"].includes(kind)
             ? 3
             : 5;
-    if (entry.recent.length < threshold || (entry.last !== null && now - entry.last < 6 * 60 * minute)) return;
-    entry.last = now;
+    if (entry.recent.length < threshold) return;
+    Object.assign(entry, { last: now, since: 0, next: 10 });
     state.pending.push(entry.detail + " | " + entry.recent.length + " in 10 min");
+}
+
+/** At most this many lines, so that a flood of reports can't push the rest out of a message. */
+export function brief(lines) {
+    return lines.length > 20 ? [...lines.slice(0, 20), "and " + (lines.length - 20) + " more"] : lines;
 }
 
 /** A daily summary only when there was activity. The five-minute probe detects outages and recovery. */
@@ -137,11 +170,11 @@ export function probe(state, healthy, now) {
         const counts = Object.values(state.groups)
             .filter((x) => x.total)
             .sort((a, b) => b.total - a.total);
-        if (counts.length)
-            state.pending.push(
-                "Daily summary (UTC), counts with last observed build and platform:\n" +
-                    counts.map((x) => x.total + " x " + x.detail).join("\n"),
-            );
+        const lines = brief(counts.map((x) => x.total + " x " + x.detail));
+        if (state.unknown) lines.push(state.unknown + " x ignored, from builds the site never served");
+        if (lines.length)
+            state.pending.push("Daily summary (UTC), counts with last observed platform:\n" + lines.join("\n"));
+        state.unknown = 0;
         for (const [key, x] of Object.entries(state.groups)) {
             if (!x.recent.some((t) => t > now - 10 * minute) && (x.last === null || now - x.last > 6 * 60 * minute))
                 delete state.groups[key];
@@ -149,12 +182,13 @@ export function probe(state, healthy, now) {
         }
         state.day = today;
     }
+    state.outages ??= [];
     state.failures = healthy ? 0 : (state.failures ?? 0) + 1;
     if (state.failures >= 2 && !state.down) {
         state.down = true;
-        state.pending.push("Site check failed twice. Check the homepage, security policy and entry bundle.");
+        state.outages.push("Site check failed twice. Check the homepage, security policy and entry bundle.");
     } else if (healthy && state.down) {
         state.down = false;
-        state.pending.push("Site recovered. The homepage and entry bundle are available.");
+        state.outages.push("Site recovered. The homepage and entry bundle are available.");
     }
 }
