@@ -58,11 +58,11 @@ test("a merged chat answers where the last message came in, unless the person pi
     await page.getByRole("button", { name: /^Send on WhatsApp, Personal/ }).click();
     await page.getByRole("menuitemradio", { name: "Signal" }).click();
     await expect(page.getByRole("textbox", { name: "Message Nadia Haddad on Signal" })).toHaveValue("On my way");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(page.locator('[data-msg^="nadia-si/local-"]')).toHaveCount(1);
     // The person's own message is the last one now.
     await box(page).fill("Nearly there");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(page.locator('[data-msg^="nadia-si/local-"]')).toHaveCount(2);
 });
 
@@ -72,7 +72,7 @@ test("a reply goes out on the network of the message, and the chat stays there",
     await page.getByRole("button", { name: /^Reply to Nadia Haddad: Booking is in here/ }).click();
     await expect(page.getByRole("textbox", { name: "Message Nadia Haddad on Signal" })).toBeFocused();
     await page.keyboard.type("Noted");
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+Enter");
     await expect(page.locator('[data-msg^="nadia-si/local-"]')).toHaveCount(1);
     await expect(page.getByRole("textbox", { name: "Message Nadia Haddad on Signal" })).toHaveValue("");
 });
@@ -134,7 +134,7 @@ test("archives a chat on reply only when that is turned on, and undoes it", asyn
     const reply = async (text: string) => {
         await row(page, "studio").click();
         await page.getByRole("textbox", { name: /^Message / }).fill(text);
-        await page.keyboard.press("Enter");
+        await page.keyboard.press("Control+Enter");
     };
     await reply("Still here");
     await expect(page.getByRole("log").getByRole("img", { name: "Delivered" }).last()).toBeVisible();

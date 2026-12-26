@@ -58,7 +58,7 @@ export interface UiState {
     archiveOnReply: boolean;
     /** Archiving an unread chat also marks it as read. */
     readOnArchive: boolean;
-    /** Enter sends. Otherwise it starts a new line, and Ctrl or Cmd with Enter sends. */
+    /** Enter sends. Otherwise it starts a new line. Ctrl or Cmd with Enter always sends. */
     enterSends: boolean;
     /** Shows where a message was deleted or disappeared. */
     showDeleted: boolean;
@@ -162,7 +162,7 @@ export const useUi = create<UiState>()((set) => ({
     letterKeys: true,
     archiveOnReply: false,
     readOnArchive: false,
-    enterSends: true,
+    enterSends: false,
     showDeleted: true,
     autoLoad: true,
     autoplay: true,

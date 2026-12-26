@@ -24,13 +24,12 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-test("nothing behaves differently until the person changes a setting", async ({ page }) => {
+test("starts with the intended defaults", async ({ page }) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const on = await settings(page)
         .getByRole("checkbox", { checked: true })
         .evaluateAll((all: HTMLInputElement[]) => all.map((x) => x.labels?.[0]?.textContent));
     expect(on).toEqual([
-        "Send with Enter",
         "Format messages when sent",
         "Show deleted messages",
         "Use single-letter shortcuts",
@@ -61,9 +60,7 @@ for (const colorScheme of ["light", "dark"] as const)
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
 
-test("Enter starts a new line if the person wants that, also after a reload", async ({ page }) => {
-    await check(page, "Send with Enter", false);
-    await page.reload();
+test("Enter starts a new line until the person lets it send, also after a reload", async ({ page }) => {
     await open(page, "studio");
     await box(page).fill("One");
     await box(page).press("Enter");
@@ -72,6 +69,17 @@ test("Enter starts a new line if the person wants that, also after a reload", as
     await box(page).press("Control+Enter");
     await expect(box(page)).toHaveValue("");
     await expect(bubble(page, "two")).toBeVisible();
+
+    await check(page, "Send with Enter", true);
+    await page.reload();
+    await open(page, "studio");
+    await box(page).fill("Three");
+    await box(page).press("Shift+Enter");
+    await page.keyboard.type("four");
+    await expect(box(page)).toHaveValue("Three\nfour");
+    await box(page).press("Enter");
+    await expect(box(page)).toHaveValue("");
+    await expect(bubble(page, "four")).toBeVisible();
 });
 
 test("hides deleted messages if the person wants that", async ({ page }) => {
@@ -136,7 +144,7 @@ test("emoji come in the person's skin tone, where the network takes it", async (
 test("a double click reacts only once the person picked a reaction, and takes it back", async ({ page }) => {
     await open(page, "studio");
     await box(page).fill("Double click here");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     const sent = bubble(page, "Double click here");
     await expect(sent.getByRole("img", { name: "Delivered" })).toBeVisible();
     const reaction = sent.getByRole("button", { name: /^👍,/ });

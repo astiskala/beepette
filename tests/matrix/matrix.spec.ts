@@ -26,7 +26,7 @@ async function choose(network: "WhatsApp" | "Signal"): Promise<void> {
 }
 async function write(text: string): Promise<void> {
     await composer().fill(text);
-    await composer().press("Enter");
+    await composer().press("Control+Enter");
 }
 const texts = (chatId: string) => received(world, chatId).map((m) => m.text);
 const arrived = (chatId: string, text: string) =>

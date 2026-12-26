@@ -48,7 +48,7 @@ test("allows only the listed storage origins for Beeper media redirects", async 
 test("turns typed markers into formatting, only where the network supports it", async ({ page }) => {
     await open(page, "studio");
     await box(page).fill("**Crates** and `tape`\n- one\n- two");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     const sent = bubble(page, "Crates and tape");
     await expect(sent.locator("strong")).toHaveText("Crates");
     await expect(sent.locator("code")).toHaveText("tape");
@@ -56,7 +56,7 @@ test("turns typed markers into formatting, only where the network supports it", 
 
     await open(page, "daniela");
     await box(page).fill("**Noon**");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(bubble(page, "**Noon**")).toBeVisible();
 
     await open(page, "studio");
@@ -96,7 +96,7 @@ test("edits from the keyboard, and keeps the draft", async ({ page }) => {
     await box(page).press("ArrowUp");
     await expect(box(page)).toHaveValue("I'll be there. Save me a seat");
     await box(page).fill("I'll be there. Save me **two** seats");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     const edited = bubble(page, "Save me two seats");
     await expect(edited.locator("strong")).toHaveText("two");
     await expect(edited).toContainText("Edited");
@@ -213,7 +213,7 @@ test("attaches by picker, paste and drop, with one caption", async ({ page }) =>
     await expect(tray.getByRole("listitem")).toHaveCount(4);
     await tray.getByRole("button", { name: "Remove pasted.txt" }).click();
     await box(page).fill("The *new* plan");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(tray).toHaveCount(0);
     await expect(bubble(page, "The new plan").getByRole("button", { name: "Open photo plan.png" })).toBeVisible();
     await expect(log(page).getByRole("button", { name: "Save list.txt" })).toBeVisible();
@@ -232,7 +232,7 @@ test("says why a file can't go to a network", async ({ page }) => {
     // Enter sends nothing while a file is still being read.
     await expect(page.getByRole("button", { name: "Remove door.png" })).toBeVisible();
     await box(page).fill("This door?");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(bubble(page, "This door?")).toBeVisible();
     await expect(bubble(page, "This door?").getByRole("button", { name: /photo/ })).toHaveCount(0);
     await expect(log(page).getByRole("button", { name: "Open photo door.png" })).toBeVisible();
@@ -339,7 +339,7 @@ test("goes to a message the person sends, even from further up", async ({ page }
     await log(page).evaluate((el) => el.scrollBy(0, -400));
     await page.waitForTimeout(200);
     await box(page).fill("Down here");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(bubble(page, "Down here")).toBeInViewport();
     await expect
         .poll(() => log(page).evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight)))
@@ -394,7 +394,7 @@ test("a recording keeps the draft and its network until it is discarded", async 
     await box(page).fill("After the recording");
     await page.getByRole("button", { name: "Record a voice message" }).click();
     await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(box(page)).toHaveValue("After the recording");
     await expect(send).toBeDisabled();
     await expect(page.locator("#route")).toHaveCount(0);
@@ -443,7 +443,7 @@ test("a delayed empty recording keeps the draft until the browser finishes", asy
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
     await open(page, "studio");
     await expect(page.getByText("Preparing voice message…")).toBeVisible();
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(box(page)).toHaveValue("Still writing");
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
     await page.evaluate(() => window.dispatchEvent(new Event("finish")));

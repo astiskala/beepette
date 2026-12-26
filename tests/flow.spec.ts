@@ -25,7 +25,7 @@ test("a reply in a merged chat says where it goes", async ({ page }) => {
     await expect(page.getByText(/^Reply through WhatsApp, Personal to Nadia/)).toBeVisible();
     await expect(box(page)).toHaveAccessibleDescription(/Replies through WhatsApp, Personal/);
     await box(page).fill("Here is my answer");
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(page.getByRole("button", { name: /^Send on WhatsApp, Personal/ })).toBeVisible();
     const mine = log(page)
         .getByRole("group", { name: /^You.*WhatsApp, Personal$/ })
@@ -40,7 +40,7 @@ test("says before sending that marks go out as typed", async ({ page }) => {
     await row(page, "daniela").click();
     await box(page).fill("**Now**");
     await expect(page.getByText("Google Messages doesn't take formatting, so the marks go as typed.")).toBeVisible();
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(bubble(page, "**Now**")).toHaveCount(1);
     await row(page, "studio").click();
     await box(page).fill("**Now**");

@@ -208,7 +208,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <Toggle
                             of="enterSends"
                             label="Send with Enter"
-                            note={`When off, Enter starts a new line and ${MOD}+Enter sends.`}
+                            note={`When off, Enter starts a new line. ${MOD}+Enter always sends.`}
                         />
                         <Toggle
                             of="markers"

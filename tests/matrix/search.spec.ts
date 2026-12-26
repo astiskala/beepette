@@ -159,7 +159,7 @@ test("still reads and sends encrypted messages after unlocking", async () => {
     await page.getByRole("menuitemradio", { name: "Signal" }).click();
     const box = page.getByRole("textbox", { name: /^Message / });
     await box.fill("Sent after unlocking");
-    await box.press("Enter");
+    await box.press("Control+Enter");
     await until("the message", () =>
         received(world, world.chats.signal).find((m) => m.text === "Sent after unlocking"),
     );
