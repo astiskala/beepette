@@ -126,22 +126,29 @@ test("a forged report can't silence a real fault", () => {
     assert.match(s.pending[3], /4567cdef/);
 });
 
-test("a flood of alerts goes out in parts, blocked scripts first, and loses none", () => {
-    const s = state();
-    const flood = Array.from({ length: 50 }, (_, i) => "img-src/" + i);
-    s.pending = [...flood, "script-src/inline"];
-    const parts = [take(s), take(s), take(s)];
-    assert.deepEqual(
-        parts.map((x) => x.length),
-        [20, 20, 11],
-    );
-    assert.deepEqual(parts.flat(), ["script-src/inline", ...flood]);
-    for (let i = 0; i < 50; i++) record(s, { kind: "img-src/" + i, release: "0123abcd" }, i);
-    for (let i = 0; i < 50; i++) record(s, { kind: "img-src/" + i, release: "0123abcd" }, i);
-    record(s, { kind: "script-src/inline", release: "0123abcd" }, 0);
-    take(s);
-    probe(s, true, 0);
-    probe(s, true, 86400000);
-    assert.match(s.pending[0], /:\n1 x script-src\/inline/);
-    assert.match(s.pending[0], /and 31 more categories$/);
+test("a flood of one kind can't crowd out the other, and no alert is lost", () => {
+    const many = (kind) => Array.from({ length: 50 }, (_, i) => kind + "/" + i);
+    for (const [flood, real] of [
+        [many("img-src"), "script-src/inline"],
+        [many("script-src"), "startup"],
+    ]) {
+        const s = state();
+        s.pending = [...flood, real];
+        const parts = [take(s), take(s), take(s)];
+        assert.deepEqual(
+            parts.map((x) => x.length),
+            [20, 20, 11],
+        );
+        assert.ok(parts[0].includes(real));
+        assert.deepEqual(parts.flat().sort(), [...flood, real].sort());
+        assert.deepEqual(s.pending, []);
+
+        const day = state();
+        probe(day, true, 0);
+        for (const kind of [...flood, ...flood, real]) record(day, { kind, release: "0123abcd" }, 0);
+        day.pending = [];
+        probe(day, true, 86400000);
+        assert.ok(day.pending[0].includes("1 x " + real));
+        assert.match(day.pending[0], /and 31 more categories$/);
+    }
 });

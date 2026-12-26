@@ -157,12 +157,24 @@ export function record(state, event, now) {
     state.pending.push(entry.detail + " | " + entry.recent.length + " in 10 min");
 }
 
-const urgent = (line) => line.startsWith("script-src");
-const urgentFirst = (a, b) => Number(urgent(b)) - Number(urgent(a));
+/**
+ * Up to 20 of these for one message. Half the places are for blocked scripts and half for the rest, and either takes
+ * what the other leaves, so a flood of one kind can't crowd out the other.
+ */
+function share(items, text) {
+    const scripts = items.filter((x) => text(x).startsWith("script-src"));
+    const rest = items.filter((x) => !text(x).startsWith("script-src"));
+    const n = Math.max(10, 20 - rest.length);
+    const first = scripts.slice(0, n);
+    return [...first, ...rest.slice(0, 20 - first.length)];
+}
 
-/** The next lines to send, blocked scripts first. The rest stay queued, so a flood can delay an alert but not drop it. */
+/** The next lines to send. The others stay queued, so a flood can delay an alert but not drop it. */
 export function take(state) {
-    return state.pending.sort(urgentFirst).splice(0, 20);
+    const batch = share(state.pending, (line) => line);
+    const sent = new Set(batch);
+    state.pending = state.pending.filter((line) => !sent.has(line));
+    return batch;
 }
 
 /** A daily summary only when there was activity. The five-minute probe detects outages and recovery. */
@@ -172,8 +184,8 @@ export function probe(state, healthy, now) {
     if (today > state.day) {
         const counts = Object.values(state.groups)
             .filter((x) => x.total)
-            .sort((a, b) => urgentFirst(a.detail, b.detail) || b.total - a.total);
-        const lines = counts.slice(0, 20).map((x) => x.total + " x " + x.detail);
+            .sort((a, b) => b.total - a.total);
+        const lines = share(counts, (x) => x.detail).map((x) => x.total + " x " + x.detail);
         if (counts.length > 20) lines.push("and " + (counts.length - 20) + " more categories");
         if (state.unknown) lines.push(state.unknown + " x ignored, from builds the site never served");
         if (lines.length)
