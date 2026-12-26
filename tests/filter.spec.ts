@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { command } from "./browsers.ts";
 
 const row = (page: Page, id: string) => page.locator(`[data-chat="${id}"]`);
 const box = (page: Page) => page.getByRole("textbox", { name: /^Message / });
@@ -64,7 +65,7 @@ test("shows chats with a draft, says when there are none, and is off after a rel
     await row(page, "family").click();
     await box(page).fill("   ");
     await row(page, "ingrid").click();
-    await page.keyboard.press("Control+k");
+    await command(page, "k");
     await page.getByRole("combobox").fill("chats with drafts");
     await page.keyboard.press("Enter");
     // The open chat stays, as in the unread list.
