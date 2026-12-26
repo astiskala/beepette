@@ -26,7 +26,7 @@ async function choose(network: "WhatsApp" | "Signal"): Promise<void> {
 }
 async function write(text: string): Promise<void> {
     await composer().fill(text);
-    await composer().press("Enter");
+    await composer().press("Control+Enter");
 }
 const texts = (chatId: string) => received(world, chatId).map((m) => m.text);
 const arrived = (chatId: string, text: string) =>
@@ -168,6 +168,24 @@ test("respects the network's length limit", async () => {
     await expect(page.getByText("12 characters too long for WhatsApp")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
     await composer().fill("");
+});
+
+test("a chat is unanswered until the person's own message is the last one", async () => {
+    await row(world.chats.merged).click();
+    await say(world.friend, world.chats.basic, "Are you there?");
+    await expect(row(world.chats.basic)).toContainText("Are you there?");
+    const filter = page.getByRole("button", { name: /^Filter chats/ });
+    await filter.click();
+    await page.getByRole("menuitemradio", { name: "Unanswered" }).click();
+    await row(world.chats.basic).click();
+    await write("Yes, here");
+    await arrived(world.chats.basic, "Yes, here");
+    await row(world.chats.merged).click();
+    await expect(row(world.chats.basic)).toHaveCount(0);
+    await say(world.friend, world.chats.basic, "Good");
+    await expect(row(world.chats.basic)).toBeVisible();
+    await filter.click();
+    await page.getByRole("menuitemradio", { name: "All chats" }).click();
 });
 
 test("a lost answer settles itself, without a second copy", async () => {
@@ -403,6 +421,40 @@ test("archive, pin, low priority, read and unread reach the account", async () =
     await expect(row(id)).toHaveCount(0);
     await say(world.friend, id, "Back again");
     await expect(row(id)).toContainText("Back again");
+});
+
+test("archiving marks a chat as read only if the person wants that", async () => {
+    const id = world.chats.basic;
+    const setting = async (on: boolean) => {
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("checkbox", { name: "Mark chats as read when you archive them" }).setChecked(on);
+        await page.getByRole("button", { name: "Close", exact: true }).click();
+    };
+    const archive = async (text: string) => {
+        await say(world.friend, id, text);
+        await expect(row(id)).toContainText(text);
+        await row(id).click({ button: "right" });
+        await page.getByRole("menuitem", { name: "Archive" }).click();
+        await expect(row(id)).toHaveCount(0);
+        await until(
+            "the archive marker",
+            () => typeof roomData(world, id, "com.beeper.inbox.done").at_order === "number",
+        );
+        const room = world.friend.getRoom(id);
+        return {
+            read: () => room?.getEventReadUpTo(world.owner.getSafeUserId()) === room?.getLastLiveEvent()?.getId(),
+        };
+    };
+    // Another chat is open, so that this one stays unread.
+    await row(world.chats.merged).click();
+    const left = await archive("Leave me unread");
+    expect(left.read()).toBe(false);
+    await setting(true);
+    const seen = await archive("Mark me as read");
+    await until("the read receipt", seen.read);
+    await setting(false);
+    await say(world.friend, id, "Back once more");
+    await expect(row(id)).toContainText("Back once more");
 });
 
 test("archives a chat on reply once the network has it, and not if it fails", async () => {

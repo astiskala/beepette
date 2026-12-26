@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { isUnread, type Conversation } from "../domain/inbox.ts";
+import { buildConversations, isUnread, type Conversation } from "../domain/inbox.ts";
 import type { Draft, Source } from "../source/source.ts";
 import { archive, neighbour } from "./actions.ts";
 import { useSource, type Inbox } from "./data.ts";
@@ -20,7 +20,12 @@ export const keepOpen = (c: Conversation): void =>
 /** Whether everything sent since has reached the network. A message that failed has to stay in sight. */
 function arrived(source: Source, chatId: string, known: string[]): boolean {
     const { messages } = source.page(chatId);
-    const sent = messages.filter((m) => m.mine && !known.includes(m.id));
+    // Older ones can be loaded meanwhile. They go above what was there, and say nothing about the reply.
+    const start = Math.max(
+        0,
+        messages.findIndex((m) => known.includes(m.id)),
+    );
+    const sent = messages.slice(start).filter((m) => m.mine && !known.includes(m.id));
     return sent.length > 0 && sent.every((m) => !m.queuedId && (m.delivery === "sent" || m.delivery === "delivered"));
 }
 
@@ -54,7 +59,10 @@ export function useArchiveOnReply(inbox: Inbox, order: Conversation[]): void {
                     if (!arrived(source, chatId, known)) continue;
                     set({ replied: omit(useUi.getState().replied, chatId) });
                     const { inbox: now, order: rows } = latest.current;
-                    const c = now.all.find((x) => x.chats.some((y) => y.id === chatId));
+                    // The page hasn't drawn this change yet, so what it holds may still count the chat as unread.
+                    const { chats, merged } = source.snapshot();
+                    const all = buildConversations(chats, merged, now.dir);
+                    const c = all.find((x) => x.chats.some((y) => y.id === chatId));
                     if (archiveOnReply && c && !stays(source, c, chatId)) archive(source, c, neighbour(rows, c.id));
                 }
             }),

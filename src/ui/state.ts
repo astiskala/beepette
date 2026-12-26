@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import type { Tone } from "../domain/emoji.ts";
+import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
 import type { Media, Message, Person, Small } from "../domain/types.ts";
 
@@ -40,6 +42,8 @@ export interface UiState {
     network: string | undefined;
     /** Shows only the chats with this label. Never set along with a network. */
     label: string | undefined;
+    /** Leaves only some chats of the open list. Not kept for the next visit, when it would hide chats by surprise. */
+    filter: Filter;
     details: boolean;
     dialog: "palette" | "help" | "settings" | "search" | undefined;
     /** What the message search opens with. */
@@ -55,6 +59,21 @@ export interface UiState {
     listWidth: number;
     letterKeys: boolean;
     archiveOnReply: boolean;
+    /** Archiving an unread chat also marks it as read. */
+    readOnArchive: boolean;
+    /** Enter sends. Otherwise it starts a new line. Ctrl or Cmd with Enter always sends. */
+    enterSends: boolean;
+    /** Shows where a message was deleted or disappeared. */
+    showDeleted: boolean;
+    /** Loads photos from others as they come into view. */
+    autoLoad: boolean;
+    /** Plays GIFs by themselves. */
+    autoplay: boolean;
+    /** Notifies about message requests too. */
+    requestAlerts: boolean;
+    skinTone: Tone;
+    /** The reaction that a double click adds, in plain yellow. Empty if it does nothing. */
+    doubleClick: string;
     /** Chats to archive once a reply has arrived, with the messages that were there before it. */
     replied: Record<string, string[]>;
     drafts: Record<string, string>;
@@ -95,7 +114,23 @@ export interface UiState {
 }
 
 const KEY = "beepette-ui";
-const kept = ["theme", "alerts", "listWidth", "letterKeys", "markers", "details", "archiveOnReply"] as const;
+const kept = [
+    "theme",
+    "alerts",
+    "requestAlerts",
+    "listWidth",
+    "letterKeys",
+    "enterSends",
+    "markers",
+    "details",
+    "archiveOnReply",
+    "readOnArchive",
+    "showDeleted",
+    "autoLoad",
+    "autoplay",
+    "skinTone",
+    "doubleClick",
+] as const;
 
 /** The part of the state that stays between visits. */
 const only = (s: Partial<UiState>): Partial<UiState> =>
@@ -117,6 +152,7 @@ export const useUi = create<UiState>()((set) => ({
     view: "inbox",
     network: undefined,
     label: undefined,
+    filter: {},
     details: false,
     dialog: undefined,
     search: { query: "", here: false },
@@ -129,6 +165,14 @@ export const useUi = create<UiState>()((set) => ({
     listWidth: 312,
     letterKeys: true,
     archiveOnReply: false,
+    readOnArchive: false,
+    enterSends: false,
+    showDeleted: true,
+    autoLoad: true,
+    autoplay: true,
+    requestAlerts: false,
+    skinTone: "",
+    doubleClick: "",
     replied: {},
     drafts: {},
     people: {},

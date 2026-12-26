@@ -1,7 +1,8 @@
-import type { Allowed } from "../domain/allowed.ts";
+import { takesReaction, type Allowed } from "../domain/allowed.ts";
+import { bare, toned } from "../domain/emoji.ts";
 import { peopleIn } from "../domain/mentions.ts";
 import { toMarkers } from "../domain/rich.ts";
-import type { Message } from "../domain/types.ts";
+import type { Chat, Message } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
 import { useUi } from "./state.ts";
 import { focusComposer, say, withReason } from "./notice.ts";
@@ -26,6 +27,24 @@ export function react(source: Source, m: Message, key: string, on: boolean): voi
     source.react(m.chatId, m.id, key, on).catch((e: unknown) => {
         say(withReason(`Couldn't ${on ? "add" : "remove"} ${key}.`, e));
     });
+}
+
+/** Whether a double click landed on the message itself, rather than on something in it that has a use of its own. */
+export const isBubble = (el: Element): boolean =>
+    !!el.closest("[data-bubble]") && !el.closest("a, button, input, video");
+
+/** Adds the reaction the person chose for a double click, or takes it back. */
+export function reactFast(source: Source, m: Message, can: boolean, chat: Chat | undefined): void {
+    const { doubleClick, skinTone } = useUi.getState();
+    if (!doubleClick || !can) return;
+    // The browser has selected a word by now.
+    getSelection()?.removeAllRanges();
+    const best = toned(doubleClick, skinTone);
+    const key = takesReaction(chat?.capabilities, best) ? best : doubleClick;
+    const mine = m.reactions?.find((r) => r.mine && bare(r.key) === bare(key));
+    if (mine) react(source, m, mine.key, false);
+    else if (takesReaction(chat?.capabilities, key)) react(source, m, key, true);
+    else say(`This chat's network doesn't accept ${key}.`);
 }
 
 /** The words of a message, if it has any. */

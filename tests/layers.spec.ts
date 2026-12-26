@@ -39,7 +39,7 @@ for (const width of [390, 800])
         await expect(page.getByRole("button", { name: "Details" })).toBeFocused();
         await expect(box(page)).toHaveValue("Half a thought");
         expect(await bubbles(page).count()).toBe(before);
-        await box(page).press("Enter");
+        await box(page).press("Control+Enter");
         await expect(bubbles(page).filter({ hasText: "Half a thought" })).toHaveCount(1);
     });
 
@@ -55,7 +55,7 @@ test("details move between the side and the top without losing a draft", async (
     await page.setViewportSize({ width: 1280, height: 740 });
     await expect(sheet(page)).toHaveCount(0);
     await expect(docked).toBeVisible();
-    await box(page).press("Enter");
+    await box(page).press("Control+Enter");
     await expect(bubbles(page).filter({ hasText: "Still here" })).toHaveCount(1);
 });
 

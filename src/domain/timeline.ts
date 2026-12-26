@@ -79,6 +79,20 @@ export function layoutTimeline(messages: Message[]): TimelineRow[] {
 }
 
 /**
+ * Leaves out the notes about messages that were deleted or disappeared. One whose deletion may have failed stays, so
+ * that the person learns of it, and so does one they went to.
+ */
+export const withoutDeleted = (messages: Message[], wanted: (m: Message) => boolean): Message[] =>
+    messages.filter(
+        (m) =>
+            m.body.kind !== "deleted" ||
+            m.queuedId !== undefined ||
+            m.delivery === "failed" ||
+            m.delivery === "unknown" ||
+            wanted(m),
+    );
+
+/**
  * The message a "New" line goes above, going by how many unread messages each chat held when it was opened.
  * Nothing if that message isn't loaded, because the line would then be in the wrong place.
  */

@@ -9,7 +9,7 @@ import { addTo, attempt, merge, mergeActions, split, takeOut } from "./merging.t
 import { clock, dayName, fileSize, listTime, minutes, reminderText } from "./format.ts";
 import { kept, restored, watchDrafts } from "./drafts.ts";
 import { memberName, routeName } from "./data.ts";
-import { copyable, hasItems, needsStatus, react, startEdit, startReply } from "./messageTools.ts";
+import { copyable, hasItems, needsStatus, react, reactFast, startEdit, startReply } from "./messageTools.ts";
 import { omit, useUi } from "./state.ts";
 import { addFiles, dropFile } from "./tray.ts";
 
@@ -92,6 +92,22 @@ describe("changing a chat", () => {
             { archived: true, pinned: false },
             { archived: false, pinned: true },
         ]);
+    });
+    it("marks as read what it archives only if the person wants that, and undoes it for the same chats", () => {
+        const c = convo([chat("x", { unread: 2 }), chat("y"), chat("z", { markedUnread: true })], true);
+        const reads = () => Object.fromEntries(changes.map(([id, what]) => [id, what.markedUnread]));
+        archive(source, c, undefined);
+        expect(reads()).toEqual({ x: undefined, y: undefined, z: undefined });
+        changes = [];
+        useUi.setState({ readOnArchive: true });
+        archive(source, c, undefined);
+        expect(reads()).toEqual({ x: false, y: undefined, z: false });
+        changes = [];
+        ui().toast?.undo?.();
+        expect(reads()).toEqual({ x: true, y: undefined, z: true });
+        changes = [];
+        archive(source, convo([chat("x", { archived: true, unread: 1 })]), undefined);
+        expect(changes).toEqual([["x", { archived: false }]]);
     });
     it("applies to every member of a merged chat, and says when one fails", async () => {
         refuse = "y";
@@ -199,6 +215,41 @@ describe("working with a message", () => {
         const gone = message({ body: { kind: "deleted" } });
         expect([message(), photo, gone].map(copyable)).toEqual(["hi", "us", undefined]);
         expect([message(), photo, gone].map((m) => hasItems(m, no))).toEqual([true, true, false]);
+    });
+});
+
+describe("reacting with a double click", () => {
+    const sent: [string, boolean][] = [];
+    const reacting = {
+        react: (_chat: string, _id: string, key: string, on: boolean) => {
+            sent.push([key, on]);
+            return Promise.resolve();
+        },
+    } as unknown as Source;
+    const after = (m: Partial<Message>, reactions?: string[], can = true) => {
+        sent.length = 0;
+        reactFast(reacting, message(m), can, chat("x", { capabilities: reactions ? { reactions } : {} }));
+        return [...sent];
+    };
+    const mine = (key: string) => ({ reactions: [{ key, label: key, count: 1, mine: true }] });
+
+    it("does nothing unless the person chose a reaction and the chat takes any", () => {
+        expect(after({})).toEqual([]);
+        useUi.setState({ doubleClick: "❤️" });
+        expect(after({}, undefined, false)).toEqual([]);
+        expect(after({})).toEqual([["❤️", true]]);
+    });
+    it("takes back the same reaction, however another app wrote it", () => {
+        useUi.setState({ doubleClick: "❤️" });
+        expect(after(mine("❤"))).toEqual([["❤", false]]);
+        expect(after(mine("👍"))).toEqual([["❤️", true]]);
+    });
+    it("uses the person's skin tone where the network takes it, and says when it takes neither", () => {
+        useUi.setState({ doubleClick: "👍", skinTone: "🏽" });
+        expect(after({})).toEqual([["👍🏽", true]]);
+        expect(after({}, ["👍"])).toEqual([["👍", true]]);
+        expect(after({}, ["❤️"])).toEqual([]);
+        expect(ui().toast?.text).toContain("doesn't accept 👍");
     });
 });
 

@@ -33,7 +33,7 @@ test("mentions someone from the keyboard", async ({ page }) => {
     await expect(people(page)).toHaveCount(0);
     await box(page).pressSequentially("and @nobody");
     await expect(people(page)).toHaveCount(0);
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+Enter");
     const sent = bubble(page, "Hi @Greta Novak and @nobody");
     await expect(sent).toBeVisible();
     await expect(sent.locator("[data-mention]")).toHaveText("@Greta Novak");
@@ -50,7 +50,7 @@ test("mentions someone with the pointer, and Escape leaves the text alone", asyn
     await expect(people(page)).toHaveCount(0);
     await box(page).pressSequentially("r");
     await expect(people(page)).toHaveCount(0);
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+Enter");
     await expect(bubble(page, "@Viktor Rao @gr").locator("[data-mention]")).toHaveText(["@Viktor Rao"]);
 });
 

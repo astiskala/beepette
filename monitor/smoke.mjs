@@ -24,7 +24,7 @@ export async function smoke() {
         step = "sending in the demo";
         const box = page.getByRole("textbox", { name: /^Message / });
         await box.fill("Demo check");
-        await box.press("Enter");
+        await box.press("Control+Enter");
         await page.getByRole("log").getByText("Demo check", { exact: true }).waitFor();
         if (failed) throw new Error();
     } catch {

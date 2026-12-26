@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { QUICK, toned } from "../domain/emoji.ts";
+import { useUi } from "./state.ts";
 
 interface Emoji {
     unicode: string;
     label: string;
     tags?: string[];
     order?: number;
+    skins?: { unicode: string }[];
 }
 
-const QUICK = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const COLUMNS = 8;
 const MOST = 160;
 let loaded: Promise<Emoji[]> | undefined;
@@ -29,6 +31,16 @@ export function EmojiPicker({
 }) {
     const [all, setAll] = useState<Emoji[]>([]);
     const [query, setQuery] = useState("");
+    const tone = useUi((s) => s.skinTone);
+    /** The emoji in the person's skin tone, unless the network only takes the plain one. */
+    const dress = (emoji: string, skins?: Emoji["skins"]) => {
+        const best = toned(
+            emoji,
+            tone,
+            skins?.map((s) => s.unicode),
+        );
+        return !only || only.includes(best) ? best : emoji;
+    };
     const grid = useRef<HTMLDivElement>(null);
     useEffect(() => {
         let on = true;
@@ -61,17 +73,19 @@ export function EmojiPicker({
         // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
         <div className="w-76 p-2" onKeyDown={move}>
             <div className="mb-2 flex gap-1 border-b border-line pb-2">
-                {QUICK.filter((k) => !only || only.includes(k)).map((k) => (
-                    <button
-                        key={k}
-                        type="button"
-                        aria-label={`${verb} ${k}`}
-                        onClick={() => onPick(k)}
-                        className="grid h-9 flex-1 place-items-center rounded-md text-xl hover:bg-hover"
-                    >
-                        {k}
-                    </button>
-                ))}
+                {QUICK.filter((k) => !only || only.includes(k))
+                    .map((k) => dress(k))
+                    .map((k) => (
+                        <button
+                            key={k}
+                            type="button"
+                            aria-label={`${verb} ${k}`}
+                            onClick={() => onPick(k)}
+                            className="grid h-9 flex-1 place-items-center rounded-md text-xl hover:bg-hover"
+                        >
+                            {k}
+                        </button>
+                    ))}
             </div>
             <input
                 autoFocus
@@ -88,10 +102,10 @@ export function EmojiPicker({
                         type="button"
                         title={e.label}
                         aria-label={e.label}
-                        onClick={() => onPick(e.unicode)}
+                        onClick={() => onPick(dress(e.unicode, e.skins))}
                         className="grid aspect-square place-items-center rounded-md text-xl hover:bg-hover"
                     >
-                        {e.unicode}
+                        {dress(e.unicode, e.skins)}
                     </button>
                 ))}
             </div>

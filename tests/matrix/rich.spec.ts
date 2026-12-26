@@ -31,7 +31,7 @@ const bubble = (text: string | RegExp) => log().locator("[data-msg]").filter({ h
 const chat = () => world.chats.whatsapp;
 const write = async (text: string) => {
     await box().fill(text);
-    await box().press("Enter");
+    await box().press("Control+Enter");
 };
 /** What the friend's app got: the newest message this check accepts. */
 const got = (what: string, ok: (content: Record<string, unknown>) => boolean) =>
@@ -448,7 +448,7 @@ test("a mention reaches the person it names, and an edit doesn't tell them twice
     const name = world.bridge.getRoom(id)?.getMember(friend)?.rawDisplayName ?? "";
     await box().pressSequentially(`Hi @${name.slice(0, 3)}`);
     await page.getByRole("option", { name }).click({ timeout: 30_000 });
-    await box().press("Enter");
+    await box().press("Control+Enter");
     const link = `<a href="https://matrix.to/#/${encodeURIComponent(friend)}">@${name}</a>`;
     const sent = await got("the mention", (c) => String(c.body).startsWith("Hi @"));
     expect(sent.getContent()).toMatchObject({
@@ -458,7 +458,7 @@ test("a mention reaches the person it names, and an edit doesn't tell them twice
     await menu("Hi @", "Edit");
     await box().press("End");
     await box().pressSequentially(" again");
-    await box().press("Enter");
+    await box().press("Control+Enter");
     const edit = await got("the edit", (c) => "m.new_content" in c && String(c.body).endsWith("again"));
     expect(edit.getOriginalContent()).toMatchObject({
         "m.mentions": {},
@@ -520,7 +520,7 @@ test("keeps an unfinished message and its reply after a reload, locked on disk",
     await expect(page.locator(`[data-chat="${world.chats.merged}"]`)).toContainText("Draft: Half a *thought*");
     await page.locator(`[data-chat="${world.chats.merged}"]`).click();
     await expect(box()).toHaveValue("Half a *thought*");
-    await box().press("Enter");
+    await box().press("Control+Enter");
     const sent = await got("the finished message", (c) => c.body === "Half a *thought*");
     expect(sent.getContent()["m.relates_to"]).toHaveProperty(["m.in_reply_to", "event_id"]);
     await page.reload();
@@ -561,7 +561,7 @@ test("tells the others while a message is being written, and stops when it is se
     await until("the end of it", () => me() === false);
     await box().fill("On my way");
     await until("the second notice", me);
-    await box().press("Enter");
+    await box().press("Control+Enter");
     await until("the message", () => eventFrom(world, chat(), (e) => e.getContent().body === "On my way"));
     await until("the end of the second", () => me() === false);
 });
@@ -636,7 +636,7 @@ test("accepts a message request, and changes when messages disappear", async () 
     await expect(details.getByRole("button", { name: /^Sav/ })).toHaveCount(0);
 
     await box().fill("Gone in a week");
-    await box().press("Enter");
+    await box().press("Control+Enter");
     const said = await until("the message", () =>
         room
             .getLiveTimeline()

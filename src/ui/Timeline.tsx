@@ -1,14 +1,23 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { ArrowDown } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type MouseEvent,
+} from "react";
 import { allowedFor } from "../domain/allowed.ts";
 import type { Conversation as Convo } from "../domain/inbox.ts";
-import { firstNew, layoutTimeline } from "../domain/timeline.ts";
+import { firstNew, layoutTimeline, withoutDeleted } from "../domain/timeline.ts";
 import type { Message } from "../domain/types.ts";
 import { markRead } from "./actions.ts";
 import { memberName, useInbox, useSnapshot, useSource, useTimeline } from "./data.ts";
 import { MessageItems } from "./MessageActions.tsx";
-import { hasItems, startReply } from "./messageTools.ts";
+import { hasItems, isBubble, reactFast, startReply } from "./messageTools.ts";
 import { Row } from "./Row.tsx";
 import { focusRow, nearest } from "./rowFocus.ts";
 import { useUi } from "./state.ts";
@@ -31,6 +40,16 @@ function useForgetQuote(c: Convo, messages: Message[], gone: string[]): void {
         if (body && body !== reply.body)
             useUi.setState((s) => ({ replies: { ...s.replies, [c.id]: { ...reply, body } } }));
     }, [c.id, reply, messages, gone]);
+}
+
+/** The messages to show, without the deleted ones if the person doesn't want to see where those were. */
+function useWanted(all: Message[]): Message[] {
+    const showDeleted = useUi((s) => s.showDeleted);
+    const target = useUi((s) => s.target);
+    return useMemo(() => {
+        const to = target && rowId(target);
+        return showDeleted ? all : withoutDeleted(all, (m) => rowId(m) === to);
+    }, [all, showDeleted, target]);
 }
 
 /** Whether a message is still on its way out. */
@@ -63,7 +82,8 @@ export function Timeline({ c }: { c: Convo }) {
     const source = useSource();
     const { dir, reminders } = useInbox();
     const timeline = useTimeline(c);
-    const { messages, hasOlder, loading, failed, blank, gone, loadOlder } = timeline;
+    const { messages: all, hasOlder, loading, failed, blank, gone, loadOlder } = timeline;
+    const messages = useWanted(all);
     const [extra, setExtra] = useState(0);
     const box = useRef<HTMLDivElement>(null);
     const content = useRef<HTMLDivElement>(null);
@@ -84,13 +104,17 @@ export function Timeline({ c }: { c: Convo }) {
         atEnd.current = false;
         anchor.current = undefined;
     }, []);
-    useForgetQuote(c, messages, gone);
-    const target = useTarget(c, timeline, box, leaveEnd);
+    useForgetQuote(c, all, gone);
+    const target = useTarget(c, { ...timeline, messages }, box, leaveEnd);
     // A search result far back widens the window, with some messages above it.
     const size = Math.max(WINDOW + extra, target.index < 0 ? 0 : messages.length - target.index + 20);
     const shown = useMemo(() => layoutTimeline(messages).slice(-size), [messages, size]);
     const opened = useUi((s) => s.unreadAtOpen);
-    const fresh = useMemo(() => opened && firstNew(messages, opened.unread, opened.until), [messages, opened]);
+    const fresh = useMemo(() => {
+        const first = opened && firstNew(all, opened.unread, opened.until);
+        // The count includes messages deleted since, so the line can belong to one that isn't shown.
+        return first && all.slice(all.indexOf(first)).find((m) => messages.includes(m));
+    }, [all, messages, opened]);
     const hidden = messages.length > shown.length;
     const chats = useMemo(() => new Map(c.chats.map((x) => [x.id, x])), [c.chats]);
 
@@ -204,6 +228,12 @@ export function Timeline({ c }: { c: Convo }) {
         }
     };
 
+    const onDoubleClick = (e: MouseEvent) => {
+        const m = at(e.target);
+        if (m && e.target instanceof Element && isBubble(e.target))
+            reactFast(source, m, can(m).react, chats.get(m.chatId));
+    };
+
     const toLatest = () => {
         const el = box.current;
         if (!el) return;
@@ -272,6 +302,7 @@ export function Timeline({ c }: { c: Convo }) {
                         onPointerDownCapture={() => {
                             pressedOn.current = getSelection()?.toString() ?? "";
                         }}
+                        onDoubleClick={onDoubleClick}
                         onPointerLeave={() => !holding && setActive(undefined)}
                         className="@container mx-auto flex min-h-full max-w-3xl flex-col justify-end"
                     >
@@ -286,7 +317,7 @@ export function Timeline({ c }: { c: Convo }) {
                                 >
                                     {failed ? "Couldn't load older messages. Try again" : "Show older messages"}
                                 </button>
-                            ) : messages.length ? (
+                            ) : all.length ? (
                                 "Start of this chat"
                             ) : (
                                 "No messages here"

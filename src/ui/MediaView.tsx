@@ -56,17 +56,37 @@ const Centre = ({ children }: { children: ReactNode }) => (
 const sizeOf = ({ bytes }: Media, wrong: boolean) =>
     wrong || bytes === undefined ? ", size unknown" : `, ${fileSize(bytes)}`;
 
-/** A photo in a message. It loads once it comes into view, and opens larger. */
+/** Whether a moving picture waits for a click, as the person or their device asked. */
+const useStill = (): boolean => {
+    const autoplay = useUi((s) => s.autoplay);
+    const [less] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+    return !autoplay || less;
+};
+
+/** Whether files load by themselves. The person's own always do, or a photo would hide right after it was sent. */
+const useAutoLoad = (m: Message): boolean => useUi((s) => s.autoLoad) || m.mine;
+
+/** Whether a photo waits for a click, and whether its smaller picture will do for now. */
+function useHold(m: Message, { mime, bytes = 0, preview }: Media, asked: boolean) {
+    const auto = useAutoLoad(m);
+    const still = useStill();
+    const gif = mime === "image/gif";
+    const paused = gif && still && !asked;
+    const small = !!preview && !asked && (gif ? paused : bytes > 1e6);
+    return { paused, small, wait: !asked && (!auto || (!small && (paused || bytes > BY_ITSELF))) };
+}
+
+/** A photo in a message. It loads once it comes into view, and opens larger. A GIF may wait until it is asked to play. */
 export function Picture({ m, media }: { m: Message; media: Media }) {
     const box = useRef<HTMLButtonElement>(null);
     const seen = useSeen(box);
     const [asked, setAsked] = useState(false);
-    const { bytes = 0 } = media;
-    const small = media.preview && bytes > 1e6 && media.mime !== "image/gif" && !asked;
-    const wait = !small && bytes > BY_ITSELF && !asked;
+    const { paused, small, wait } = useHold(m, media, asked);
     const limit = asked ? undefined : BY_ITSELF;
-    const { url, error, big, retry } = useFile(m, small ? "preview" : "file", seen && !wait, limit);
-    const heavy = wait || big;
+    const { url: loaded, error, big, retry } = useFile(m, small ? "preview" : "file", seen && !wait, limit);
+    // It may have loaded before the person turned that off.
+    const url = wait ? undefined : loaded;
+    const heavy = wait || big || paused;
     const [broken, setBroken] = useState(false);
     const open = () => useUi.setState({ viewing: m });
     if (error)
@@ -85,7 +105,9 @@ export function Picture({ m, media }: { m: Message; media: Media }) {
         <button
             ref={box}
             type="button"
-            aria-label={heavy ? `Load photo${sizeOf(media, big)}` : `Open photo ${media.name}`}
+            aria-label={
+                heavy ? `${paused ? "Play GIF" : "Load photo"}${sizeOf(media, big)}` : `Open photo ${media.name}`
+            }
             onClick={() => (heavy ? setAsked(true) : open())}
             className="block max-w-full"
         >
@@ -98,7 +120,14 @@ export function Picture({ m, media }: { m: Message; media: Media }) {
                         className="size-full object-contain"
                     />
                 ) : (
-                    <Centre>{heavy ? <Download size={22} /> : <ImageIcon size={22} />}</Centre>
+                    !paused && <Centre>{heavy ? <Download size={22} /> : <ImageIcon size={22} />}</Centre>
+                )}
+                {paused && (
+                    <Centre>
+                        <span className="flex items-center gap-1.5 rounded-full bg-page px-3 py-1.5 text-sm text-ink shadow">
+                            <Play size={16} /> GIF
+                        </span>
+                    </Centre>
                 )}
             </Frame>
         </button>
@@ -135,10 +164,12 @@ export function Clip({ m, media }: { m: Message; media: Media }) {
     const box = useRef<HTMLSpanElement>(null);
     const seen = useSeen(box);
     const [asked, setAsked] = useState(false);
-    const [still] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const itself = !!media.loops && !still && (media.bytes ?? 0) < BY_ITSELF;
-    const { url, error, retry } = useFile(m, "file", asked || (itself && seen), asked ? undefined : BY_ITSELF);
-    const poster = useFile(m, "preview", !!media.preview && seen && !itself, BY_ITSELF);
+    const still = useStill();
+    const auto = useAutoLoad(m);
+    const itself = !!media.loops && !still && auto && (media.bytes ?? 0) < BY_ITSELF;
+    const { url: loaded, error, retry } = useFile(m, "file", asked || (itself && seen), asked ? undefined : BY_ITSELF);
+    const url = asked || itself ? loaded : undefined;
+    const poster = useFile(m, "preview", !!media.preview && seen && !itself && auto, BY_ITSELF);
     const [broken, setBroken] = useState(false);
     if (broken) return <FileCard m={m} media={media} />;
     if (error) return <Failed text={error} retry={retry} />;

@@ -113,6 +113,26 @@ it("waits for all of several messages", () => {
     sent(ARRIVED);
     expect(asked).toHaveLength(1);
 });
+it.each<Delivery>(["failed", "accepted"])("isn't held up by an older message, now loaded, that is %s", (delivery) => {
+    sendIn(source, "a", [{ text: "new" }]);
+    messages = [message("older", { delivery }), ...messages];
+    sent(ARRIVED);
+    expect(asked).toHaveLength(1);
+});
+it("doesn't take an older message that is loaded meanwhile for the reply", () => {
+    sendIn(source, "a", [{ text: "new" }]);
+    messages = [message("older"), message("old")];
+    changed();
+    expect(asked).toEqual([]);
+});
+it("goes by what is unread now, not by what the page last showed", () => {
+    sendIn(source, "a", [{ text: "new" }]);
+    // The network's report counts as a message until it can be read.
+    show([chat("a", { unread: 2 }), chat("b")]);
+    snapshot = { ...snapshot, chats: [chat("a"), chat("b")] };
+    sent(ARRIVED);
+    expect(asked).toHaveLength(1);
+});
 it("doesn't archive for a message that was dropped", () => {
     sendIn(source, "a", [{ text: "new" }]);
     messages = [message("old")];

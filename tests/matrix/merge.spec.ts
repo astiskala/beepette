@@ -163,7 +163,7 @@ test("makes a merged chat, and sends only where the person chose", async () => {
     await page.locator("#route").click();
     await page.getByRole("menuitemradio", { name: "LinkedIn" }).click();
     await composer().fill("Only for LinkedIn");
-    await composer().press("Enter");
+    await composer().press("Control+Enter");
     await until("the message", () => received(world, basic).some((m) => m.text === "Only for LinkedIn"));
     expect(received(world, whatsapp)).toEqual([]);
 });

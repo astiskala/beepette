@@ -37,7 +37,7 @@ test("forwards words to another chat, after what was already written there, and 
     await expect(box(page)).toHaveValue(words);
     await expect(box(page)).toBeFocused();
     await expect(bubble(page, "Crates. They stack")).toHaveCount(0);
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+Enter");
     await expect(bubble(page, "Crates. They stack")).toHaveCount(1);
 });
 
