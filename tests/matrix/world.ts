@@ -268,9 +268,13 @@ export async function uploadPicture(client: MatrixClient): Promise<string> {
     return (await client.uploadContent(data)).content_uri;
 }
 
-/** Browsers report the requests that these tests, or a reload, break off, each in its own words. */
+/**
+ * Browsers report the requests that these tests, or a reload, break off, each in its own words. Firefox blames the
+ * service worker for the app's own files. A file that really can't load still fails the tests, as the app needs them all.
+ */
 export const isBroken = (problem: string): boolean =>
     isNoise(problem) ||
     problem.startsWith("Failed to load resource") ||
+    problem.includes("A ServiceWorker intercepted the request and encountered an unexpected error") ||
     (problem.includes(`127.0.0.1:${PROXY_PORT}/`) &&
         /Cross-Origin Request Blocked|due to access control checks/.test(problem));
