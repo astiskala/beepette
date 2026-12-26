@@ -68,7 +68,7 @@ export class StartingSource implements Source {
     constructor(stored: Saved | undefined) {
         const saved = stored && withoutExpired(stored, Date.now());
         this.snap = {
-            ...(saved?.snapshot ?? { networks: [], accounts: [] }),
+            ...(saved?.snapshot ?? { networks: [], accounts: [], first: true }),
             chats: awake(saved?.snapshot.chats ?? [], Date.now()),
             merged: awake(saved?.snapshot.merged ?? [], Date.now()),
             changes: "starting",

@@ -279,8 +279,8 @@ test("the networks to choose from stay in place while messages arrive", async ()
     await row(merged).click();
     await page.locator("#route").click();
     const choices = page.getByRole("menuitemradio");
+    await expect(choices).toHaveCount(2);
     const before = await choices.allInnerTexts();
-    expect(before).toHaveLength(2);
     // Whichever was used last, one of these changes that.
     for (const id of [whatsapp, signal, whatsapp]) {
         const text = `Moves nothing ${await say(world.friend, id, "Hello")}`;

@@ -28,6 +28,12 @@ it("shows saved chats, and accepts nothing until the live source is there", asyn
     expect(() => source.send("a", { text: "hi" })).toThrow("Still connecting");
 });
 
+it("tells an account whose chats were never here from one that has none", () => {
+    expect(new StartingSource(undefined).snapshot().first).toBe(true);
+    const none = { ...snapshot, networks: [], accounts: [], chats: [], merged: [] };
+    expect(new StartingSource({ snapshot: none, latest: {} }).snapshot().first).toBeUndefined();
+});
+
 it("doesn't keep a chat away whose snooze ended while the app was closed", () => {
     const ended = { id: "a", snoozedUntil: Date.now() - 1 } as never;
     const still = { id: "b", snoozedUntil: Date.now() + 60_000 } as never;

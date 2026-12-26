@@ -75,6 +75,17 @@
 }
 
 @layer components {
+    /* Moves along to show that something is going on, without saying how far it is. */
+    .on-its-way {
+        animation: on-its-way 1.6s ease-in-out infinite alternate;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .on-its-way {
+            animation: none;
+            width: 100%;
+            opacity: 0.5;
+        }
+    }
     /* Colours come from a hue, so every badge keeps readable contrast in both themes. */
     .net {
         background: light-dark(oklch(0.45 0.11 var(--h)), oklch(0.8 0.09 var(--h)));
@@ -172,5 +183,11 @@
         transition: none !important;
         animation: none !important;
         scroll-behavior: auto !important;
+    }
+}
+
+@keyframes on-its-way {
+    to {
+        translate: 200%;
     }
 }

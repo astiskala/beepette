@@ -9,6 +9,7 @@ import { chatActions } from "./chatActions.ts";
 import { useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { dueTime, listTime, reminderText } from "./format.ts";
 import { MOD } from "./keys.ts";
+import { ComingRows, FirstLoad } from "./FirstLoad.tsx";
 import { LIST, useLayout } from "./layout.ts";
 import { useUi } from "./state.ts";
 import { usePinDrag } from "./usePinDrag.ts";
@@ -195,9 +196,9 @@ function Divider() {
 export function ChatList() {
     const { all } = useInbox();
     const { pinned, rest } = useList();
-    const { status } = useSnapshot();
+    const { status, first } = useSnapshot();
     const { view, network, label, selected, landing, set } = useUi();
-    const { list } = useLayout();
+    const { list, split } = useLayout();
     const scroller = useRef<HTMLDivElement>(null);
     const pins = useRef<HTMLDivElement>(null);
     const switcher = useRef<HTMLButtonElement>(null);
@@ -290,7 +291,18 @@ export function ChatList() {
                         </div>
                     )}
                 </div>
-                {order.length === 0 && (
+                {first && (
+                    <>
+                        {/* Otherwise the empty half beside the list says it. */}
+                        {!split && (
+                            <div className="px-6 pt-8 pb-6">
+                                <FirstLoad />
+                            </div>
+                        )}
+                        <ComingRows />
+                    </>
+                )}
+                {!first && order.length === 0 && (
                     <div className="px-6 py-16 text-center">
                         <p className="font-medium">{EMPTY[view][0]}</p>
                         <p className="mt-1 text-sm text-soft">{EMPTY[view][1]}</p>
@@ -326,7 +338,7 @@ export function ChatList() {
             </div>
             <p className="flex items-center gap-2 border-t border-line px-3.5 py-1.5 text-xs text-soft" role="status">
                 <span
-                    className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-[light-dark(#1f7a4d,#6fd3a0)]" : "bg-danger"}`}
+                    className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-[light-dark(#1f7a4d,#6fd3a0)]" : status.kind === "connecting" ? "bg-accent" : "bg-danger"}`}
                 />{" "}
                 {status.text}
             </p>

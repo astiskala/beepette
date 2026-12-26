@@ -77,7 +77,7 @@ Beeper's server can't search encrypted messages, so a worker keeps an encrypted 
 ## Start-up and storage
 
 1. The page claims a browser lock, because two tabs must not share encryption keys. A second tab can ask the first to save and step aside. A page kept frozen for the Back button gives up the lock too.
-2. The saved chat list shows before the Matrix library loads.
+2. The saved chat list shows before the Matrix library loads. In a new browser there is none, and the page says that the first chats are on their way.
 3. The library loads its saved sync, then catches up.
 4. Chats that the first sync left empty get their newest message looked up in the background.
 

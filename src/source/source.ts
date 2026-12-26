@@ -60,6 +60,8 @@ export interface Snapshot {
     /** How many messages wait here, or couldn't be sent. */
     unsent?: number | undefined;
     changes: Changes;
+    /** The account's chats have never reached this browser, so an empty list says nothing about them. */
+    first?: true | undefined;
     /** `trouble` marks a live connection with a problem the person should know about. */
     status: { kind: "live" | "connecting" | "offline"; text: string; trouble?: true };
 }

@@ -175,3 +175,10 @@ it("never writes anything about them", async () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(asked.filter((p) => /state|account_data|send|redact/.test(p))).toEqual([]);
 });
+
+it("knows that the chats arrived, even when there are none", () => {
+    const source = new MatrixSource(undefined, () => undefined);
+    expect(source.snapshot().first).toBe(true);
+    source.attach(client);
+    expect(source.snapshot().first).toBeUndefined();
+});

@@ -197,8 +197,7 @@ export class Connection {
         this.client.on(CryptoEvent.KeysChanged, () => void this.checkVerified());
         const token = await this.store.getSavedSyncToken();
         if (this.ended()) return;
-        if (!token)
-            this.source.setStatus({ kind: "connecting", text: "Getting your chats. The first time can take a minute" });
+        if (!token) this.source.setStatus({ kind: "connecting", text: "Getting your chats" });
         await this.client.startClient({ initialSyncLimit: 1, lazyLoadMembers: true, disablePresence: true });
     }
 

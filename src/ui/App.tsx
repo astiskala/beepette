@@ -2,8 +2,9 @@ import { useEffect, useMemo } from "react";
 import type { Source } from "../source/source.ts";
 import { ChatList } from "./ChatList.tsx";
 import { Conversation } from "./Conversation.tsx";
-import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSource } from "./data.ts";
+import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { Details } from "./Details.tsx";
+import { FirstLoad } from "./FirstLoad.tsx";
 import { MOD, useShortcuts } from "./keys.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
@@ -31,6 +32,7 @@ function useNoStrayDrop(): void {
 function Shell() {
     const source = useSource();
     const inbox = useInbox();
+    const { first } = useSnapshot();
     const { pinned, rest } = useList();
     const { selected, details, theme } = useUi();
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
@@ -56,10 +58,14 @@ function Shell() {
                     </>
                 ) : (
                     <main className="grid flex-1 place-items-center bg-page p-8 text-center text-soft">
-                        <p>
-                            Pick a chat, or press <kbd className="key">{MOD}</kbd> <kbd className="key">K</kbd> to find
-                            one.
-                        </p>
+                        {first ? (
+                            <FirstLoad />
+                        ) : (
+                            <p>
+                                Pick a chat, or press <kbd className="key">{MOD}</kbd> <kbd className="key">K</kbd> to
+                                find one.
+                            </p>
+                        )}
                     </main>
                 )}
             </div>

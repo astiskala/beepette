@@ -64,7 +64,7 @@ export class MatrixSource implements Source {
     ) {
         const saved = stored && withoutExpired(stored, Date.now());
         this.snap = {
-            ...(saved?.snapshot ?? { networks: [], accounts: [], chats: [], merged: [] }),
+            ...(saved?.snapshot ?? { networks: [], accounts: [], chats: [], merged: [], first: true }),
             changes: "starting",
             status: STARTING,
         };
@@ -275,6 +275,7 @@ export class MatrixSource implements Source {
             reminders: this.reminders?.read() ?? [],
             remindersMissing: this.reminders?.missing() ?? false,
             unsent: this.outbox.size || undefined,
+            first: undefined,
             maxMerged: Number.isFinite(limit) ? limit : undefined,
         };
         for (const m of this.snap.merged) this.expiry.watch(m.id, [m.snoozedUntil]);
