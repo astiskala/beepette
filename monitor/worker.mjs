@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { isKnown, learn, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
+import { fresh, isKnown, learn, limitKey, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
 
 /** Aggregate only sanitized events. Alarms run without any visitor request attached. */
 export class Incidents extends DurableObject {
@@ -30,6 +30,10 @@ export class Incidents extends DurableObject {
         await store.put("counters", state);
         if ((state.pending.length || state.outages?.length) && (await store.getAlarm()) === null)
             await store.setAlarm(Math.max(now + 2000, state.next ?? 0));
+    }
+    /** Expose only a yes/no answer to the external watchdog. */
+    async healthy() {
+        return fresh(await this.ctx.storage.get("counters"), Date.now());
     }
     async alarm() {
         const store = this.ctx.storage;
@@ -64,7 +68,12 @@ async function served() {
 
 /** Whether the page can be used. */
 async function check(page) {
-    if (!page.ok || !page.headers.get("content-security-policy")?.includes("frame-ancestors")) return false;
+    if (
+        !releaseOf(page.headers) ||
+        !page.ok ||
+        !page.headers.get("content-security-policy")?.includes("frame-ancestors")
+    )
+        return false;
     const source = await page.text();
     const entry = /src="(\/assets\/index-[\w-]+\.js)"/.exec(source)?.[1];
     if (!entry || !source.includes("Beepette")) return false;
@@ -78,8 +87,14 @@ async function check(page) {
 
 export default {
     async fetch(request, env) {
+        if (request.method === "GET" && request.url === origin + "/_reports/health") {
+            return new Response(null, {
+                status: (await counter(env).healthy()) ? 204 : 503,
+                headers: { "Cache-Control": "no-store" },
+            });
+        }
         if (request.method !== "POST") return new Response(null, { status: 405 });
-        const limit = await env.LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+        const limit = await env.LIMIT.limit({ key: limitKey(request) });
         if (!limit.success) return new Response(null, { status: 429 });
         const events = await parse(request).catch(() => []);
         if (!events.length) return new Response(null, { status: 400 });

@@ -67,6 +67,10 @@ Each subject has one home. Link to it instead of repeating it.
 
 Document a decision only if it lasts and a future contributor would otherwise undo it or have to rediscover it. Write it as a present-tense constraint with its reason. Routine changes, library updates, test runs, reviews and plans belong in commits, issues and pull requests, not in the repository.
 
+## Production versions
+
+The publish job reserves a stable `vMAJOR.MINOR.PATCH` tag for each new production revision before uploading it. A retry keeps the tag, including after a partial deployment. The highest change since the previous tag wins. Use `feat:` or `feat(scope):` for a minor release and `type!:` or a `BREAKING CHANGE:` footer for a major release. Other changes increment the patch. The build updates the package version in CI so About shows the deployed version without a follow-up commit.
+
 ## Pull requests
 
 - Keep a pull request to one subject. Say what changed, why, and which checks you ran.

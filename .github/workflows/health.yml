@@ -1,0 +1,28 @@
+name: Beepette production health
+on:
+    workflow_call:
+    workflow_dispatch:
+    schedule:
+        - cron: "7,22,37,52 * * * *"
+permissions:
+    contents: read
+jobs:
+    health:
+        if: github.repository == 'astiskala/beepette'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci --ignore-scripts
+            # On first deployment the scheduler needs a full five-minute interval to write its heartbeat.
+            - run: |
+                  if ! node monitor/smoke.mjs; then
+                      if [[ "$GITHUB_EVENT_NAME" == push ]]; then sleep 330; else sleep 30; fi
+                      node monitor/smoke.mjs
+                  fi

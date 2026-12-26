@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { learn, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
+import { heartbeat } from "./smoke.mjs";
+import { fresh, learn, limitKey, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
 
 const post = (type, body, resource = "csp", from = origin) =>
     new Request(origin + "/_reports/" + resource + "/0123abcd", {
@@ -60,13 +61,13 @@ test("urgent, repeated and expired faults have separate thresholds and cooldowns
     add("script-src-elem/external", 0);
     add("script-src-elem/external", 1);
     assert.equal(s.pending.length, 1);
-    add("startup", 0);
-    add("startup", 11);
+    add("delivery", 0);
+    add("delivery", 11);
     assert.equal(s.pending.length, 1);
-    add("startup", 12);
-    for (let i = 0; i < 4; i++) add("rejection", i);
+    add("delivery", 12);
+    for (let i = 0; i < 4; i++) add("service-worker", i);
     assert.equal(s.pending.length, 2);
-    add("rejection", 5);
+    add("service-worker", 5);
     add("script-src-elem/external", 361);
     assert.equal(s.pending.length, 4);
 });
@@ -82,6 +83,7 @@ test("two failed probes page once, then send recovery and only non-empty daily s
     probe(s, true, 1200000);
     assert.match(s.outages[1], /recovered/);
     record(s, { kind: "render", release: "0123abcd" }, 1500000);
+    assert.match(take(s)[0], /^render/);
     probe(s, true, 86400000);
     probe(s, true, 172800000);
     assert.equal(s.outages.length, 2);
@@ -169,4 +171,58 @@ test("a flood of one kind can't crowd out the other, and no alert is lost", () =
         assert.ok(day.pending[0].includes("1 x " + real));
         assert.match(day.pending[0], /and 31 more categories$/);
     }
+});
+
+test("critical application faults alert once immediately and retryable faults need a cluster", () => {
+    for (const [kinds, count] of [
+        [["storage", "startup", "crypto", "import", "render"], 1],
+        [["delivery", "script", "rejection"], 2],
+        [["sync"], 3],
+        [["service-worker"], 5],
+    ]) {
+        for (const kind of kinds) {
+            const s = state();
+            for (let i = 1; i <= count + 1; i++) {
+                record(s, { kind, release: "0123abcd" }, i);
+                assert.equal(s.pending.length, i >= count ? 1 : 0, kind);
+            }
+        }
+    }
+});
+
+test("policy reports and application faults have separate limits shared across releases", () => {
+    const a = post("text/plain", "storage", "app");
+    const c = post("application/csp-report", "{}");
+    assert.notEqual(limitKey(a), limitKey(c));
+    assert.equal(limitKey(a), limitKey(new Request(origin + "/_reports/app/ffffffff")));
+    a.headers.set("cf-connecting-ip", "192.0.2.1");
+    assert.notEqual(limitKey(a), limitKey(new Request(origin + "/_reports/app/ffffffff")));
+});
+
+test("reports cannot refresh a missing or stale heartbeat or mask a confirmed outage", () => {
+    const s = state();
+    assert.equal(fresh(undefined, 0), false);
+    assert.equal(fresh(s, 0), false);
+    probe(s, true, 0);
+    record(s, { kind: "render", release: "0123abcd" }, 899999);
+    assert.equal(fresh(s, 899999), true);
+    assert.equal(fresh(s, 900000), false);
+    probe(s, false, 900000);
+    probe(s, false, 1200000);
+    assert.equal(fresh(s, 1200000), false);
+    probe(s, true, 1500000);
+    assert.equal(fresh(s, 1500000), true);
+});
+
+test("the external check rejects redirects, stale probes and a fallback app page", async () => {
+    await heartbeat(async (url, options) => {
+        assert.equal(url, origin + "/_reports/health");
+        assert.equal(options.redirect, "manual");
+        return new Response(null, { status: 204 });
+    });
+    for (const status of [200, 302, 503])
+        await assert.rejects(
+            heartbeat(async () => new Response(null, { status })),
+            /heartbeat/,
+        );
 });

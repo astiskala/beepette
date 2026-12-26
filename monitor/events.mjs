@@ -73,6 +73,13 @@ function platform(ua) {
     return { browser, os };
 }
 
+/** A burst of policy reports must leave room for application failures from the same address. */
+export function limitKey(request) {
+    const path = new URL(request.url).pathname;
+    const group = /^\/_reports\/app\/[a-f0-9]{8}$/.test(path) ? "app" : "csp";
+    return group + ":" + (request.headers.get("cf-connecting-ip") ?? "unknown");
+}
+
 /** Limit both the bytes read and the number of distinct events a single request can generate. */
 export async function parse(request) {
     const u = new URL(request.url);
@@ -147,13 +154,15 @@ export function record(state, event, now) {
         state.pending.push(entry.detail + " | " + entry.since + " more since the first alert");
         return;
     }
-    const threshold = kind.startsWith("script-src")
-        ? 1
-        : ["startup", "crypto", "import"].includes(kind)
-          ? 2
-          : ["delivery", "sync"].includes(kind)
-            ? 3
-            : 5;
+    // One broken installation may be the only report a small deployment ever receives.
+    const threshold =
+        kind.startsWith("script-src") || ["storage", "startup", "crypto", "import", "render"].includes(kind)
+            ? 1
+            : ["script", "rejection", "delivery"].includes(kind)
+              ? 2
+              : kind === "sync"
+                ? 3
+                : 5;
     if (entry.recent.length < threshold) return;
     Object.assign(entry, { last: now, since: 0, next: 10 });
     state.pending.push(entry.detail + " | " + entry.recent.length + " in 10 min");
@@ -181,6 +190,7 @@ export function take(state) {
 
 /** A daily summary only when there was activity. The five-minute probe detects outages and recovery. */
 export function probe(state, healthy, now) {
+    state.checked = now;
     const today = Math.floor(now / day);
     state.day ??= today;
     if (today > state.day) {
@@ -209,4 +219,9 @@ export function probe(state, healthy, now) {
         state.down = false;
         state.outages.push("Site recovered. The homepage and entry bundle are available.");
     }
+}
+
+/** Only the scheduled check can renew the heartbeat. A missing first check also fails closed. */
+export function fresh(state, now) {
+    return state?.checked !== undefined && now - state.checked < 15 * minute && !state.down;
 }
