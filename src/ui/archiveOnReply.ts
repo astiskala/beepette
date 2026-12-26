@@ -20,7 +20,12 @@ export const keepOpen = (c: Conversation): void =>
 /** Whether everything sent since has reached the network. A message that failed has to stay in sight. */
 function arrived(source: Source, chatId: string, known: string[]): boolean {
     const { messages } = source.page(chatId);
-    const sent = messages.filter((m) => m.mine && !known.includes(m.id));
+    // Older ones can be loaded meanwhile. They go above what was there, and say nothing about the reply.
+    const start = Math.max(
+        0,
+        messages.findIndex((m) => known.includes(m.id)),
+    );
+    const sent = messages.slice(start).filter((m) => m.mine && !known.includes(m.id));
     return sent.length > 0 && sent.every((m) => !m.queuedId && (m.delivery === "sent" || m.delivery === "delivered"));
 }
 
