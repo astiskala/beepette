@@ -163,6 +163,7 @@ These were observed on Beeper's server and aren't documented:
 
 - It ignores a filter on event types, so finding a chat's newest message means reading past other events.
 - The first sync often holds no message for a chat.
+- Bridges also make rooms for old contacts, with no message in them. Beeper Desktop lists chats without messages last.
 - It still returns a deleted message as the newest one.
 - It returns only full-size profile pictures.
 - The first sync of a large account can be silent for minutes, so Beepette allows it ten.

@@ -204,10 +204,21 @@ describe("the chat list", () => {
         expect(chat()?.lastMessage).toBeUndefined();
         expect(sent("/messages")).toHaveLength(before);
     });
-    it("dates a chat without messages by its creation, not by a later settings change", async () => {
-        const made = state("m.room.create", {});
-        const room = await testRoom(client, [made, ...chatStates()]);
+    it("gives a chat without messages no date, however new its room is", async () => {
+        const room = await testRoom(client, [state("m.room.create", {}), ...chatStates()]);
+        answers["/messages"] = () => json({ chunk: [], start: "s" });
+        start();
+        expect(chat()?.lastActivity).toBe(0);
+        await vi.waitFor(() => expect(chat()?.lastMessage).toBe("none"));
+        expect(chat()?.lastActivity).toBe(0);
+        // A later settings change isn't activity either.
         await room.addLiveEvents([new sdk.MatrixEvent({ ...features, event_id: "$again" })], { addToState: true });
+        start();
+        expect(chat()?.lastActivity).toBe(0);
+    });
+    it("dates a chat that the person started by when they did, until it has a message", async () => {
+        const made = state("m.room.create", {}, "", ME);
+        await testRoom(client, [made, ...chatStates()]);
         start();
         expect(chat()?.lastActivity).toBe(made.origin_server_ts);
     });

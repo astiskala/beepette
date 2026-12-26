@@ -188,6 +188,10 @@ export function asideOf(client: MatrixClient, record: BridgeRecord | undefined, 
 /** When a room was made. */
 export const createdAt = (room: Room): number => moment(stateOf(room, "m.room.create")[0]?.getTs() ?? 0);
 
+/** When the person started a chat themself, or zero if someone else or a bridge made the room. */
+export const startedAt = (room: Room, me: string): number =>
+    stateOf(room, "m.room.create")[0]?.getSender() === me ? createdAt(room) : 0;
+
 /** Whether a notification rule keeps a chat quiet. */
 const isQuiet = (r: sdk.IPushRule) => r.enabled && !r.actions.includes("notify" as never);
 

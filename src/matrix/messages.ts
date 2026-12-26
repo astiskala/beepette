@@ -6,7 +6,7 @@ import { linkInfos } from "../beeper/links.ts";
 import { answersIn, POLL_END, pollIn, VOTE } from "../beeper/polls.ts";
 import { tally } from "../domain/polls.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
-import { createdAt, pictureOfMember } from "./rooms.ts";
+import { pictureOfMember, startedAt } from "./rooms.ts";
 import { isPlain, plainText } from "../domain/rich.ts";
 import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain/types.ts";
 import { richFrom } from "./html.ts";
@@ -315,7 +315,11 @@ export function newestReaction(room: Room, me: string, spare?: MatrixEvent): { a
     return undefined;
 }
 
-/** What the list shows of a chat. A newer reaction moves it up, but neither unarchives it nor counts as unread. */
+/**
+ * What the list shows of a chat. A newer reaction moves it up, but neither unarchives it nor counts as unread. Without
+ * a known message, only a chat that the person started has a date. Bridges make rooms for old contacts too, so a new
+ * room says nothing about activity.
+ */
 export function headline(
     room: Room,
     me: string,
@@ -331,7 +335,7 @@ export function headline(
     const reaction = newestReaction(room, me, spare);
     return reaction && reaction.at > (latest?.at ?? 0)
         ? { ...last, lastActivity: reaction.at, preview: reaction.text }
-        : { ...last, lastActivity: latest?.at ?? createdAt(room), preview: latest?.preview ?? "" };
+        : { ...last, lastActivity: latest?.at ?? startedAt(room, me), preview: latest?.preview ?? "" };
 }
 
 /** Votes come after their poll, so whoever has the poll loaded has all of them. */

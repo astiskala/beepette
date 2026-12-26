@@ -14,8 +14,9 @@ const daysAgo = (at: number) =>
 export const clock = (at: number) => time.format(at);
 /** The full date and time. */
 export const exact = (at: number) => full.format(at);
-/** A time for the list: the hour today, the weekday this week, and the date before that. */
+/** A time for the list: the hour today, the weekday this week, and the date before that. Nothing for a chat without messages. */
 export function listTime(at: number): string {
+    if (!at) return "";
     const d = daysAgo(at);
     return d <= 0 ? time.format(at) : d < 7 ? weekday.format(at) : short.format(at);
 }

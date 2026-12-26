@@ -162,7 +162,7 @@ export function Timeline({ c }: { c: Convo }) {
 
     // Reading means the newest message is on screen in a window that's in front. One try per message.
     const { changes, status } = useSnapshot();
-    const tried = useRef(0);
+    const tried = useRef<number>(undefined);
     const read = useCallback(() => {
         if (changes !== "on" || status.kind !== "live" || !c.unread || !atEnd.current || !document.hasFocus()) return;
         if (tried.current === c.lastActivity) return;

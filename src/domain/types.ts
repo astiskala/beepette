@@ -164,6 +164,7 @@ export interface Chat {
     unread: number;
     markedUnread: boolean;
     mentions: number;
+    /** When something was last said or reacted to. A chat the person started counts from then. Zero if nothing is known, which lists the chat last. */
     lastActivity: number;
     /** The newest message, not counting reactions. Undefined while that isn't known yet. */
     lastMessage?: { at: number; mine: boolean } | "none";

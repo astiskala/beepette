@@ -2,6 +2,7 @@ import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
 import type { Chat } from "../domain/types.ts";
 import { applyEdit, isEditOf, isMessage } from "./messages.ts";
+import { createdAt } from "./rooms.ts";
 
 const AT_ONCE = 4;
 /** How far back to look for a chat's newest message. */
@@ -39,14 +40,16 @@ export class Lookups {
         this.blank = new Map(Object.entries(blank));
     }
 
-    /** Plans a lookup for each chat that has no known message, newest chats first. */
+    /** Plans a lookup for each chat that has no known message, the latest first. One with no date goes by its room's age. */
     ask(chats: Chat[]): void {
+        const age = (c: Chat) => {
+            const room = this.host.client()?.getRoom(c.id);
+            return c.lastActivity || (room ? createdAt(room) : 0);
+        };
         const missing = chats
             .filter((c) => (!this.asked.has(c.id) || this.blank.has(c.id)) && this.host.wanted(c.id))
             .filter((c) => this.blank.get(c.id)?.replace(UNFINISHED, "") !== this.lastEvent(c.id));
-        for (const c of missing.sort(
-            (a, b) => Number(a.archived) - Number(b.archived) || b.lastActivity - a.lastActivity,
-        )) {
+        for (const c of missing.sort((a, b) => Number(a.archived) - Number(b.archived) || age(b) - age(a))) {
             // Something was added since, so the chat may not be empty any more.
             this.blank.delete(c.id);
             this.asked.add(c.id);

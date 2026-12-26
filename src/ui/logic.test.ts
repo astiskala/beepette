@@ -254,6 +254,7 @@ describe("times and sizes", () => {
         expect(listTime(at(10, 0))).toBe(clock(at(10, 0)));
         expect(listTime(at(9, 23))).not.toBe(clock(at(9, 23)));
         expect(listTime(at(1, 9))).toMatch(/1/);
+        expect(listTime(0)).toBe("");
     });
     it("rounds without showing 0 KB, 1000 KB or 0:60", () => {
         expect([0, 1500, 999_600, 2_500_000].map(fileSize)).toEqual(["1 KB", "2 KB", "1.0 MB", "2.5 MB"]);
@@ -375,6 +376,8 @@ it("says when each was last used, when two members of a merged chat have the sam
     expect(new Set(names).size).toBe(3);
     expect(names.filter((n) => /^Google Messages, Dana, last used .+$/.test(n))).toHaveLength(2);
     expect(names).toContain("Google Messages, Sam");
+    const unused = convo([chat("a", { name: "Dana", lastActivity: 0 }), twins[1]!], true);
+    expect(routeName(unused.chats.at(-1)!, unused, { ...dir, networks })).toBe("Google Messages, Dana, not used yet");
 });
 it("always says when a message's new version can't be read", () => {
     expect([message(), message({ outdated: true })].map((m) => needsStatus(m, false))).toEqual([false, true]);

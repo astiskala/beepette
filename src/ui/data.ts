@@ -165,7 +165,8 @@ export function membersOf(c: Conversation, dir: Directory): Chat[] {
 export function routeName(chat: Chat, c: Conversation, dir: Directory): string {
     const name = memberName(chat, c, dir);
     const same = c.chats.some((x) => x.id !== chat.id && memberName(x, c, dir) === name);
-    return same ? `${name}, last used ${listTime(chat.lastActivity)}` : name;
+    if (!same) return name;
+    return chat.lastActivity ? `${name}, last used ${listTime(chat.lastActivity)}` : `${name}, not used yet`;
 }
 
 /** "WhatsApp", or "WhatsApp, Work" when the person has several accounts there. */
