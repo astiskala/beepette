@@ -32,7 +32,8 @@ const BEEPER_MEDIA = [
     // Beeper's own storage account. It keeps files in several buckets there, and adds more over time.
     "https://*.63a13c95efabf27036cee0f37386b781.r2.cloudflarestorage.com",
     "https://s3.eu-central-1.wasabisys.com",
-    "https://remote.eu-central-2.media.beeper.com",
+    // Beeper's own names for storage, one for each region and purpose. It adds these over time too.
+    "https://*.media.beeper.com",
 ];
 const CONNECT = ["'self'", HOMESERVER, ...(HOMESERVER === BEEPER ? BEEPER_MEDIA : [])].join(" ");
 

@@ -41,7 +41,7 @@ test("allows only the listed storage origins for Beeper media redirects", async 
         "https://matrix.beeper.com",
         "https://*.63a13c95efabf27036cee0f37386b781.r2.cloudflarestorage.com",
         "https://s3.eu-central-1.wasabisys.com",
-        "https://remote.eu-central-2.media.beeper.com",
+        "https://*.media.beeper.com",
     ]);
 });
 

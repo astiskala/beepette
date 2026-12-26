@@ -100,26 +100,26 @@ Threads are shown as replies. Clients also point `m.in_reply_to` at the previous
 
 ## Files
 
-| Format                                                        | Meaning                                                                                                                          | Source                                                       | Checked           |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------- |
-| Encrypted attachments                                         | Decrypted by the Matrix library. Refused without a SHA-256 hash                                                                  | Published: [Matrix][mx-encrypted]                            | Yes               |
-| FLOE attachments, `com.beeper.floe.v1` or `v3`                | Holds `floe_key` and `floe_header`. The hash is optional, since every segment is authenticated, but one that is there must match | Published: [MSC4571][msc4571], [FLOE](https://c2sp.org/FLOE) | Read, on WhatsApp |
-| Voice: `org.matrix.msc3245.voice`, `org.matrix.msc1767.audio` | Ogg Opus with a duration and waveform                                                                                            | Published: [MSC3245][msc3245], [mautrix-go][go-message]      | Yes               |
-| `fi.mau.gif`                                                  | A short silent clip that plays as a loop                                                                                         | Published: [mautrix-go][go-message]                          | No                |
-| `thumbnail_file`, `thumbnail_url`                             | A smaller JPEG beside a photo or video                                                                                           | Published: [Matrix][mx-image]                                | Yes, on WhatsApp  |
-| Stickers, `m.sticker`                                         | Offered under `file` in the features                                                                                             | Published: [Matrix][mx-sticker], [mautrix-go][go-caps]       | No                |
-| Contact cards, `m.file` of type `text/vcard`                  | Read as data, up to 1 MB. Telegram sends contacts as plain text                                                                  | Published: [WhatsApp bridge][wa-contact]                     | Sent only         |
-| Pictures                                                      | `m.room.avatar`, then `channel.avatar_url` in `m.bridge`, then the other person's                                                | Published: [Matrix][mx-avatar], [mautrix-go][go-state]       | Read              |
+| Format                                                        | Meaning                                                                                                                                                                           | Source                                                       | Checked           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------- |
+| Encrypted attachments                                         | Decrypted by the Matrix library. Refused without a SHA-256 hash                                                                                                                   | Published: [Matrix][mx-encrypted]                            | Yes               |
+| FLOE attachments, `com.beeper.floe.v1` or `v3`                | Holds `floe_key` and `floe_header`. The hash is optional, since every segment is authenticated, but one that is there must match                                                  | Published: [MSC4571][msc4571], [FLOE](https://c2sp.org/FLOE) | Read, on WhatsApp |
+| Voice: `org.matrix.msc3245.voice`, `org.matrix.msc1767.audio` | Ogg Opus with a duration and waveform                                                                                                                                             | Published: [MSC3245][msc3245], [mautrix-go][go-message]      | Yes               |
+| `fi.mau.gif`                                                  | A short silent clip that plays as a loop                                                                                                                                          | Published: [mautrix-go][go-message]                          | No                |
+| `thumbnail_file`, `thumbnail_url`                             | A smaller JPEG beside a photo or video                                                                                                                                            | Published: [Matrix][mx-image]                                | Yes, on WhatsApp  |
+| Stickers, `m.sticker`                                         | Offered under `file` in the features                                                                                                                                              | Published: [Matrix][mx-sticker], [mautrix-go][go-caps]       | No                |
+| Contact cards, `m.file` of type `text/vcard`                  | Read as data, up to 1 MB. Telegram sends contacts as plain text                                                                                                                   | Published: [WhatsApp bridge][wa-contact]                     | Sent only         |
+| Pictures                                                      | `m.room.avatar`, then `channel.avatar_url` in `m.bridge`, then the other person's. A bridge answers 404 when one [was removed or is hidden][wa-avatar], and initials show instead | Published: [Matrix][mx-avatar], [mautrix-go][go-state]       | Read              |
 
 Media downloads redirect to storage hosts, which the content security policy in `vite.config.ts` lists:
 
-| Host                                           | Evidence                                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------- |
-| Any bucket in Beeper's Cloudflare R2 account   | Observed. Files move between buckets, so a fixed list would break   |
-| `https://s3.eu-central-1.wasabisys.com`        | Observed                                                            |
-| `https://remote.eu-central-2.media.beeper.com` | Observed as a blocked redirect. A completed download is unconfirmed |
+| Host                                         | Evidence                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any bucket in Beeper's Cloudflare R2 account | Observed. Files move between buckets, so a fixed list would break                                                                                                                                                                                                                           |
+| `https://s3.eu-central-1.wasabisys.com`      | Observed                                                                                                                                                                                                                                                                                    |
+| `https://*.media.beeper.com`                 | Observed as blocked redirects to `local.eu-central-2` and `remote.eu-central-2`. Public DNS and certificate logs also list `local`, `remote` and `thumbnails` names in other European and US regions. That downloads redirect to those is inferred, and a completed download is unconfirmed |
 
-Other regions may exist. [Fetch](https://fetch.spec.whatwg.org/#http-redirect-fetch) drops the authorization header on a redirect to another origin.
+Naming single hosts there would break files for accounts in other regions, and the pattern trusts nobody but Beeper. Wasabi is shared with other customers, so it is listed by exact host. [Fetch](https://fetch.spec.whatwg.org/#http-redirect-fetch) drops the authorization header on a redirect to another origin.
 
 ## Requests to a bridge
 
@@ -211,6 +211,7 @@ Beyond the rows marked "No":
 [si-html]: https://github.com/mautrix/signal/blob/1787a9fd7377b4da8efe6735de24fe520258584b/pkg/msgconv/matrixfmt/html.go
 [synapse]: https://github.com/beeper/synapse/blob/8706c0d909/synapse/rest/client/account_data.py
 [unisend]: https://github.com/unisic/unisend/blob/579e1a6024/docs/parity.md
+[wa-avatar]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/connector/directmedia.go
 [wa-contact]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-contact.go
 [wa-from]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/from-matrix.go
 [wa-location]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-location.go
