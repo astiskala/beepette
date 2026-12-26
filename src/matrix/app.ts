@@ -1,3 +1,4 @@
+import { fault } from "../source/health.ts";
 import type { Drafts, Session, Stage, Verification } from "../source/source.ts";
 import { eraseAll, Vault } from "../storage/vault.ts";
 import type { Connection, Credentials } from "./session.ts";
@@ -40,12 +41,13 @@ export class MatrixSession implements Session {
 
     constructor(private homeserver: string) {
         this.tabs.addEventListener("message", (e) => e.data === ASK && this.holds && void this.stepAside());
-        void this.open().catch(() =>
+        void this.open().catch(() => {
+            fault("storage");
             this.set({
                 kind: "broken",
                 reason: "Beepette can't open its saved data in this browser. Private windows and blocked site data can cause this.",
-            }),
-        );
+            });
+        });
         window.addEventListener("beforeunload", (e) => {
             if (this.isUnsaved()) e.preventDefault();
         });
@@ -108,7 +110,10 @@ export class MatrixSession implements Session {
             vault,
             () => this.connection?.source.outbox.settled() ?? Promise.resolve(true),
         );
-        vault.onLost = () => this.restart();
+        vault.onLost = () => {
+            fault("storage");
+            this.restart();
+        };
     }
 
     /** Opens the saved data with the person's passphrase. */
@@ -240,6 +245,7 @@ export class MatrixSession implements Session {
             source.connect(this.connection.source);
             await this.connection.start();
         } catch {
+            fault("startup");
             source.fail("Couldn't start. Reload to try again");
         }
     }

@@ -20,6 +20,7 @@ Only the latest version on the `main` branch gets fixes.
 - The content security policy limits fetches and beacon reports to its own origin, Beeper's homeserver and the storage hosts that Beeper redirects downloads to.
 - Links, previews and maps never load from a third party by themselves. A link opens only when you click it.
 - On beepette.app, Cloudflare inserts its [Web Analytics script](https://developers.cloudflare.com/web-analytics/get-started/rum-beacon/) from `static.cloudflareinsights.com`. It runs with the same page access as the app and reports visits and performance to `/cdn-cgi/rum`. Beepette supplies no chat or account data to the script.
+- The hosted app reports fault categories and build revisions. Browser policy reports can include URLs. The monitoring Worker discards the raw reports and keeps only categories, build, browser family and major version, OS family and timing. No message text, account identifiers or exception details go into alerts. Cloudflare processes request metadata and monitors scripts.
 - The encryption library's logging is switched off, because it includes chat ids.
 
 [docs/protocol.md](docs/protocol.md#permitted-requests) lists the permitted requests.

@@ -1,3 +1,4 @@
+import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { Outbox, type Queued } from "../domain/outbox.ts";
@@ -74,11 +75,13 @@ export class MatrixSource implements Source {
             deliver: async (item, keep) => {
                 if (!this.client || this.snap.changes !== "on")
                     return { kind: "rejected", reason: "This browser isn't verified, so it can't send." };
-                return writer.deliver(this.client, this.guard, item, {
+                const outcome = await writer.deliver(this.client, this.guard, item, {
                     file: (name) => this.files.read(name),
                     stop: () => this.whyNot(item),
                     keep,
                 });
+                if (outcome.kind === "unknown" || outcome.kind === "rejected") fault("delivery");
+                return outcome;
             },
             dropped: (item) => this.client && writer.forget(this.client, item),
             finished: (item) => this.files.dropAll(item),

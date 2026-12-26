@@ -89,35 +89,37 @@ export function Settings({ onClose }: { onClose: () => void }) {
     const set = useUi((s) => s.set);
     return (
         <Modal label="Settings" onClose={onClose} className="my-auto w-[min(28rem,calc(100vw-2rem))]">
-            <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 max-[490px]:px-4 max-[490px]:py-2">
-                <h2 className="text-title font-semibold">Settings</h2>
-                <Notifications />
-                <label className="mt-3 flex min-h-6 items-center gap-2 text-sm font-medium">
-                    <input
-                        type="checkbox"
-                        checked={markers}
-                        onChange={(e) => set({ markers: e.target.checked })}
-                        className="size-4 accent-(--accent)"
-                    />
-                    Format messages when sent
-                </label>
-                <p className="mt-1 ml-6 text-sm text-soft">
-                    Turns **bold**, *italic*, ~~struck~~, `code` and ||hidden|| words into formatting where the network
-                    supports it.
-                </p>
-                <label className="mt-3 flex min-h-6 items-center gap-2 text-sm font-medium">
-                    <input
-                        type="checkbox"
-                        checked={letterKeys}
-                        onChange={(e) => set({ letterKeys: e.target.checked })}
-                        className="size-4 accent-(--accent)"
-                    />
-                    Use single-letter shortcuts
-                </label>
-                <ListWidth />
-                <LockSetting />
-                <Report />
-                <About />
+            <div className="flex max-h-[calc(100dvh-2rem)] flex-col p-5 max-[490px]:px-4 max-[490px]:py-2">
+                <div className="overflow-y-auto">
+                    <h2 className="text-title font-semibold">Settings</h2>
+                    <Notifications />
+                    <label className="mt-3 flex min-h-6 items-center gap-2 text-sm font-medium">
+                        <input
+                            type="checkbox"
+                            checked={markers}
+                            onChange={(e) => set({ markers: e.target.checked })}
+                            className="size-4 accent-(--accent)"
+                        />
+                        Format messages when sent
+                    </label>
+                    <p className="mt-1 ml-6 text-sm text-soft">
+                        Turns **bold**, *italic*, ~~struck~~, `code` and ||hidden|| words into formatting where the
+                        network supports it.
+                    </p>
+                    <label className="mt-3 flex min-h-6 items-center gap-2 text-sm font-medium">
+                        <input
+                            type="checkbox"
+                            checked={letterKeys}
+                            onChange={(e) => set({ letterKeys: e.target.checked })}
+                            className="size-4 accent-(--accent)"
+                        />
+                        Use single-letter shortcuts
+                    </label>
+                    <ListWidth />
+                    <LockSetting />
+                    <Report />
+                    <About />
+                </div>
                 <SignOut>
                     <button
                         type="button"

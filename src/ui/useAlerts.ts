@@ -1,3 +1,4 @@
+import { fault } from "../source/health.ts";
 import { useEffect, useRef } from "react";
 import { activity, newlyActive, worthAlert } from "../domain/alerts.ts";
 import type { Conversation } from "../domain/inbox.ts";
@@ -30,7 +31,14 @@ const allowed = (): boolean =>
 /** Notifies about new messages while the page is open but not in front. */
 export function useAlerts(inbox: Inbox): void {
     const source = useSource();
-    const live = useSnapshot().status.kind === "live";
+    const { status, changes } = useSnapshot();
+    const live = status.kind === "live";
+    useEffect(() => {
+        if (status.trouble) fault("storage");
+        if (status.kind !== "offline" || changes === "ended") return;
+        const timer = setInterval(() => fault("sync"), 120000);
+        return () => clearInterval(timer);
+    }, [status.kind, status.trouble, changes]);
     const latest = useRef(inbox);
     const waiting = useRef(new Set<ReturnType<typeof setTimeout>>());
     const seen = useRef<{ since: number; at: Map<string, number> } | undefined>(undefined);

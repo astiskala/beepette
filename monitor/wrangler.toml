@@ -1,0 +1,33 @@
+name = "beepette-monitor"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "beepette.app/_reports/*", zone_name = "beepette.app" }]
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.issues]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "561430"
+simple = { limit = 20, period = 60 }
+
+[[durable_objects.bindings]]
+name = "INCIDENTS"
+class_name = "Incidents"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Incidents"]

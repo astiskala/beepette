@@ -11,3 +11,5 @@ output/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+.wrangler/

@@ -68,7 +68,7 @@ Beepette implements what Beeper's free plan includes. It has no paid features of
 
 ## Your account and privacy
 
-Your browser connects directly to Beeper for chats. The hosted app and demo use [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) to measure visits and page performance. Self-hosted builds leave analytics off by default. [SECURITY.md](SECURITY.md) explains what is protected, and what isn't.
+Your browser connects directly to Beeper for chats. The hosted app and demo use [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) to measure visits and page performance. The hosted app also reports errors and blocked resources. Self-hosted builds leave both features off by default. [SECURITY.md](SECURITY.md) explains what is protected, and what isn't.
 
 Your account stays under [Beeper's terms](https://www.beeper.com/terms). These incorporate [Automattic’s terms](https://automattic.com/tos/) and restrict automated data collection and reverse engineering. Beeper can suspend your account. The networks you connect have their own rules as well. You use Beepette at your own risk.
 

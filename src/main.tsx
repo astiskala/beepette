@@ -1,8 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./ui/app.css";
+import { monitor, offlineFailed } from "./ui/health.ts";
 
 declare const __HOMESERVER__: string;
+monitor();
 const element = document.getElementById("root");
 if (!element) throw new Error("The page has no root element");
 const root = createRoot(element);
@@ -25,4 +27,4 @@ if (new URLSearchParams(location.search).has("demo")) {
 
 // Without it the app only needs a connection to open.
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    navigator.serviceWorker.register("/sw.js").catch(offlineFailed);

@@ -36,6 +36,21 @@ const BEEPER_MEDIA = [
 ];
 const CONNECT = ["'self'", HOMESERVER, ...(HOMESERVER === BEEPER ? BEEPER_MEDIA : [])].join(" ");
 
+const policy = [
+    "default-src 'none'",
+    scripts,
+    "style-src 'self'",
+    "img-src 'self' blob: data:",
+    "media-src blob:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    `connect-src ${CONNECT}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+].join("; ");
+const sha = revision();
+const release = process.env.BEEPETTE_MONITORING === "1" && HOMESERVER === BEEPER ? sha?.slice(0, 8) : undefined;
+
 /** What a policy in the page itself can't say. Any other server for the built app must send these too. */
 const HEADERS = {
     "Content-Security-Policy": "frame-ancestors 'none'",
@@ -59,6 +74,12 @@ function assetHeaders(files: string[]): string {
         "/",
         `  Cache-Control: public, ${transform}max-age=0, must-revalidate`,
         ...hints,
+        ...(release
+            ? [
+                  `  Reporting-Endpoints: faults="https://beepette.app/_reports/csp/${release}"`,
+                  `  Content-Security-Policy: ${policy}; frame-ancestors 'none'; report-to faults; report-uri /_reports/csp/${release}`,
+              ]
+            : []),
         "/sw.js",
         "  Cache-Control: no-cache",
         "/assets/*",
@@ -105,8 +126,9 @@ export default defineConfig({
         __PROJECT__: JSON.stringify({
             version: pkg.version,
             repository: pkg.repository.url.replace(/^git\+|\.git$/g, ""),
-            sha: revision(),
+            sha,
         }),
+        __REPORT_PATH__: JSON.stringify(release ? "/_reports/app/" + release : null),
         __HOMESERVER__: JSON.stringify(HOMESERVER),
     },
     optimizeDeps: { exclude: ["@matrix-org/matrix-sdk-crypto-wasm"] },
@@ -124,18 +146,7 @@ export default defineConfig({
                     injectTo: "head-prepend",
                     attrs: {
                         "http-equiv": "Content-Security-Policy",
-                        content: [
-                            "default-src 'none'",
-                            scripts,
-                            "style-src 'self'",
-                            "img-src 'self' blob: data:",
-                            "media-src blob:",
-                            "worker-src 'self'",
-                            "manifest-src 'self'",
-                            `connect-src ${CONNECT}`,
-                            "base-uri 'none'",
-                            "form-action 'none'",
-                        ].join("; "),
+                        content: policy,
                     },
                 },
             ],

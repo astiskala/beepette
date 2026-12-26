@@ -1,3 +1,4 @@
+import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
 import type { Logger } from "matrix-js-sdk/lib/logger";
 import loglevel from "loglevel";
@@ -169,7 +170,12 @@ export class Connection {
         void this.vault
             .sweep(FILE, new Set(queued?.flatMap((q) => [q.id, smallOf(q.id)].map((id) => FILE + id))))
             .catch(none);
-        await this.client.initRustCrypto({ cryptoDatabasePrefix: CRYPTO_DB, storageKey });
+        try {
+            await this.client.initRustCrypto({ cryptoDatabasePrefix: CRYPTO_DB, storageKey });
+        } catch (error) {
+            if (!this.ended()) fault("crypto");
+            throw error;
+        }
         if (this.ended()) {
             this.client.stopClient();
             return;

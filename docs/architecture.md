@@ -20,6 +20,8 @@ It is built on matrix-js-sdk with its Rust encryption. The interface is its own,
 
 `main.tsx` picks the live or demo entry point. `src/matrix/app.ts` owns the account and the page's lifecycle, `src/matrix/session.ts` the connection, and `src/matrix/source.ts` puts the live source together from smaller parts. `src/sw.ts` is a service worker that caches only the app's own files, and never handles a request to Beeper or anything from an account.
 
+The hosted build opts into fault reporting with `BEEPETTE_MONITORING=1`. The separate [monitoring Worker](../monitor/worker.mjs) handles only `/_reports/*`. It accepts fixed fault codes and reduces browser policy reports to categories before logging. A Durable Object groups failures. Its alarm raises a Workers Issue outside the visitor request. Cloudflare Notifications emails the maintainer on the first occurrence and after an hour of inactivity. No app action waits for monitoring.
+
 ## Message integrity
 
 These rules come before every other goal, because a message that goes to the wrong person can't be called back.
