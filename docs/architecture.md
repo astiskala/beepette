@@ -20,6 +20,8 @@ It is built on matrix-js-sdk with its Rust encryption. The interface is its own,
 
 `main.tsx` picks the live or demo entry point. `src/matrix/app.ts` owns the account and the page's lifecycle, `src/matrix/session.ts` the connection, and `src/matrix/source.ts` puts the live source together from smaller parts. `src/sw.ts` is a service worker that caches only the app's own files, and never handles a request to Beeper or anything from an account.
 
+GitHub publishes beepette.app and its monitoring Worker from `main` once every [check](../.github/workflows/check.yml) passes. A fork publishes nothing.
+
 The hosted build opts into fault reporting with `BEEPETTE_MONITORING=1`. The separate [monitoring Worker](../monitor/worker.mjs) handles only `/_reports/*`. It accepts fixed fault codes and reduces browser policy reports to categories before logging. Anyone can forge a report, because a public page can't hold a secret, so alerts call them unverified. A report counts only if the site has served its build. A new build or a growing count alerts again, and the Worker's own site check is reported apart, so that forged reports are less able to hide a fault. A Durable Object groups failures. Its alarm raises a Workers Issue outside the visitor request. For both Workers, Cloudflare Notifications emails the maintainer on the first occurrence and after an hour of inactivity. For a single report, filter Cloudflare Traces by the response Ray ID to follow routing, rate limiting and storage. No app action waits for monitoring.
 
 ## Message integrity

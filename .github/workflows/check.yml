@@ -86,3 +86,38 @@ jobs:
                   path: test-results
                   if-no-files-found: ignore
                   retention-days: 14
+    publish:
+        needs: [check, browsers, matrix]
+        # Without this variable, as in a fork, nothing is published.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        concurrency: publish
+        env:
+            WRANGLER: npx --yes wrangler@4.173.1
+            WRANGLER_SEND_METRICS: "false"
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - run: npm run build
+              env:
+                  BEEPETTE_MONITORING: "1"
+                  BEEPETTE_CLOUDFLARE_ANALYTICS: "1"
+            # An older commit whose checks took longer must not replace a newer one.
+            - id: newest
+              run: echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" >> "$GITHUB_OUTPUT"
+              env:
+                  GH_TOKEN: ${{ github.token }}
+            - if: steps.newest.outputs.sha == github.sha
+              run: |
+                  $WRANGLER deploy --message "Beepette ${GITHUB_SHA::8}"
+                  $WRANGLER deploy --config monitor/wrangler.toml --message "Monitor ${GITHUB_SHA::8}"
+              env:
+                  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
