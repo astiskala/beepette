@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { isUnread, type Conversation } from "../domain/inbox.ts";
+import { buildConversations, isUnread, type Conversation } from "../domain/inbox.ts";
 import type { Draft, Source } from "../source/source.ts";
 import { archive, neighbour } from "./actions.ts";
 import { useSource, type Inbox } from "./data.ts";
@@ -59,7 +59,10 @@ export function useArchiveOnReply(inbox: Inbox, order: Conversation[]): void {
                     if (!arrived(source, chatId, known)) continue;
                     set({ replied: omit(useUi.getState().replied, chatId) });
                     const { inbox: now, order: rows } = latest.current;
-                    const c = now.all.find((x) => x.chats.some((y) => y.id === chatId));
+                    // The page hasn't drawn this change yet, so what it holds may still count the chat as unread.
+                    const { chats, merged } = source.snapshot();
+                    const all = buildConversations(chats, merged, now.dir);
+                    const c = all.find((x) => x.chats.some((y) => y.id === chatId));
                     if (archiveOnReply && c && !stays(source, c, chatId)) archive(source, c, neighbour(rows, c.id));
                 }
             }),
