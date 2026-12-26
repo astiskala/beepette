@@ -7,12 +7,14 @@ permissions:
     contents: read
 jobs:
     check:
-        name: check (Node ${{ matrix.node || 'from .nvmrc' }})
+        name: check (${{ matrix.name }})
         strategy:
             fail-fast: false
             matrix:
-                # An empty one means .nvmrc. The other is the oldest that package.json allows.
-                node: ["", "24.15.0"]
+                include:
+                    - { name: current Node, node-version-file: .nvmrc }
+                    # The oldest that package.json allows.
+                    - { name: oldest Node, node-version: 24.15.0 }
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
@@ -21,8 +23,8 @@ jobs:
                   persist-credentials: false
             - uses: actions/setup-node@v7
               with:
-                  node-version: ${{ matrix.node }}
-                  node-version-file: .nvmrc
+                  node-version: ${{ matrix.node-version }}
+                  node-version-file: ${{ matrix.node-version-file }}
                   cache: npm
             - run: npm ci
             - run: npm run check
@@ -32,7 +34,7 @@ jobs:
             - if: failure()
               uses: actions/upload-artifact@v7
               with:
-                  name: screens-chrome-${{ matrix.node || 'nvmrc' }}
+                  name: screens-${{ matrix.name }}
                   path: test-results
                   if-no-files-found: ignore
                   retention-days: 14
