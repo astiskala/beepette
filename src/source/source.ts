@@ -178,7 +178,7 @@ export interface Source {
     searchFurther(chatIds?: string[]): Promise<boolean>;
 }
 
-/** What the person was writing in each conversation, and what they chose there. Attached files aren't kept. */
+/** What the person was writing in each conversation. Attached files aren't kept. */
 export type Drafts = Record<
     string,
     {
@@ -189,8 +189,6 @@ export type Drafts = Record<
         route?: string;
         /** The default of a merged chat. */
         preferred?: string;
-        /** When it came back to the inbox without anything new. */
-        returned?: number;
     }
 >;
 

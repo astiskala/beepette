@@ -1,8 +1,9 @@
 import { ArrowUp, Check, CornerUpLeft, Pencil, TriangleAlert, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
 import type { Message } from "../domain/types.ts";
+import { keepOpen } from "./archiveOnReply.ts";
 import { Tray } from "./Attachments.tsx";
 import { AttachButton, NewKinds } from "./ComposerButtons.tsx";
 import { EmojiButton } from "./ComposerTools.tsx";
@@ -105,6 +106,9 @@ export function Composer({ c }: { c: Convo }) {
     const [capturing, setRecording] = useState(false);
     const preparing = useUi((s) => !!s.preparingVoice[c.id]);
     const recording = capturing || preparing;
+    useEffect(() => {
+        if (capturing) keepOpen(c);
+    }, [capturing, c]);
     const draft = useComposer(c, recording);
     const { text, edit, reply, bound, route, target, changes, label, files, excess, clearEdit, clearReply } = draft;
     const via = c.merged && target ? label : undefined;

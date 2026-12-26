@@ -10,10 +10,6 @@ const written = (d: Drafts[string] | undefined): boolean => !!d?.text || !!d?.re
 const removed = (saved: Drafts, now: Drafts): Drafts =>
     Object.fromEntries(Object.entries(saved).filter(([id, d]) => written(d) && !written(now[id])));
 
-/** Whether a chat came back to the inbox since these were saved. */
-const cameBack = (saved: Drafts, now: Drafts): boolean =>
-    Object.entries(now).some(([id, d]) => !!d.returned && d.returned !== saved[id]?.returned);
-
 /** Serializes encrypted draft snapshots. Only the session knows how to wait for the outbox. */
 export class DraftStore {
     private onDisk: Drafts = {};
@@ -72,8 +68,8 @@ export class DraftStore {
         if (!this.canWrite()) return;
         this.revision++;
         this.pending = drafts;
-        // A sent draft must not reappear after a crash, and no rule may archive a chat that was just moved back.
-        if (Object.keys(removed(this.onDisk, drafts)).length || cameBack(this.onDisk, drafts)) void this.flush();
+        // A sent draft must not reappear after a crash.
+        if (Object.keys(removed(this.onDisk, drafts)).length) void this.flush();
         else this.schedule(SAVE_AFTER);
     }
 

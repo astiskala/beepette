@@ -16,17 +16,16 @@ function reference(m: Message): Message {
         body: { kind: "text", text: "" },
     };
 }
-type Writing = Pick<UiState, "drafts" | "people" | "replies" | "routes" | "held" | "preferred" | "returned">;
+type Writing = Pick<UiState, "drafts" | "people" | "replies" | "routes" | "held" | "preferred">;
 
 /** What is worth keeping. Files, and edits of sent messages, last until the page closes. */
-export function kept({ drafts, people, replies, routes, held, preferred, returned }: Writing): Drafts {
-    const ids = [...new Set([drafts, replies, routes, preferred, returned].flatMap((o) => Object.keys(o)))];
+export function kept({ drafts, people, replies, routes, held, preferred }: Writing): Drafts {
+    const ids = [...new Set([drafts, replies, routes, preferred].flatMap((o) => Object.keys(o)))];
     return Object.fromEntries(
         ids.flatMap((id) => {
             const [text, reply, picked, usual] = [drafts[id] ?? "", replies[id], people[id], preferred[id]];
             const route = routes[id] ?? (text.trim() ? held[id] : undefined);
-            const back = returned[id];
-            if (!text.trim() && !reply && !route && !usual && !back) return [];
+            if (!text.trim() && !reply && !route && !usual) return [];
             return [
                 [
                     id,
@@ -36,7 +35,6 @@ export function kept({ drafts, people, replies, routes, held, preferred, returne
                         ...(reply ? { reply: reference(reply) } : {}),
                         ...(route ? { route } : {}),
                         ...(usual ? { preferred: usual } : {}),
-                        ...(back ? { returned: back } : {}),
                     },
                 ],
             ];
@@ -60,9 +58,6 @@ export function restored(saved: Drafts, now: Writing): Writing {
                 return value ? [[id, value]] : [];
             }),
         );
-    const times = Object.fromEntries(
-        Object.entries(saved).flatMap(([id, d]) => (d.returned ? [[id, d.returned]] : [])),
-    );
     return {
         drafts: { ...pick((d) => d.text || undefined), ...now.drafts },
         people: { ...pick((d) => d.people), ...now.people },
@@ -70,7 +65,6 @@ export function restored(saved: Drafts, now: Writing): Writing {
         routes: { ...always((d, id) => (d.text.trim() || now.held[id] ? undefined : d.route)), ...now.routes },
         held: { ...pick((d) => (d.text.trim() ? d.route : undefined)), ...now.held },
         preferred: { ...always((d) => d.preferred), ...now.preferred },
-        returned: { ...times, ...now.returned },
     };
 }
 
@@ -98,7 +92,7 @@ export function watchDrafts(session: Pick<Session, "drafts" | "saveDrafts">): ()
         }
         if (!on) return;
         if (useUi.getState().toast === warning) useUi.setState({ toast: undefined });
-        useUi.setState((s) => ({ ...restored(saved, s), remembered: true }));
+        useUi.setState((s) => restored(saved, s));
         // Include edits made during the read and remove quotes from older versions.
         const merged = kept(useUi.getState());
         if (!isEqual(saved, merged)) session.saveDrafts(merged);
@@ -109,8 +103,7 @@ export function watchDrafts(session: Pick<Session, "drafts" | "saveDrafts">): ()
                 s.replies !== before.replies ||
                 s.routes !== before.routes ||
                 s.held !== before.held ||
-                s.preferred !== before.preferred ||
-                s.returned !== before.returned
+                s.preferred !== before.preferred
             )
                 session.saveDrafts(kept(s));
         });

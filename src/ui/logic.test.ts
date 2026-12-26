@@ -145,7 +145,7 @@ describe("changing a chat", () => {
     });
 });
 
-const none = { drafts: {}, people: {}, replies: {}, routes: {}, held: {}, preferred: {}, returned: {} };
+const none = { drafts: {}, people: {}, replies: {}, routes: {}, held: {}, preferred: {} };
 
 describe("what stays on this device in plain text", () => {
     it("is only harmless preferences, never which chats someone writes to", async () => {
@@ -442,17 +442,6 @@ describe("keeping drafts", () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(saveDrafts).toHaveBeenCalledWith({ a: { text: "old" }, b: { text: "new" } });
         expect(ui().toast).toBeUndefined();
-        stop();
-    });
-    it("remembers when a chat came back to the inbox, and what was noticed since wins", () => {
-        const saved = kept({ ...none, returned: { a: 5, b: 5 } });
-        expect(saved).toEqual({ a: { text: "", returned: 5 }, b: { text: "", returned: 5 } });
-        expect(restored(saved, { ...none, returned: { b: 9 } }).returned).toEqual({ a: 5, b: 9 });
-    });
-    it("says that saved drafts are back only once they are", async () => {
-        const stop = watchDrafts({ drafts: () => Promise.resolve({}), saveDrafts: vi.fn() });
-        expect(ui().remembered).toBe(false);
-        await vi.waitFor(() => expect(ui().remembered).toBe(true));
         stop();
     });
     it("never replaces what the person started meanwhile", () => {

@@ -17,7 +17,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 
 ## Features
 
-- **Inbox:** pins, archive by hand or by rules you set, low priority, mute, unread marks, message requests, and filters by network or label.
+- **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label.
 - **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Search:** full-text search of the messages this browser has read.
@@ -62,7 +62,6 @@ Beepette is early software. Some network actions have only been tested against a
 - **Notifications need an open page.** There is no push service.
 - **Search covers this browser only.** Beeper's servers can't search encrypted messages. Beepette says how far back it has read, and can read further when asked.
 - **Reminders, snoozes and labels are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
-- **Automatic archiving needs an open page.** It is off until you turn it on in the settings. The rules stay in this browser and are separate from Beeper Desktop's own.
 - **Drafts stay in this browser.** They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.
 - **Location data is removed from common photo and video formats only.** See [Files you send](SECURITY.md#files-you-send).
 - **Browsers:** Chrome gets the most testing. The automated tests also run in Firefox and WebKit, Safari's engine. Recording a voice message hasn't been tested in Safari.

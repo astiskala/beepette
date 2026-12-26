@@ -72,13 +72,7 @@ Changes show at once and are written in order. If one fails, the screen returns 
 
 Archiving moves the focus to the next chat without opening it, because opening marks it as read and the other person may see that.
 
-Automatic archiving is off by default and runs only in an open, verified page, because there is no server to do it. `src/domain/autoArchive.ts` holds the rules, and `src/ui/autoArchive.ts` applies them:
-
-- Only a read chat in the inbox itself can go. When its newest message isn't known, or one of the person's messages didn't arrive, it stays.
-- A chat goes by its own history, not by a timer started when the page opened, so the result is the same after a reload.
-- One that comes back with nothing new was wanted there, so its waiting time starts again. That moment is saved with the drafts, since it names a chat.
-- A rule that would archive chats at once says how many and asks first, because the archive is shared with every Beeper app and there is no undo for all of them.
-- Beeper Desktop has rules of its own. Beepette neither reads nor writes those, because their format isn't published.
+Archiving on reply waits until the network has the message, so that one that fails stays in sight. It doesn't happen if the person is already writing more, or someone has answered.
 
 ## Timeline and search
 

@@ -1,6 +1,7 @@
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
+import { sendIn } from "./archiveOnReply.ts";
 import { say, wordsOf } from "./notice.ts";
 import { draftsFor, type Ready } from "./outgoing.ts";
 import { omit, useUi } from "./state.ts";
@@ -24,7 +25,7 @@ export function noteSent(c: Convo, chat: Chat): void {
 export function sendAll(source: Source, c: Convo, ready: Ready): void {
     const convo = c.id;
     try {
-        for (const d of draftsFor(ready, useUi.getState().markers)) source.send(ready.chat.id, d);
+        sendIn(source, ready.chat.id, draftsFor(ready, useUi.getState().markers));
     } catch (e) {
         // The words stay in the composer.
         say(wordsOf(e, "This couldn't be sent."));

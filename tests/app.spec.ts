@@ -130,6 +130,28 @@ test("holding a letter down changes one chat, not one after another", async ({ p
     await expect(row(page, "daniela")).toBeFocused();
 });
 
+test("archives a chat on reply only when that is turned on, and undoes it", async ({ page }) => {
+    const reply = async (text: string) => {
+        await row(page, "studio").click();
+        await page.getByRole("textbox", { name: /^Message / }).fill(text);
+        await page.keyboard.press("Enter");
+    };
+    await reply("Still here");
+    await expect(page.getByRole("log").getByRole("img", { name: "Delivered" }).last()).toBeVisible();
+    await expect(row(page, "studio")).toBeVisible();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const setting = page.getByRole("checkbox", { name: "Archive chats when you reply" });
+    await expect(setting).not.toBeChecked();
+    await setting.check();
+    await page.reload();
+    await reply("All sorted");
+    await expect(row(page, "studio")).toHaveCount(0);
+    await expect(page.getByRole("log")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row(page, "studio")).toBeVisible();
+    await expect(page.getByRole("log").getByText("All sorted")).toBeVisible();
+});
+
 test("the palette finds archived chats and closes with Escape", async ({ page }) => {
     await command(page, "k");
     await page.getByRole("combobox").fill("wanjiru");

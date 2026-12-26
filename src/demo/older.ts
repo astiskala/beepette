@@ -7,7 +7,6 @@ export function olderChats(now: number, count: number): Chat[] {
     return Array.from({ length: count }, (_, i) => {
         const name = `${pick(FIRST, r())} ${pick(LAST, r())}`;
         const account = pick(ACCOUNTS, r() ** 1.6);
-        const at = now - (2 + i * 0.6 + r()) * DAY;
         return {
             id: `gen-${i}`,
             name,
@@ -21,8 +20,7 @@ export function olderChats(now: number, count: number): Chat[] {
             unread: 0,
             markedUnread: false,
             mentions: 0,
-            lastActivity: at,
-            lastMessage: { at, mine: false },
+            lastActivity: now - (2 + i * 0.6 + r()) * DAY,
             preview: pick(LINES, r()),
         };
     });

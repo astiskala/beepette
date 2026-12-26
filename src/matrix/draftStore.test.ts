@@ -31,14 +31,3 @@ it("drops queued writes when the session ends while waiting for the outbox", asy
     await writing;
     expect(vault.put).not.toHaveBeenCalled();
 });
-
-it("saves at once that a chat came back to the inbox, though typing can wait", async () => {
-    const vault = { get: vi.fn(), put: vi.fn() };
-    const store = new DraftStore(vault, () => Promise.resolve(true));
-    store.change(saved);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(vault.put).not.toHaveBeenCalled();
-    const back = { ...saved, b: { text: "", returned: 5 } };
-    store.change(back);
-    await vi.waitFor(() => expect(vault.put).toHaveBeenCalledWith({ drafts: back }), 100);
-});
