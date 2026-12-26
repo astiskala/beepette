@@ -414,11 +414,16 @@ test("a new order of the pins reaches the account, and keeps what it doesn't kno
             .getByRole("group", { name: "Pinned" })
             .locator("[data-chat]")
             .evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.chat));
+    /** Each pin that comes or goes moves the others, so the next click waits for it, as a person would. */
+    const toggle = async (count: 0 | 1) => {
+        for (const id of [basic, merged]) {
+            await row(id).click();
+            await page.keyboard.press("p");
+            await expect(page.getByRole("group", { name: "Pinned" }).locator(`[data-chat="${id}"]`)).toHaveCount(count);
+        }
+    };
     await world.owner.setAccountData(type, { Inbox: [merged, "!elsewhere:s", basic], other: 1 } as never);
-    for (const id of [basic, merged]) {
-        await row(id).click();
-        await page.keyboard.press("p");
-    }
+    await toggle(1);
     await expect.poll(pins).toEqual([merged, basic]);
     await row(basic).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Move pin earlier" }).click();
@@ -428,10 +433,7 @@ test("a new order of the pins reaches the account, and keeps what it doesn't kno
     // Another device moves it back.
     await world.owner.setAccountData(type, { Inbox: [merged, basic] } as never);
     await expect.poll(pins).toEqual([merged, basic]);
-    for (const id of [basic, merged]) {
-        await row(id).click();
-        await page.keyboard.press("p");
-    }
+    await toggle(0);
     await expect(page.getByRole("group", { name: "Pinned" })).toHaveCount(0);
     // The next test cuts the connection, and these have to be saved before that.
     for (const id of [basic, merged, world.chats.whatsapp, world.chats.signal])
