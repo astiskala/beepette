@@ -78,7 +78,7 @@ export function Rail() {
                             // The unread list would only repeat the inbox's number.
                             count={v.id === "inbox" ? totals.all : v.id === "unread" ? 0 : v.count}
                             counts={v.id === "inbox" ? "unread" : "waiting"}
-                            onClick={() => set({ view: v.id, network: undefined, label: undefined })}
+                            onClick={() => set({ view: v.id, network: undefined, label: undefined, filter: {} })}
                         >
                             <v.icon size={20} />
                         </RailButton>

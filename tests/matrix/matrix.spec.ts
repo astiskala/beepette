@@ -170,6 +170,24 @@ test("respects the network's length limit", async () => {
     await composer().fill("");
 });
 
+test("a chat is unanswered until the person's own message is the last one", async () => {
+    await row(world.chats.merged).click();
+    await say(world.friend, world.chats.basic, "Are you there?");
+    await expect(row(world.chats.basic)).toContainText("Are you there?");
+    const filter = page.getByRole("button", { name: /^Filter chats/ });
+    await filter.click();
+    await page.getByRole("menuitemradio", { name: "Unanswered" }).click();
+    await row(world.chats.basic).click();
+    await write("Yes, here");
+    await arrived(world.chats.basic, "Yes, here");
+    await row(world.chats.merged).click();
+    await expect(row(world.chats.basic)).toHaveCount(0);
+    await say(world.friend, world.chats.basic, "Good");
+    await expect(row(world.chats.basic)).toBeVisible();
+    await filter.click();
+    await page.getByRole("menuitemradio", { name: "All chats" }).click();
+});
+
 test("a lost answer settles itself, without a second copy", async () => {
     await choose("WhatsApp");
     proxy.faults = ["lose answer"];

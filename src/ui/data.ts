@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { narrow } from "../domain/filter.ts";
 import { buildConversations, listFor, networkIdOf, type Conversation, type Directory } from "../domain/inbox.ts";
 import { joinPages } from "../domain/timeline.ts";
 import { inShort, inWords } from "../domain/text.ts";
@@ -82,7 +83,19 @@ export function useList() {
     // One deleted in Beeper must not leave the list empty.
     const label = useUi((s) => labels.find((l) => l.id === s.label)?.id);
     const selected = useUi((s) => s.selected);
-    return useMemo(() => listFor(all, view, { network, label }, selected), [all, view, network, label, selected]);
+    const filter = useUi((s) => s.filter);
+    // Only which chats have one matters, or every key press would build the list again.
+    const drafts = useUi((s) =>
+        s.filter.what === "drafts"
+            ? Object.keys(s.drafts)
+                  .filter((id) => s.drafts[id]?.trim())
+                  .join("\n")
+            : "",
+    );
+    return useMemo(
+        () => narrow(listFor(all, view, { network, label }, selected), filter, new Set(drafts.split("\n")), selected),
+        [all, view, network, label, selected, filter, drafts],
+    );
 }
 
 /** Pages keep their identity until they change, so comparing them is enough to return a stable list. */

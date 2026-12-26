@@ -9,6 +9,8 @@ import { chatActions } from "./chatActions.ts";
 import { useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { dueTime, listTime, reminderText } from "./format.ts";
 import { MOD } from "./keys.ts";
+import { FilterMenu } from "./FilterMenu.tsx";
+import { filterName } from "./filters.ts";
 import { ComingRows, FirstLoad } from "./FirstLoad.tsx";
 import { LIST, useLayout } from "./layout.ts";
 import { useUi } from "./state.ts";
@@ -168,6 +170,34 @@ function Pinned({ c, pins, order }: { c: Conversation; pins: Conversation[]; ord
     );
 }
 
+/** Says why the list is empty, and offers a way on. */
+function Nothing() {
+    const { all } = useInbox();
+    const { view, network, label, filter, set } = useUi();
+    const requests = listFor(all, "requests", { network, label }).rest.length;
+    const name = filterName(filter);
+    const [title, text] = name ? ["No chats match", `The filter is on: ${name}.`] : EMPTY[view];
+    const way: [string, () => void] | false = name
+        ? ["Clear the filter", () => set({ filter: {} })]
+        : view === "inbox" &&
+          !!network &&
+          requests > 0 && [
+              `Show ${requests} ${requests === 1 ? "request" : "requests"}`,
+              () => set({ view: "requests" }),
+          ];
+    return (
+        <div className="px-6 py-16 text-center">
+            <p className="font-medium">{title}</p>
+            <p className="mt-1 text-sm text-soft">{text}</p>
+            {way && (
+                <button type="button" className="side-btn mx-auto mt-3" onClick={way[1]}>
+                    {way[0]}
+                </button>
+            )}
+        </div>
+    );
+}
+
 /** The line between the list and the chat, which can be dragged or moved with the arrow keys. */
 function Divider() {
     const set = useUi((s) => s.set);
@@ -194,10 +224,9 @@ function Divider() {
 
 /** The list of chats, with the pinned ones first. */
 export function ChatList() {
-    const { all } = useInbox();
     const { pinned, rest } = useList();
     const { status, first } = useSnapshot();
-    const { view, network, label, selected, landing, set } = useUi();
+    const { view, network, label, filter, selected, landing, set } = useUi();
     const { list, split } = useLayout();
     const scroller = useRef<HTMLDivElement>(null);
     const pins = useRef<HTMLDivElement>(null);
@@ -220,7 +249,7 @@ export function ChatList() {
     // Braces matter: newer browsers return a promise here, which React would treat as a clean-up function.
     useEffect(() => {
         scroller.current?.scrollTo(0, 0);
-    }, [view, network, label]);
+    }, [view, network, label, filter]);
     useEffect(() => {
         const i = rest.findIndex((c) => c.id === selected);
         if (i >= 0) rows.scrollToIndex(i);
@@ -253,7 +282,6 @@ export function ChatList() {
         focusRow(next.id);
     };
 
-    const requests = listFor(all, "requests", { network, label }).rest.length;
     return (
         <section
             aria-label="Chats"
@@ -261,7 +289,10 @@ export function ChatList() {
             className="relative flex min-w-0 flex-1 flex-col rounded-l-xl bg-panel md:w-(--w) md:flex-none"
         >
             <div className="flex flex-col gap-2 px-3 pt-2 pb-2">
-                <ViewSwitcher trigger={switcher} />
+                <div className="flex min-w-0 items-center gap-2">
+                    <ViewSwitcher trigger={switcher} />
+                    <FilterMenu />
+                </div>
                 <button
                     type="button"
                     onClick={() => set({ dialog: "palette" })}
@@ -302,21 +333,7 @@ export function ChatList() {
                         <ComingRows />
                     </>
                 )}
-                {!first && order.length === 0 && (
-                    <div className="px-6 py-16 text-center">
-                        <p className="font-medium">{EMPTY[view][0]}</p>
-                        <p className="mt-1 text-sm text-soft">{EMPTY[view][1]}</p>
-                        {view === "inbox" && network && requests > 0 && (
-                            <button
-                                type="button"
-                                className="side-btn mx-auto mt-3"
-                                onClick={() => set({ view: "requests" })}
-                            >
-                                Show {requests} {requests === 1 ? "request" : "requests"}
-                            </button>
-                        )}
-                    </div>
-                )}
+                {!first && order.length === 0 && <Nothing />}
                 <ul className="relative" style={{ height: rows.getTotalSize() }}>
                     {rows.getVirtualItems().map((v) => {
                         const c = rest[v.index];

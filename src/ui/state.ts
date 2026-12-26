@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Tone } from "../domain/emoji.ts";
+import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
 import type { Media, Message, Person, Small } from "../domain/types.ts";
 
@@ -41,6 +42,8 @@ export interface UiState {
     network: string | undefined;
     /** Shows only the chats with this label. Never set along with a network. */
     label: string | undefined;
+    /** Leaves only some chats of the open list. Not kept for the next visit, when it would hide chats by surprise. */
+    filter: Filter;
     details: boolean;
     dialog: "palette" | "help" | "settings" | "search" | undefined;
     /** What the message search opens with. */
@@ -149,6 +152,7 @@ export const useUi = create<UiState>()((set) => ({
     view: "inbox",
     network: undefined,
     label: undefined,
+    filter: {},
     details: false,
     dialog: undefined,
     search: { query: "", here: false },

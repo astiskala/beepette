@@ -19,7 +19,7 @@ export function ViewSwitcher({ trigger }: { trigger: Ref<HTMLButtonElement> }) {
             <Menu.Trigger
                 ref={trigger}
                 aria-label={`Showing ${now}${where ? ` in ${where}` : ""}. Change`}
-                className="-ml-1 flex h-8 max-w-full min-w-0 items-center gap-1.5 self-start rounded-lg px-2 hover:bg-hover"
+                className="-ml-1 flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-hover"
             >
                 <span className="truncate">
                     <span className="text-title font-semibold tracking-tight">{now}</span>

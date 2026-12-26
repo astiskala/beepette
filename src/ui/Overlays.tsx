@@ -1,4 +1,4 @@
-import { CircleX, Search, MessagesSquare, X } from "lucide-react";
+import { CircleX, ListFilter, Search, MessagesSquare, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
@@ -13,6 +13,7 @@ import { MergeDialog } from "./MergeDialog.tsx";
 import { Modal } from "./Modal.tsx";
 import { SearchMessages } from "./SearchMessages.tsx";
 import { Settings } from "./Settings.tsx";
+import { FILTERS } from "./filters.ts";
 import { viewsFor } from "./views.ts";
 import { useUi } from "./state.ts";
 
@@ -75,6 +76,13 @@ function Palette() {
                 label: `Go to ${v === "requests" ? "message requests" : name.toLowerCase()}`,
                 hint: letterKeys ? key : "",
                 run: () => set({ view: v }),
+            })),
+            ...FILTERS.map(({ label: name, filter }) => ({
+                icon: <ListFilter size={18} className="mx-1 text-soft" />,
+                id: `f-${name}`,
+                label: name,
+                hint: "",
+                run: () => set({ filter }),
             })),
             ...(["light", "dark", "system"] as const).map((t) => ({
                 id: `t-${t}`,

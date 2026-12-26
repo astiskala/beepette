@@ -55,7 +55,7 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
     const ui = useUi.getState();
     const view = viewAt(key);
     if (view) {
-        ui.set({ view, network: undefined, label: undefined });
+        ui.set({ view, network: undefined, label: undefined, filter: {} });
         return true;
     }
     const c = ui.selected ? inbox.byId.get(ui.selected) : undefined;
