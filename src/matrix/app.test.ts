@@ -99,6 +99,7 @@ beforeEach(() => {
     fake.signIn.mockResolvedValue(who);
     vi.stubGlobal("navigator", { locks });
     vi.stubGlobal("location", { reload });
+    vi.stubGlobal("isSecureContext", true);
     // Tabs left over from earlier tests must not answer.
     const name = `test ${crypto.randomUUID()}`;
     vi.stubGlobal(
@@ -205,6 +206,14 @@ describe("opening the app", () => {
         });
         expect((await opened()).stage()).toMatchObject({ kind: "broken" });
     });
+    it("asks for HTTPS on a page that the browser gives no encryption", async () => {
+        vi.stubGlobal("isSecureContext", false);
+        expect((await opened()).stage()).toMatchObject({
+            kind: "broken",
+            reason: expect.stringContaining("HTTPS") as string,
+        });
+    });
+
     it("keeps the saved chats on screen when the connection can't start", async () => {
         const session = await opened();
         fake.start.mockRejectedValueOnce(new Error("no encryption"));

@@ -320,9 +320,12 @@ test("sending a poll leaves an unfinished draft on its network after the default
 });
 
 test("project links use the build revision and open safely from the keyboard", async ({ page }) => {
-    const repo = "https://github.com/astiskala/beepette";
     const sha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-    const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+    const { version, repository } = JSON.parse(readFileSync("package.json", "utf8")) as {
+        version: string;
+        repository: { url: string };
+    };
+    const repo = repository.url.replace(/^git\+|\.git$/g, "");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://beepette.app/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

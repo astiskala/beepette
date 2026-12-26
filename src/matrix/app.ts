@@ -23,6 +23,10 @@ const STEP_ASIDE = 15_000;
 /** Locking the page waits no longer than this for what is still being saved. */
 const LOCK_WAIT = 5_000;
 
+/** Without HTTPS a browser withholds encryption and tab locks. People meet this when they host their own copy. */
+const INSECURE =
+    "This page was opened over plain HTTP, where browsers switch off the encryption Beepette needs. Open it over HTTPS, or at 127.0.0.1 on the computer that serves it.";
+
 /** Owns the page's one account. The Matrix library loads only after the saved chats are on screen. */
 export class MatrixSession implements Session {
     private listeners = new Set<() => void>();
@@ -77,6 +81,10 @@ export class MatrixSession implements Session {
 
     /** Opens the saved data in this tab, or asks for the passphrase first. */
     private async open(): Promise<void> {
+        if (!isSecureContext) {
+            this.set({ kind: "broken", reason: INSECURE });
+            return;
+        }
         await this.claimTab();
         if (await Vault.isLocked()) this.set({ kind: "locked" });
         else await this.enter(await Vault.open());

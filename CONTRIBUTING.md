@@ -4,7 +4,7 @@ Bug reports, fixes and documentation improvements are welcome. Please open an is
 
 ## Setup
 
-You need Node.js 24.15 or newer; [.nvmrc](.nvmrc) names the version that development and CI use. The Matrix tests also need Python 3.11 or newer.
+You need Node.js 24.15 or a later 24 release, or 26 and newer; [.nvmrc](.nvmrc) names the version that development and CI use. The Matrix tests also need Python 3.11 or newer.
 
 ```sh
 npm ci
@@ -62,6 +62,7 @@ Each subject has one home. Link to it instead of repeating it.
 | ------------------------------------------------- | -------------------------------------------- |
 | What Beepette is, how to run it, its limitations  | [README.md](README.md)                       |
 | Trust, privacy and stored data                    | [SECURITY.md](SECURITY.md)                   |
+| Hosting your own copy                             | [docs/self-hosting.md](docs/self-hosting.md) |
 | Modules, data flow and lasting design constraints | [docs/architecture.md](docs/architecture.md) |
 | Beeper formats, requests, sources and evidence    | [docs/protocol.md](docs/protocol.md)         |
 

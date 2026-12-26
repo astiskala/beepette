@@ -90,8 +90,8 @@ jobs:
         permissions:
             contents: write
         needs: [check, browsers, matrix]
-        # Without this variable, as in a fork, nothing is published.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+        # Only for beepette.app. A fork that sets the same variable must not take over its monitoring or its reports.
+        if: github.repository == 'astiskala/beepette' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
         runs-on: ubuntu-latest
         timeout-minutes: 10
         concurrency: publish
@@ -132,7 +132,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
             - if: steps.newest.outputs.sha == github.sha
               run: |
-                  $WRANGLER deploy --message "Beepette v$VERSION ${GITHUB_SHA::8}"
+                  $WRANGLER deploy --config .github/site.toml --message "Beepette v$VERSION ${GITHUB_SHA::8}"
                   $WRANGLER deploy --config monitor/wrangler.toml --message "Monitor v$VERSION ${GITHUB_SHA::8}"
               env:
                   CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
