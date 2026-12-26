@@ -50,8 +50,6 @@ For a static host, run `npm run build` from a Git checkout and serve `dist/` at 
 1. Open the hosted app or your own copy (<http://127.0.0.1:5180> for local use) and sign in with your Beeper username and password.
 2. Press **Verify** and enter your recovery key. This lets the browser read encrypted messages. You can't send or change anything before it.
 
-Opening a chat marks it as read, and people may see when you're typing, as in Beeper's free plan.
-
 To leave, open the settings and choose **Sign out**. This deletes local account data and asks Beeper to sign out the device. If Beeper can't be reached, remove the device named Beepette in Beeper's settings.
 
 ## Limitations
@@ -76,9 +74,9 @@ Your account stays under [Beeper's terms](https://www.beeper.com/terms). These i
 
 ## Getting help
 
-Open an issue here, not with Beeper. **Settings → Report a problem** creates a text file with your browser version, connection state and some counts, but no names, messages or ids. Nothing is sent: read it, then attach it if you like. Never post a recovery key, access token or real message.
+For help, email [support@beepette.app](mailto:support@beepette.app) or [open a GitHub issue](https://github.com/astiskala/beepette/issues/new). **Settings → Report a problem** lets you review and save diagnostics.
 
-Report security problems [privately](SECURITY.md#reporting-a-vulnerability).
+Report [security vulnerabilities](SECURITY.md#reporting-a-vulnerability) privately to [security@beepette.app](mailto:security@beepette.app).
 
 ## Contributing
 

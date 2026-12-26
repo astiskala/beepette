@@ -1,14 +1,10 @@
 # Security and privacy
 
-Beepette handles private messages and encryption keys. This page says what it protects, what it doesn't, and how to report a problem.
-
 Beepette has not had a professional security audit.
 
 ## Reporting a vulnerability
 
-Please don't open a public issue. On GitHub, open this repository's **Security** tab and choose **Report a vulnerability**. If that isn't available, open an issue that only asks for a private contact, without details.
-
-Describe the impact and how to reproduce it, using invented data. Never include a real token, recovery key or message.
+Email [security@beepette.app](mailto:security@beepette.app) privately with the impact and steps to reproduce. Use invented data. Never include a real token, recovery key or message.
 
 Only the latest version on the `main` branch gets fixes.
 

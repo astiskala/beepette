@@ -342,14 +342,25 @@ test("project links use the build revision and open safely from the keyboard", a
     await check("Commit " + sha.slice(0, 8), "/commit/" + sha);
     for (const [label, path] of [
         ["View source on GitHub", ""],
-        ["Report an issue", "/issues/new"],
         ["Licence", "/blob/main/LICENSE"],
     ] as const) {
         await page.keyboard.press("Tab");
         await check(label, path);
     }
+    await expect(dialog.locator('a[href$="/issues/new"]')).toHaveCount(0);
+    await dialog.getByText("Report a problem", { exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog.locator('a[href$="/issues/new"]')).toHaveCount(1);
+    await page.keyboard.press("Tab");
+    await check("Open a GitHub issue", "/issues/new");
+    for (const address of ["support", "security"]) {
+        await page.keyboard.press("Tab");
+        await expect(dialog.locator(`a[href="mailto:${address}@beepette.app"]`)).toBeFocused();
+    }
     await page.goto("/");
     await page.getByRole("link", { name: "Beeper's terms" }).focus();
     await page.keyboard.press("Tab");
     await check("Beepette on GitHub", "");
+    await page.keyboard.press("Tab");
+    await expect(page.locator('a[href="mailto:support@beepette.app"]')).toBeFocused();
 });

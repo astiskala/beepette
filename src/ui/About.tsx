@@ -2,7 +2,7 @@ declare const __PROJECT__: { version: string; repository: string; sha: string | 
 const { version, repository, sha } = __PROJECT__;
 
 /** Project destinations are fixed at build time and never include account data. */
-function ProjectLink({ path = "", label, mark = false }: { path?: string; label: string; mark?: boolean }) {
+export function ProjectLink({ path = "", label, mark = false }: { path?: string; label: string; mark?: boolean }) {
     return (
         <a
             href={repository + path}
@@ -28,11 +28,26 @@ function ProjectLink({ path = "", label, mark = false }: { path?: string; label:
     );
 }
 
-/** Keep the source accessible before sign-in. */
-export function GitHub() {
+/** Only public contact addresses, with no account details or report attached. */
+export function ContactLink({ address, label }: { address: "support" | "security"; label: string }) {
+    const email = address + "@beepette.app";
     return (
-        <div className="mt-3 text-sm text-soft">
+        <a
+            href={"mailto:" + email}
+            title={email}
+            className="inline-flex min-h-7 items-center underline-offset-2 hover:text-accent hover:underline focus-visible:underline"
+        >
+            {label}
+        </a>
+    );
+}
+
+/** Source and support are available before sign-in. */
+export function ProjectLinks() {
+    return (
+        <div className="mt-3 flex flex-wrap gap-x-4 text-sm text-soft">
             <ProjectLink label="Beepette on GitHub" mark />
+            <ContactLink address="support" label="Email support" />
         </div>
     );
 }
@@ -47,7 +62,6 @@ export function About() {
             </div>
             <div className="flex flex-wrap gap-x-4 text-accent">
                 <ProjectLink label="View source on GitHub" mark />
-                <ProjectLink path="/issues/new" label="Report an issue" />
                 <ProjectLink path="/blob/main/LICENSE" label="Licence" />
             </div>
         </details>

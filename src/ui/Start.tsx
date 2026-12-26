@@ -1,4 +1,4 @@
-import { GitHub } from "./About.tsx";
+import { ProjectLinks } from "./About.tsx";
 import { KeyRound, X } from "lucide-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Session, Stage } from "../source/source.ts";
@@ -35,10 +35,7 @@ function SignIn({ session }: { session: Session }) {
     const [notice] = useState(() => sessionStorage.getItem("beepette-notice"));
     return (
         <Screen title="Sign in to Beepette">
-            <p className="mt-1.5 text-soft">
-                Use your Beeper username and password. Your browser sends them straight to Beeper, and Beepette keeps
-                neither.
-            </p>
+            <p className="mt-1.5 text-soft">Your username and password go directly to Beeper.</p>
             {notice && (
                 <p role="status" className="mt-4 rounded-lg bg-tint px-3 py-2 text-sm">
                     {notice}
@@ -79,15 +76,14 @@ function SignIn({ session }: { session: Session }) {
                 </button>
             </form>
             <p className="mt-5 text-sm text-soft">
-                Only chats held by Beeper Cloud show here. After you sign in, verify this browser with your recovery key
-                to read encrypted messages and to send. Then opening a chat marks it as read, which others may see.{" "}
+                Only Beeper Cloud chats are available. You’ll need your recovery key to read encrypted messages and send
+                messages.{" "}
                 <a href="?demo" className="text-accent underline underline-offset-2">
                     Try it with made-up chats
                 </a>
             </p>
             <p className="mt-3 text-xs text-soft">
-                Beepette is an independent, unofficial client. It is not made or endorsed by Beeper. Your account stays
-                under{" "}
+                Beepette is an unofficial client.{" "}
                 <a
                     href="https://www.beeper.com/terms"
                     target="_blank"
@@ -95,10 +91,10 @@ function SignIn({ session }: { session: Session }) {
                     className="underline underline-offset-2"
                 >
                     Beeper's terms
-                </a>
-                , and you use Beepette at your own risk.
+                </a>{" "}
+                apply.
             </p>
-            <GitHub />
+            <ProjectLinks />
         </Screen>
     );
 }
@@ -210,9 +206,7 @@ function Verify({ session }: { session: Session }) {
                     >
                         <h2 className="text-title font-semibold">Verify this browser</h2>
                         <p className="text-sm text-soft">
-                            Enter your Beeper recovery key. Beepette uses it once and doesn't save it. Beeper will list
-                            this browser as one of your trusted devices. From then on, opening a chat marks it as read,
-                            which others may see.
+                            Enter your Beeper recovery key to trust this browser. Beepette doesn’t save the key.
                         </p>
                         <label className="block">
                             <span className="mb-1 block text-sm font-medium">Recovery key</span>

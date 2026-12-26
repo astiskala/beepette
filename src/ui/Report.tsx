@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { reportOn } from "../domain/report.ts";
+import { ContactLink, ProjectLink } from "./About.tsx";
 import { useSnapshot } from "./data.ts";
 
 /** Saves the report as a text file. */
@@ -37,9 +38,13 @@ function ReportText() {
     });
     return (
         <>
-            <p className="mt-1 text-sm text-soft">
-                Review your browser details, connection and sending status, storage use and chat counts below. Beepette
-                doesn't send the report anywhere.
+            <div className="mt-1 flex flex-wrap gap-x-4 text-sm text-accent">
+                <ProjectLink path="/issues/new" label="Open a GitHub issue" mark />
+                <ContactLink address="support" label="Email support" />
+                <ContactLink address="security" label="Report a vulnerability privately" />
+            </div>
+            <p className="mt-2 text-sm text-soft">
+                Review your browser details before sharing. Nothing is sent automatically.
             </p>
             <textarea
                 readOnly
