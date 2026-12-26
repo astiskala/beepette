@@ -43,7 +43,9 @@ npm start
 
 Then open <http://127.0.0.1:5180>. To look around without an account, open <http://127.0.0.1:5180/?demo>. Everything in the demo is invented, and nothing leaves your browser.
 
-To reach your copy from other devices, put it on a web server with HTTPS. [docs/self-hosting.md](docs/self-hosting.md) covers your own server, Cloudflare and updates.
+To reach your copy from other devices, put it on a web server with HTTPS. [docs/self-hosting.md](docs/self-hosting.md) covers your own server, Cloudflare and updates. To put a copy in your own Cloudflare account without installing anything:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/astiskala/beepette)
 
 ## Sign in
 

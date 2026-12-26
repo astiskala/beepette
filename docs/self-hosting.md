@@ -45,7 +45,13 @@ For another server, send the same headers. The page brings the rest of its conte
 
 ## Cloudflare
 
-With a Cloudflare account, this builds Beepette and publishes it at a `workers.dev` address:
+With a Cloudflare account, you can publish Beepette at a `workers.dev` address of your own. The button copies this repository to your GitHub or GitLab account, then builds and publishes the copy:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/astiskala/beepette)
+
+The copy doesn't follow this repository. To update it, publish a newer version from your computer under the same Worker name, or bring the changes into your copy. Its commit link in Settings → About works once you set [`repository.url`](#changed-copies).
+
+To publish from your own computer instead:
 
 ```sh
 npm ci
@@ -53,7 +59,7 @@ npm run build
 npx wrangler deploy
 ```
 
-It uses [wrangler.toml](../wrangler.toml), and Cloudflare reads the headers from `dist/_headers`. Add your own domain to the Worker in Cloudflare's dashboard.
+Both use [wrangler.toml](../wrangler.toml), and Cloudflare reads the headers from `dist/_headers`. Add your own domain to the Worker in Cloudflare's dashboard.
 
 For Cloudflare's automatic Web Analytics, set `BEEPETTE_CLOUDFLARE_ANALYTICS=1` when you build. Without it, the page blocks the script.
 
