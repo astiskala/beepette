@@ -32,7 +32,7 @@ Open [Beepette](https://beepette.app) in your browser. No installation is needed
 
 ## Self-host
 
-You need [Node.js](https://nodejs.org) 24.15 or newer.
+Beepette is a set of static files, with no server or database of its own. To run it on your own computer, you need [Node.js](https://nodejs.org) 24.15 or a later 24 release, or 26 and newer.
 
 ```sh
 git clone https://github.com/astiskala/beepette.git
@@ -41,9 +41,9 @@ npm ci
 npm start
 ```
 
-To look around without an account, open <http://127.0.0.1:5180/?demo>. Everything in the demo is invented, and nothing leaves your browser.
+Then open <http://127.0.0.1:5180>. To look around without an account, open <http://127.0.0.1:5180/?demo>. Everything in the demo is invented, and nothing leaves your browser.
 
-For a static host, run `npm run build` from a Git checkout and serve `dist/` at the root of an HTTPS origin. Cloudflare Workers Static Assets reads the generated `dist/_headers` file. On other hosts, configure the same [security headers](vite.config.ts) on every response. Settings → About identifies the build by its package version and Git revision.
+To reach your copy from other devices, put it on a web server with HTTPS. [docs/self-hosting.md](docs/self-hosting.md) covers your own server, Cloudflare and updates.
 
 ## Sign in
 

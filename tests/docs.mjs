@@ -94,3 +94,14 @@ test("comments in the code name documents that exist", () => {
         [],
     );
 });
+
+test("docs/self-hosting.md sends every header that the build needs", () => {
+    const block = /const HEADERS = \{([^}]+)\}/.exec(readFileSync("vite.config.ts", "utf8"))?.[1] ?? "";
+    const headers = [...block.matchAll(/"([\w-]+)": "([^"]+)"/g)].map((m) => `${m[1]} "${m[2]}"`);
+    const guide = readFileSync("docs/self-hosting.md", "utf8");
+    assert.ok(headers.length > 0);
+    assert.deepEqual(
+        headers.filter((header) => !guide.includes(header)),
+        [],
+    );
+});

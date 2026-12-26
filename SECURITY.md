@@ -66,4 +66,4 @@ In an encrypted chat, Beeper's server learns an upload's size and time, but not 
 
 ## Hosting a copy
 
-Serve the built files over HTTPS only, and send the headers defined in `vite.config.ts`. By default the HTML requests `no-transform` and blocks external scripts. For Cloudflare's automatic Web Analytics, set `BEEPETTE_CLOUDFLARE_ANALYTICS=1` at build time and enable automatic injection on the proxied domain. A page can't forbid being framed by another site through its own markup, so the server has to.
+Serve it over HTTPS only, with the headers that [docs/self-hosting.md](docs/self-hosting.md#your-own-web-server) lists. A page can't forbid being framed by another site through its own markup, so the server has to.
