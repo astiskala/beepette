@@ -1,0 +1,177 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { command } from "../browsers.ts";
+import { PROXY_PORT, SYNAPSE } from "../servers.ts";
+import { startProxy, type Proxy } from "./proxy.ts";
+import { backedUp, createWorld, received, say, until, type World, uploadPicture, isBroken } from "./world.ts";
+
+test.describe.configure({ mode: "serial" });
+
+let world: World;
+let proxy: Proxy;
+let page: Page;
+const problems: string[] = [];
+const PASSPHRASE = "four invented plain words";
+
+const row = (id: string) => page.locator(`[data-chat="${id}"]`);
+const log = () => page.getByRole("log");
+const dialog = () => page.getByRole("dialog", { name: "Search messages" });
+const hits = () => dialog().getByRole("option");
+const live = () => expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
+const search = async (words: string) => {
+    if (!(await dialog().isVisible())) await command(page, "Shift+f");
+    await page.getByRole("combobox", { name: "Search messages" }).fill(words);
+};
+/** Asks again until the index has caught up. */
+const finds = (words: string, count: number) =>
+    expect(async () => {
+        await search("");
+        await search(words);
+        await expect(hits()).toHaveCount(count, { timeout: 500 });
+        await expect(dialog()).toContainText(count ? words : "No message with those words", { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+const closeSearch = () => page.keyboard.press("Escape");
+/** The names and kinds of everything saved, as someone reading the browser's profile would find it. */
+const onDisk = () =>
+    page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+            const r = indexedDB.open("beepette");
+            r.onsuccess = () => resolve(r.result);
+        });
+        const store = db.transaction("records").objectStore("records");
+        const get = <T>(r: IDBRequest<T>) => new Promise<T>((resolve) => (r.onsuccess = () => resolve(r.result)));
+        const key = (await get(store.get("key"))) as Record<string, unknown>;
+        const names = (await get(store.getAllKeys())).map(String);
+        db.close();
+        return { names, keyFields: Object.keys(key).sort() };
+    });
+
+let secret: string;
+test.beforeAll(async ({ browser }) => {
+    proxy = startProxy(SYNAPSE, PROXY_PORT);
+    world = await createWorld();
+    const { whatsapp, signal } = world.chats;
+    await say(world.friend, whatsapp, "The lighthouse at dawn");
+    for (let i = 0; i < 70; i++) await say(world.friend, whatsapp, `Filler ${i}`);
+    secret = await say(world.friend, signal, "A walrus joke");
+    await say(world.friend, signal, "The otter is back");
+    // One for each encrypted chat.
+    await backedUp(world, 3);
+    page = await (await browser.newContext()).newPage();
+    page.on("pageerror", (e) => !isBroken(e.message) && problems.push(e.message));
+    page.on("console", (m) => {
+        if (m.type() === "error" && !isBroken(m.text())) problems.push(m.text());
+    });
+    await page.goto("/");
+    await page.getByLabel("Username or email").fill(world.user);
+    await page.getByLabel("Password").fill(world.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await live();
+    await page.getByRole("button", { name: "Verify" }).click();
+    await page.getByLabel("Recovery key").fill(world.recoveryKey);
+    await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
+    await expect(page.getByRole("region", { name: "Verify this browser" })).toHaveCount(0, { timeout: 30_000 });
+});
+test.afterAll(async () => {
+    await page.close();
+    proxy.close();
+    for (const c of [world.owner, world.friend, world.bridge]) c.stopClient();
+});
+test.afterEach(() => expect(problems).toEqual([]));
+
+test("finds encrypted messages that were never opened", async () => {
+    await finds("walrus", 1);
+    await expect(hits().first()).toContainText("Dana");
+    await finds("lighthouse", 0);
+});
+
+test("looks further back when asked, and goes to what it finds", async () => {
+    await closeSearch();
+    await row(world.chats.merged).click();
+    await page.getByRole("button", { name: "Search this chat" }).click();
+    await expect(dialog()).toContainText("Covers this chat back to today");
+    await dialog().getByRole("button", { name: "Look further back" }).click();
+    await expect(dialog()).toContainText("Covers this whole chat", { timeout: 20_000 });
+    await expect(dialog().getByRole("button", { name: "Look further back" })).toHaveCount(0);
+    await finds("lighthouse", 1);
+    await hits().first().click();
+    await expect(log().locator("[data-found]")).toContainText("The lighthouse at dawn");
+    await expect(log().locator("[data-found]")).toBeInViewport();
+});
+
+test("shows people's pictures, and keeps them for the next start", async () => {
+    await closeSearch();
+    const face = row(world.chats.basic).locator("img[src^='blob:']");
+    await expect(face).toHaveCount(0);
+    await world.friend.setAvatarUrl(await uploadPicture(world.friend));
+    await expect(face).toBeVisible();
+    expect(await face.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(128);
+    const downloads: string[] = [];
+    const note = (r: Request) => {
+        if (r.url().includes("/media/download/")) downloads.push(r.url());
+    };
+    page.on("request", note);
+    await page.reload();
+    await expect(face).toBeVisible();
+    page.off("request", note);
+    expect(downloads).toEqual([]);
+});
+
+test("keeps the index after a reload, and drops a deleted message", async () => {
+    await page.reload();
+    await live();
+    await finds("lighthouse", 1);
+    await world.friend.redactEvent(world.chats.signal, secret);
+    await finds("walrus", 0);
+    await closeSearch();
+});
+
+test("locks with a passphrase, and opens only with it", async () => {
+    expect((await onDisk()).keyFields).toEqual(["data", "iv", "wrap"]);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Set a passphrase" }).click();
+    await page.getByLabel("New passphrase", { exact: true }).fill(PASSPHRASE);
+    await page.getByLabel("New passphrase again").fill("something else");
+    await page.getByRole("button", { name: "Turn on the lock" }).click();
+    await expect(page.getByRole("alert")).toContainText("aren't the same");
+    await page.getByLabel("New passphrase again").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Turn on the lock" }).click();
+    await page.getByRole("button", { name: "Lock now" }).click();
+
+    await expect(page.getByRole("heading", { name: "Beepette is locked" })).toBeVisible();
+    await expect(page.locator("[data-chat]")).toHaveCount(0);
+    const { names, keyFields } = await onDisk();
+    expect(keyFields).toEqual(["data", "iv", "rounds", "salt"]);
+    for (const id of Object.values(world.chats)) expect(names.join(" ")).not.toContain(id);
+
+    await page.getByLabel("Passphrase").fill("a wrong passphrase");
+    await page.getByRole("button", { name: "Unlock" }).click();
+    await expect(page.getByRole("alert")).toContainText("That passphrase isn't right.");
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Unlock" }).click();
+    await live();
+    await finds("otter", 1);
+    await closeSearch();
+});
+
+test("still reads and sends encrypted messages after unlocking", async () => {
+    await row(world.chats.merged).click();
+    await page.locator("#route").click();
+    await page.getByRole("menuitemradio", { name: "Signal" }).click();
+    const box = page.getByRole("textbox", { name: /^Message / });
+    await box.fill("Sent after unlocking");
+    await box.press("Enter");
+    await until("the message", () =>
+        received(world, world.chats.signal).find((m) => m.text === "Sent after unlocking"),
+    );
+    await say(world.friend, world.chats.signal, "Read after unlocking");
+    await expect(log().getByText("Read after unlocking")).toBeVisible();
+});
+
+test("a forgotten passphrase means starting over, with nothing left behind", async () => {
+    await page.reload();
+    await page.getByRole("button", { name: "I forgot my passphrase" }).click();
+    await page.getByRole("button", { name: "Delete and sign in again" }).click();
+    await expect(page.getByRole("heading", { name: "Sign in to Beepette" })).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Beeper couldn't be told");
+    expect((await onDisk()).names).toEqual(["key"]);
+});

@@ -1,0 +1,165 @@
+import { create } from "zustand";
+import type { View } from "../domain/inbox.ts";
+import type { Media, Message, Person, Small } from "../domain/types.ts";
+
+/** The colors that the person chose, or those of their device. */
+export type Theme = "system" | "light" | "dark";
+/** What a notification may show: nothing, only who wrote, or the message too. */
+export type Alerts = "off" | "name" | "text";
+
+/** A file waiting in the composer. */
+export interface Attached {
+    id: string;
+    info: Media;
+    data: Blob;
+    url: string;
+    small?: Small & { data: Blob };
+    /** It may say where it was taken, and that couldn't be removed. */
+    mayNamePlace?: true;
+}
+
+interface Search {
+    query: string;
+    here: boolean;
+    /** The result chosen last time. */
+    at?: { id: string; index: number };
+}
+
+/** A step that others can see or that can't be undone: deleting a chat, or a change to who is in a group. */
+type Asking =
+    | { what: "delete"; chatId: string }
+    | { what: "add"; chatId: string }
+    | { what: "take out"; chatId: string; person: Person };
+
+/** What the page itself remembers, apart from the chats and their messages. */
+export interface UiState {
+    selected: string | undefined;
+    /** The row to focus once the open chat has left the list. It isn't opened, which would mark it as read. */
+    landing: { id: string | undefined } | undefined;
+    view: View;
+    network: string | undefined;
+    /** Shows only the chats with this label. Never set along with a network. */
+    label: string | undefined;
+    details: boolean;
+    dialog: "palette" | "help" | "settings" | "search" | undefined;
+    /** What the message search opens with. */
+    search: Search;
+    /** The search that led to the open chat, to go back to. Kept in memory only. */
+    results: (Search & { convo: string }) | undefined;
+    /** The search result to show in the open chat. */
+    target: { chatId: string; id: string } | undefined;
+    /** What was unread in the open chat when it was opened. */
+    unreadAtOpen: { unread: Record<string, number>; until: number } | undefined;
+    theme: Theme;
+    alerts: Alerts;
+    listWidth: number;
+    letterKeys: boolean;
+    drafts: Record<string, string>;
+    /** People picked while writing each draft. */
+    people: Record<string, Person[]>;
+    replies: Record<string, Message>;
+    /** A sent message being changed, and its new text so far. The draft waits meanwhile. */
+    edits: Record<string, { message: Message; text: string; people: Person[] }>;
+    attached: Record<string, Attached[]>;
+    /** Files still being read, by conversation. Nothing is sent meanwhile, or the words would leave without them. */
+    reading: Record<string, number>;
+    /** A stopped recording can finish encoding while another chat is open. */
+    preparingVoice: Record<string, boolean>;
+    /** The photo open at full size. */
+    viewing: Message | undefined;
+    /** The message the person is asked about before it is deleted. */
+    removing: Message | undefined;
+    /** A change to a chat that the person is asked about before it is made. */
+    asking: Asking | undefined;
+    /** The message whose readers and reactions are listed. */
+    about: Message | undefined;
+    /** The message the person is picking another chat for. */
+    forwarding: Message | undefined;
+    /** The chat the person is merging, or the merged chat they are adding to. */
+    merging: string | undefined;
+    /** Reads markers such as **bold** as formatting. */
+    markers: boolean;
+    /** Which chat a merged chat sends to next, picked by the person. */
+    routes: Record<string, string>;
+    /** Where it sends what is being written now, so that a new message can't move it. */
+    held: Record<string, string>;
+    /** The default the person set for each merged chat. */
+    preferred: Record<string, string>;
+    /** The last message sent from here in each merged chat. */
+    sentOn: Record<string, { chatId: string; at: number }>;
+    toast: { text: string; undo?: () => void; again?: () => void } | undefined;
+    set: (p: Partial<Omit<UiState, "set">>) => void;
+}
+
+const KEY = "beepette-ui";
+const kept = ["theme", "alerts", "listWidth", "letterKeys", "markers", "details"] as const;
+
+/** The part of the state that stays between visits. */
+const only = (s: Partial<UiState>): Partial<UiState> =>
+    Object.fromEntries(kept.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]])));
+
+/** Reads what was kept from the last visit. */
+function load(): Partial<UiState> {
+    try {
+        const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<UiState>;
+        // Earlier versions also kept which chats someone wrote to. That belongs with the drafts, which are locked.
+        return only(saved);
+    } catch {
+        return {};
+    }
+}
+
+export const useUi = create<UiState>()((set) => ({
+    selected: undefined,
+    view: "inbox",
+    network: undefined,
+    label: undefined,
+    details: false,
+    dialog: undefined,
+    search: { query: "", here: false },
+    landing: undefined,
+    results: undefined,
+    target: undefined,
+    unreadAtOpen: undefined,
+    theme: "system",
+    alerts: "off",
+    listWidth: 312,
+    letterKeys: true,
+    drafts: {},
+    people: {},
+    replies: {},
+    edits: {},
+    attached: {},
+    reading: {},
+    preparingVoice: {},
+    viewing: undefined,
+    removing: undefined,
+    asking: undefined,
+    about: undefined,
+    forwarding: undefined,
+    merging: undefined,
+    markers: true,
+    routes: {},
+    held: {},
+    preferred: {},
+    sentOn: {},
+    toast: undefined,
+    ...load(),
+    set: (p) => set(p),
+}));
+
+/** Keeps the settings for the next visit. Without storage they last as long as the page. */
+function save(s: UiState): void {
+    try {
+        localStorage.setItem(KEY, JSON.stringify(only(s)));
+    } catch {
+        // Storage can be off or full. Preferences then last until the page closes.
+    }
+}
+save(useUi.getState());
+useUi.subscribe(save);
+
+/** A copy of a record without one of its entries. */
+export function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
+    return Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+}

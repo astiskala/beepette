@@ -1,0 +1,97 @@
+import { expect, it, vi } from "vitest";
+import type { Source } from "../source/source.ts";
+import { StartingSource } from "./saved.ts";
+
+const status = { kind: "live", text: "Up to date" } as const;
+const snapshot = { networks: [], accounts: [], chats: [], merged: [], changes: "on", status } as const;
+const message = {} as never;
+
+it("shows saved chats, and accepts nothing until the live source is there", async () => {
+    const source = new StartingSource({
+        snapshot: { ...snapshot, chats: [message], networks: [], accounts: [], merged: [] },
+        latest: {},
+    });
+    expect(source.snapshot()).toMatchObject({ chats: [message], changes: "starting", status: { kind: "connecting" } });
+    expect(source.page("a")).toMatchObject({ messages: [], loading: true });
+    await source.loadOlder("a");
+    for (const ask of [
+        () => source.organise("a", {}),
+        () => source.react("a", "m", "x", true),
+        () => source.remove("a", "m"),
+        () => source.load(message, "file"),
+        () => source.merge("", []),
+        () => source.regroup("m", "a", true),
+        () => source.split("m"),
+    ])
+        await expect(ask()).rejects.toThrow("Still connecting");
+    // Losing a message without a word is worse than an error.
+    expect(() => source.send("a", { text: "hi" })).toThrow("Still connecting");
+});
+
+it("doesn't keep a chat away whose snooze ended while the app was closed", () => {
+    const ended = { id: "a", snoozedUntil: Date.now() - 1 } as never;
+    const still = { id: "b", snoozedUntil: Date.now() + 60_000 } as never;
+    const saved = { ...snapshot, networks: [], accounts: [], chats: [ended, still], merged: [ended] };
+    const now = new StartingSource({ snapshot: saved, latest: {} }).snapshot();
+    expect(now.chats).toEqual([{ id: "a" }, still]);
+    expect(now.merged).toEqual([{ id: "a" }]);
+});
+
+it("hands everything to the live source, and stops offering changes if that fails", () => {
+    const live = {
+        subscribe: vi.fn(),
+        snapshot: () => snapshot,
+        page: vi.fn(),
+        loadOlder: vi.fn(() => Promise.resolve()),
+        organise: vi.fn(() => Promise.resolve()),
+        send: vi.fn(),
+        retry: vi.fn(),
+        discard: vi.fn(),
+        react: vi.fn(() => Promise.resolve()),
+        remove: vi.fn(() => Promise.resolve()),
+        load: vi.fn(() => Promise.resolve()),
+        merge: vi.fn(() => Promise.resolve()),
+        regroup: vi.fn(() => Promise.resolve()),
+        split: vi.fn(() => Promise.resolve()),
+        editGroup: vi.fn(() => Promise.resolve()),
+        setMember: vi.fn(() => Promise.resolve()),
+        deleteChat: vi.fn(() => Promise.resolve()),
+        arrangePins: vi.fn(() => Promise.resolve()),
+    };
+    const source = new StartingSource(undefined);
+    const heard = vi.fn();
+    const stop = source.subscribe(heard);
+    source.connect(live as unknown as Source);
+    expect(source.snapshot()).toBe(snapshot);
+    const calls = {
+        page: ["a"],
+        loadOlder: ["a"],
+        organise: ["a", { pinned: true }],
+        send: ["a", { text: "hi" }],
+        retry: ["a", "q"],
+        discard: ["a", "q"],
+        react: ["a", "m", "x", true],
+        remove: ["a", "m"],
+        load: [message, "file"],
+        merge: ["Dana", ["a", "b"]],
+        regroup: ["m", "a", true],
+        split: ["m"],
+        editGroup: ["a", { name: "Club" }],
+        setMember: ["a", "p", true],
+        deleteChat: ["a"],
+        arrangePins: [["b", "a"]],
+    } as const;
+    for (const [name, args] of Object.entries(calls) as unknown as [keyof typeof calls, unknown[]][]) {
+        (source[name] as (...a: unknown[]) => unknown)(...args);
+        expect(live[name]).toHaveBeenCalledWith(...args);
+    }
+    source.fail("Couldn't start");
+    expect(source.snapshot()).toMatchObject({
+        changes: "starting",
+        status: { kind: "offline", text: "Couldn't start" },
+    });
+    expect(heard).toHaveBeenCalledTimes(2);
+    stop();
+    source.fail("again");
+    expect(heard).toHaveBeenCalledTimes(2);
+});

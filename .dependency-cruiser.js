@@ -1,0 +1,107 @@
+/** Module boundaries. docs/architecture.md explains them. */
+const layer = (name, allowed) => ({
+    name: `${name}-boundary`,
+    comment: `src/${name} may only use ${allowed.length ? allowed.join(", ") : "itself"}.`,
+    severity: "error",
+    from: { path: `^src/${name}/` },
+    to: { path: "^src/", pathNot: `^src/(${[name, ...allowed].join("|")})/` },
+});
+
+export default {
+    forbidden: [
+        {
+            name: "main-boundary",
+            comment: "Only the composition root selects the live or demo source.",
+            severity: "error",
+            from: { path: "^src/main\\.tsx$" },
+            to: { path: "^src/", pathNot: "^src/(ui/|demo/demo\\.ts$|matrix/app\\.ts$)" },
+        },
+        {
+            name: "worker-boundary",
+            comment: "The service worker caches build assets and has no account dependencies.",
+            severity: "error",
+            from: { path: "^src/sw\\.ts$" },
+            to: { path: "^src/" },
+        },
+        {
+            name: "snapshot-writer-boundary",
+            comment: "Scheduling snapshots needs no SDK, storage or application imports.",
+            severity: "error",
+            from: { path: "^src/matrix/snapshotWriter\\.ts$" },
+            to: {},
+        },
+        {
+            name: "draft-store-boundary",
+            comment: "The draft store uses only the draft contract and vault types.",
+            severity: "error",
+            from: { path: "^src/matrix/draftStore\\.ts$" },
+            to: { pathNot: "^src/(source/source|storage/vault)\\.ts$" },
+        },
+        {
+            name: "no-test-code-in-app",
+            severity: "error",
+            from: { path: "^src/", pathNot: "(\\.test\\.tsx?$|/testing\\.ts$|/fixtures/)" },
+            to: { path: "(\\.test\\.tsx?$|^src/.*/testing\\.ts$|^src/.*/fixtures/)" },
+        },
+        layer("domain", []),
+        layer("storage", []),
+        layer("source", ["domain"]),
+        layer("beeper", ["domain"]),
+        layer("demo", ["domain", "source"]),
+        layer("ui", ["domain", "source"]),
+        layer("matrix", ["domain", "source", "beeper", "storage"]),
+        {
+            name: "only-matrix-uses-the-sdk",
+            comment: "Keeps the Matrix library replaceable.",
+            severity: "error",
+            from: { path: "^src/", pathNot: "^src/matrix/" },
+            to: { path: "matrix-js-sdk|matrix-sdk-crypto" },
+        },
+        {
+            name: "only-ui-uses-react",
+            severity: "error",
+            from: { path: "^src/", pathNot: "^src/(ui/|main\\.tsx$)" },
+            to: {
+                path: "node_modules/(react|react-dom|react-error-boundary|zustand|@base-ui|@tanstack|lucide-react)/",
+            },
+        },
+        {
+            name: "sdk-loads-late",
+            comment:
+                "The saved chats must show before the Matrix library loads, so the start-up path only imports it on demand.",
+            severity: "error",
+            from: { path: "^src/(main\\.tsx|matrix/(app|saved)\\.ts)$" },
+            to: {
+                path: "matrix-js-sdk|matrix-sdk-crypto|^src/matrix/",
+                pathNot: "^src/matrix/(saved|draftStore|snapshotWriter)\\.ts$",
+                dynamic: false,
+                dependencyTypesNot: ["type-only"],
+            },
+        },
+        { name: "no-cycles", severity: "error", from: {}, to: { circular: true } },
+        {
+            name: "no-orphans",
+            severity: "error",
+            from: { orphan: true, pathNot: "\\.(test|d)\\.ts$|^src/sw\\.ts$" },
+            to: {},
+        },
+        {
+            name: "no-undeclared-packages",
+            severity: "error",
+            from: {},
+            to: { dependencyTypes: ["npm-no-pkg", "npm-unknown", "unknown"] },
+        },
+        {
+            name: "no-dev-packages-in-app",
+            severity: "error",
+            from: { path: "^src/", pathNot: "\\.test\\.ts$" },
+            to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
+        },
+    ],
+    options: {
+        doNotFollow: { path: "node_modules" },
+        tsPreCompilationDeps: true,
+        tsConfig: { fileName: "tsconfig.json" },
+        enhancedResolveOptions: { exportsFields: ["exports"], conditionNames: ["import", "types", "default"] },
+    },
+};

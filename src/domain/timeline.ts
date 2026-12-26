@@ -1,0 +1,95 @@
+import type { Message } from "./types.ts";
+
+interface Placed {
+    message: Message;
+    /** Its time, or that of a message before it with a faster clock. */
+    at: number;
+}
+
+/** A chat keeps the order the server gave it. Its clocks only decide where another chat's messages go between. */
+function place(messages: Message[]): Placed[] {
+    let at = -Infinity;
+    return messages.map((message) => ({ message, at: (at = Math.max(at, message.at)) }));
+}
+
+/** Combines what each chat of a conversation has loaded. */
+export function joinPages(pages: { messages: Message[]; hasOlder: boolean }[]): {
+    messages: Message[];
+    /** The chats to load older messages of next. */
+    next: number[];
+    /** One of them holds no message yet. Until then nothing can be called complete. */
+    blank: boolean;
+} {
+    const lists = pages.map((p) => place(p.messages));
+    // How far back each chat with more to load reaches. One still waiting to be sent says nothing about that.
+    const starts = pages.map((p, i) =>
+        p.hasOlder ? (lists[i]?.find((x) => !x.message.queuedId)?.at ?? Infinity) : undefined,
+    );
+    const known = starts.flatMap((s) => (s === undefined || s === Infinity ? [] : s));
+    // Anything older than that would leave silent gaps between chats. A chat by itself can't have any.
+    const floor = pages.length > 1 ? Math.max(-Infinity, ...known) : -Infinity;
+    const furthest = Math.max(-Infinity, ...starts.flatMap((s) => s ?? []));
+    return {
+        messages: lists
+            .flat()
+            .filter((x) => x.at >= floor)
+            .sort((a, b) => a.at - b.at)
+            .map((x) => x.message),
+        next: starts.flatMap((s, i) => (s !== undefined && s === furthest ? i : [])),
+        blank: starts.includes(Infinity),
+    };
+}
+
+/** A message with what its place in the chat says about how to draw it. */
+export interface TimelineRow {
+    message: Message;
+    newDay: boolean;
+    /** First of a run from one sender on one network. */
+    startsRun: boolean;
+    endsRun: boolean;
+    /** The network differs from the message above. */
+    networkChanged: boolean;
+}
+
+const RUN_GAP = 5 * 60_000;
+/** The calendar day of a moment, in the person's time zone. */
+const dayOf = (at: number) => new Date(at).toDateString();
+/** Whether two messages belong together: one sender, one network and little time between them. */
+const sameRun = (a: Message | undefined, b: Message | undefined): boolean =>
+    a !== undefined &&
+    a.senderId === b?.senderId &&
+    a.chatId === b.chatId &&
+    a.body.kind !== "notice" &&
+    b.body.kind !== "notice" &&
+    Math.abs(b.at - a.at) < RUN_GAP &&
+    dayOf(a.at) === dayOf(b.at);
+
+/** Works out where days and runs of messages begin and end. */
+export function layoutTimeline(messages: Message[]): TimelineRow[] {
+    return messages.map((message, i) => {
+        const before = messages[i - 1];
+        return {
+            message,
+            newDay: !before || dayOf(before.at) !== dayOf(message.at),
+            startsRun: !sameRun(before, message),
+            endsRun: !sameRun(message, messages[i + 1]),
+            networkChanged: before?.chatId !== message.chatId,
+        };
+    });
+}
+
+/**
+ * The message a "New" line goes above, going by how many unread messages each chat held when it was opened.
+ * Nothing if that message isn't loaded, because the line would then be in the wrong place.
+ */
+export function firstNew(messages: Message[], unread: Record<string, number>, until: number): Message | undefined {
+    let first: Message | undefined;
+    for (const [chatId, count] of Object.entries(unread)) {
+        if (!count) continue;
+        const theirs = messages.filter((m) => m.chatId === chatId && !m.mine && !m.change && m.at <= until);
+        const start = theirs.at(-count);
+        if (!start) return undefined;
+        if (!first || start.at < first.at) first = start;
+    }
+    return first;
+}

@@ -1,0 +1,271 @@
+// @vitest-environment happy-dom
+
+import { expect, it, vi } from "vitest";
+import { decide, guardedFetch, newGuard, settingOf } from "./guard.ts";
+
+const off = newGuard();
+const ok = (method: string, path: string, state = off) => decide(method, `/_matrix/client/v3${path}`, state).allow;
+
+it("allows reading, signing in and this browser's own keys", () => {
+    for (const [m, p] of [
+        ["GET", "/sync"],
+        ["POST", "/login"],
+        ["POST", "/logout"],
+        ["POST", "/keys/upload"],
+        ["POST", "/keys/query"],
+        ["PUT", "/sendToDevice/m.room_key_request/1"],
+    ] as const)
+        expect([p, ok(m, p)]).toEqual([p, true]);
+});
+it("refuses everything that would change the account until changes are on", () => {
+    for (const [m, p] of [
+        ["PUT", "/rooms/!a/send/m.room.message/1"],
+        ["PUT", "/rooms/!a/redact/$b/1"],
+        ["POST", "/rooms/!a/receipt/m.read/$b"],
+        ["POST", "/rooms/!a/read_markers"],
+        ["PUT", "/user/@a/account_data/m.x"],
+        ["PUT", "/user/@a/rooms/!a/tags/m.favourite"],
+        ["PUT", "/room_keys/keys"],
+        ["POST", "/room_keys/version"],
+        ["POST", "/keys/device_signing/upload"],
+        ["POST", "/pushers/set"],
+        ["POST", "/logout/all"],
+        ["DELETE", "/devices/x"],
+        ["PUT", "/sendToDevice/m.room_key/1"],
+    ] as const)
+        expect([p, ok(m, p)]).toEqual([p, false]);
+});
+it("with changes on, allows only the listed ones", () => {
+    const on = { ...newGuard(), changes: true };
+    const inbox = "/_matrix/client/unstable/com.beeper.inbox/user/@a/rooms/!a/inbox_state";
+    expect([decide("PUT", inbox, off).allow, decide("PUT", inbox, on).allow]).toEqual([false, true]);
+    for (const [m, p, allowed] of [
+        ["PUT", "/user/@a/rooms/!a/tags/m.favourite", true],
+        ["DELETE", "/user/@a/rooms/!a/tags/m.lowpriority", true],
+        ["PUT", "/user/@a/rooms/!a/account_data/com.beeper.inbox.done", true],
+        ["PUT", "/user/@a/rooms/!a/account_data/com.beeper.mute", true],
+        ["PUT", "/user/@a/account_data/com.beeper.mute", false],
+        ["PUT", "/user/@a/account_data/com.beeper.favourites_order", true],
+        ["PUT", "/user/@a/rooms/!a/account_data/com.beeper.favourites_order", false],
+        ["PUT", "/pushrules/global/room/!a", true],
+        ["DELETE", "/pushrules/global/room/!a", true],
+        ["PUT", "/pushrules/global/override/.m.rule.master/enabled", false],
+        ["PUT", "/pushrules/global/room/!a/actions", false],
+        ["DELETE", "/pushrules/global/override/x", false],
+        ["PUT", "/room_keys/keys", true],
+        ["PUT", "/user/@a/rooms/!a/tags/u.other", false],
+        ["PUT", "/user/@a/account_data/m.push_rules", false],
+        ["DELETE", "/room_keys/keys", false],
+        ["POST", "/room_keys/version", false],
+        ["PUT", "/rooms/!a/redact/$b/1", false],
+        ["PUT", "/rooms/!a/state/m.room.name/", false],
+        ["POST", "/rooms/!a/leave", false],
+        ["POST", "/keys/device_signing/upload", false],
+    ] as const)
+        expect([m, p, ok(m, p, on)]).toEqual([m, p, allowed]);
+});
+it("lets a message leave only for the chat it was written for, and notes that it left", async () => {
+    const state = { ...newGuard(), changes: true };
+    state.sending.set("t1", { chatId: "!a:x", type: "m.room.encrypted", left: false, stop: () => undefined });
+    const put = (chat: string, type: string, id: string) =>
+        ok("PUT", `/rooms/${encodeURIComponent(chat)}/send/${type}/${id}`, state);
+    expect([
+        put("!a:x", "m.room.encrypted", "t1"),
+        put("!b:x", "m.room.encrypted", "t1"),
+        put("!a:x", "m.room.message", "t1"),
+        put("!a:x", "m.room.encrypted", "t2"),
+    ]).toEqual([true, false, false, false]);
+    const f = guardedFetch("https://hs.example", state, undefined, () => Promise.reject(new TypeError("offline")));
+    await expect(
+        f("https://hs.example/_matrix/client/v3/rooms/!a%3Ax/send/m.room.encrypted/t1", { method: "PUT" }),
+    ).rejects.toThrow();
+    expect(state.sending.get("t1")?.left).toBe(true);
+});
+it("stops a message that would leave while the browser is offline, so nobody has to wonder about it", async () => {
+    const state = { ...newGuard(), changes: true };
+    const entry = { chatId: "!a:x", type: "m.room.message" as const, left: false, stop: () => undefined };
+    state.sending.set("t1", entry);
+    const inner = vi.fn(() => Promise.resolve(new Response("{}")));
+    const send = () =>
+        guardedFetch(
+            "https://m.x",
+            state,
+            undefined,
+            inner,
+        )("https://m.x/_matrix/client/v3/rooms/!a:x/send/m.room.message/t1", { method: "PUT" });
+    vi.stubGlobal("navigator", { onLine: false });
+    await expect(send()).rejects.toThrow("offline");
+    expect([entry.left, inner.mock.calls.length]).toEqual([false, 0]);
+    vi.stubGlobal("navigator", { onLine: true });
+    await send();
+    expect([entry.left, inner.mock.calls.length]).toEqual([true, 1]);
+    vi.unstubAllGlobals();
+});
+it("allows a signature only while verifying", () => {
+    expect([
+        ok("POST", "/keys/signatures/upload"),
+        ok("POST", "/keys/signatures/upload", { ...off, signature: true }),
+    ]).toEqual([false, true]);
+});
+it("never contacts another server, and lets the first sync outlast the library's limit but not the session", async () => {
+    const calls: RequestInit[] = [];
+    const state = newGuard();
+    const f = guardedFetch("https://hs.example", state, undefined, (_u, i) => {
+        calls.push(i ?? {});
+        return Promise.resolve(new Response("{}"));
+    });
+    expect((await f("https://other.example/_matrix/client/v3/sync")).status).toBe(403);
+    const library = new AbortController();
+    const { signal } = library;
+    await f("https://hs.example/_matrix/client/v3/sync", { signal });
+    await f("https://hs.example/_matrix/client/v3/sync?since=1", { signal });
+    await f("https://hs.example/_matrix/client/v3/keys/upload", { method: "POST" });
+    await f("https://hs.example/_matrix/client/v3/logout", { method: "POST" });
+    const cut = () => calls.map((c) => !!c.signal?.aborted);
+    library.abort();
+    expect(cut()).toEqual([false, true, false, false]);
+    state.ended.abort();
+    // Everything under way stops, except telling the server that this device signs out.
+    expect(cut()).toEqual([true, true, true, false]);
+    expect((await f("https://hs.example/_matrix/client/v3/logout", { method: "POST" })).ok).toBe(true);
+    await expect(f("https://hs.example/_matrix/client/v3/sync?since=1")).rejects.toThrow();
+});
+it("uploads only what a message is sending now, after a last check", () => {
+    const [mine, other] = [new ArrayBuffer(1), new ArrayBuffer(1)];
+    const last: { reason?: string } = {};
+    const on = { ...newGuard(), changes: true, uploading: new Map([[mine, () => last.reason]]) };
+    const may = (body?: unknown) => decide("POST", "/_matrix/media/v3/upload", on, body).allow;
+    expect([may(mine), may(other), may()]).toEqual([true, false, false]);
+    last.reason = "This chat became encrypted.";
+    expect(may(mine)).toBe(false);
+});
+it("uploads files, and deletes only what the person is deleting now, once changes are on", () => {
+    const on = { ...newGuard(), changes: true, removing: new Map([["$b", () => undefined]]) };
+    const body = new ArrayBuffer(1);
+    on.uploading.set(body, () => undefined);
+    const upload = (state = off) => decide("POST", "/_matrix/media/v3/upload", state, body).allow;
+    expect([upload(), upload(on), decide("PUT", "/_matrix/media/v3/upload/hs/x", on).allow]).toEqual([
+        false,
+        true,
+        false,
+    ]);
+    expect([
+        ok("PUT", "/rooms/!a/redact/%24b/1", on),
+        ok("PUT", "/rooms/!a/redact/%24c/1", on),
+        ok("PUT", "/rooms/!a/redact/%24b/1", { ...on, changes: false }),
+    ]).toEqual([true, false, false]);
+});
+it("only follows redirects for media downloads, without cookies or caching", async () => {
+    const calls: RequestInit[] = [];
+    const f = guardedFetch("https://hs.example", off, undefined, (_url, options) => {
+        calls.push(options ?? {});
+        return Promise.resolve(new Response("{}"));
+    });
+    await f("https://hs.example/_matrix/client/v1/media/download/hs/photo");
+    await f("https://hs.example/_matrix/client/v1/media/download/hs/photo/extra");
+    await f("https://hs.example/_matrix/client/v3/sync?since=1");
+    expect((await f("https://storage.example/photo")).status).toBe(403);
+    expect(calls.map((c) => ({ ...c, signal: undefined }))).toEqual([
+        { redirect: "follow", credentials: "omit", cache: "no-store" },
+        { redirect: "error" },
+        { redirect: "error" },
+    ]);
+});
+it("lets a poll and a vote through only while they are being sent", () => {
+    const state = { ...newGuard(), changes: true };
+    const poll = "org.matrix.msc3381.poll.start";
+    const vote = "org.matrix.msc3381.poll.response";
+    state.sending.set("p1", { chatId: "!a", type: poll, left: false, stop: () => undefined });
+    state.sending.set("v1", { chatId: "!a", type: vote, left: false, stop: () => undefined });
+    expect(
+        [`!a/send/${poll}/p1`, `!a/send/${vote}/v1`, `!a/send/${poll}/v1`, `!b/send/${poll}/p1`].map((p) =>
+            ok("PUT", `/rooms/${p}`, state),
+        ),
+    ).toEqual([true, true, false, false]);
+});
+
+it("sends a reaction only if it was announced", () => {
+    const state = { ...newGuard(), changes: true };
+    state.sending.set("r1", { chatId: "!a", type: "m.reaction", left: false, stop: () => undefined });
+    expect(
+        ["m.reaction/r1", "m.reaction/r2", "m.room.message/r1"].map((p) => ok("PUT", `/rooms/!a/send/${p}`, state)),
+    ).toEqual([true, false, false]);
+});
+
+it("changes a merged chat only in the way the person asked for, once changes are on", () => {
+    const steps = new Set(["create", "child !m:x !a:x", "leave !m:x", "forget !m:x"]);
+    const on = { ...newGuard(), changes: true, merging: steps };
+    const requests = [
+        ["POST", "/createRoom"],
+        ["PUT", "/rooms/!m%3Ax/state/m.space.child/!a%3Ax"],
+        ["POST", "/rooms/!m%3Ax/leave"],
+        ["POST", "/rooms/!m%3Ax/forget"],
+    ] as const;
+    expect(requests.map(([m, p]) => ok(m, p, on))).toEqual([true, true, true, true]);
+    expect(requests.map(([m, p]) => ok(m, p, { ...on, changes: false }))).toEqual([false, false, false, false]);
+    expect(requests.map(([m, p]) => ok(m, p, { ...on, merging: new Set() }))).toEqual([false, false, false, false]);
+    for (const [m, p] of [
+        ["PUT", "/rooms/!m%3Ax/state/m.space.child/!b%3Ax"],
+        ["PUT", "/rooms/!a%3Ax/state/m.space.child/!a%3Ax"],
+        ["PUT", "/rooms/!m%3Ax/state/m.room.name/!a%3Ax"],
+        ["POST", "/rooms/!a%3Ax/leave"],
+        ["POST", "/rooms/!a%3Ax/forget"],
+        ["POST", "/rooms/!m%3Ax/invite"],
+    ] as const)
+        expect([p, ok(m, p, on)]).toEqual([p, false]);
+});
+
+it("changes a chat's timer only while the person asks for it, and only that", () => {
+    const state = { ...newGuard(), changes: true };
+    const path = "/rooms/!a:x/state/com.beeper.disappearing_timer/";
+    expect(ok("PUT", path, state)).toBe(false);
+    const reasons: string[] = [];
+    state.setting.set(settingOf("!a:x", "com.beeper.disappearing_timer"), () => reasons[0]);
+    expect(ok("PUT", path, state)).toBe(true);
+    expect(ok("PUT", "/rooms/!b:x/state/com.beeper.disappearing_timer/", state)).toBe(false);
+    expect(ok("PUT", "/rooms/!a:x/state/m.room.power_levels/", state)).toBe(false);
+    expect(ok("PUT", path, { ...state, changes: false })).toBe(false);
+    reasons.push("Not any more");
+    expect(ok("PUT", path, state)).toBe(false);
+});
+
+it("changes who is in a group only for the person and the group it was asked for", () => {
+    const state = { ...newGuard(), changes: true };
+    state.setting.set(settingOf("!a:x", "m.room.member", "@dana:x"), () => undefined);
+    const path = (chat: string, person: string) => `/rooms/${chat}/state/m.room.member/${encodeURIComponent(person)}`;
+    expect(ok("PUT", path("!a:x", "@dana:x"), state)).toBe(true);
+    expect(ok("PUT", path("!a:x", "@erin:x"), state)).toBe(false);
+    expect(ok("PUT", path("!b:x", "@dana:x"), state)).toBe(false);
+    expect(ok("PUT", "/rooms/!a:x/state/m.room.name/", state)).toBe(false);
+    expect(ok("PUT", "/rooms/!a:x/state/m.room.member/", state)).toBe(false);
+    expect(ok("POST", "/rooms/!a:x/kick", state)).toBe(false);
+});
+
+it("tells others that the person is typing only in the chat it was asked for", () => {
+    const state = { ...newGuard(), changes: true };
+    const path = "/rooms/!a:x/typing/@me:x";
+    expect(ok("PUT", path, state)).toBe(false);
+    const reasons: string[] = [];
+    state.typing.set("!a:x", () => reasons[0]);
+    expect(ok("PUT", path, state)).toBe(true);
+    expect(ok("PUT", "/rooms/!b:x/typing/@me:x", state)).toBe(false);
+    expect(ok("PUT", path, { ...state, changes: false })).toBe(false);
+    reasons.push("Not any more");
+    expect(ok("PUT", path, state)).toBe(false);
+});
+
+it("starts a chat only with the person who was asked for, in a room that does nothing else", () => {
+    const state = { ...newGuard(), changes: true };
+    state.starting.set("@dana:x", () => undefined);
+    const make = (body: object, s = state) =>
+        decide("POST", "/_matrix/client/v3/createRoom", s, JSON.stringify(body)).allow;
+    const plain = { preset: "trusted_private_chat", is_direct: true, invite: ["@dana:x"] };
+    expect(make(plain)).toBe(true);
+    expect(make({ ...plain, invite: ["@eve:x"] })).toBe(false);
+    expect(make({ ...plain, invite: ["@dana:x", "@eve:x"] })).toBe(false);
+    expect(make({ ...plain, creation_content: { type: "com.beeper.union" } })).toBe(false);
+    expect(make({ preset: "private_chat" })).toBe(false);
+    expect(make(plain, { ...state, changes: false })).toBe(false);
+    state.starting.set("@dana:x", () => "They left.");
+    expect(make(plain)).toBe(false);
+});

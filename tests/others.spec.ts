@@ -1,0 +1,116 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const row = (page: Page, id: string) => page.locator(`[data-chat="${id}"]`);
+const log = (page: Page) => page.getByRole("log");
+const bubble = (page: Page, text: string) => log(page).locator("[data-msg]").filter({ hasText: text });
+
+test.beforeEach(async ({ page }) => {
+    await page.goto("/?demo");
+    await expect(row(page, "family")).toBeVisible();
+});
+
+test("shows what a link leads to, and names its site", async ({ page }) => {
+    await row(page, "allotment").click();
+    const card = log(page).getByRole("link", { name: /Water works in the lane/ });
+    await expect(card).toHaveAttribute("href", "https://council.example/water");
+    await expect(card).toHaveAttribute("rel", /noreferrer/);
+    await expect(card).toContainText("council.example");
+    await expect(card.locator("img")).toBeVisible();
+});
+
+test("says who reacted and who has seen a message", async ({ page }) => {
+    await row(page, "family").click();
+    await expect(bubble(page, "it'll be soup").getByRole("button", { name: /^❤️, 2/ })).toHaveAttribute(
+        "title",
+        "Tala Pereira and Oskar Pereira",
+    );
+    await expect(bubble(page, "it'll be soup").getByRole("img", { name: /^Seen by/ })).toBeVisible();
+    await bubble(page, "it'll be soup").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Who saw it and reacted" }).click();
+    const info = page.getByRole("dialog", { name: "About this message" });
+    await expect(info.getByRole("list", { name: "Seen by" }).getByRole("listitem")).toHaveText([
+        "Tala Pereira",
+        "Oskar Pereira",
+    ]);
+    await expect(info.getByRole("list", { name: "Reactions" })).toContainText("Oskar Pereira");
+    await page.keyboard.press("Escape");
+    await expect(info).toHaveCount(0);
+});
+
+test("shows who is typing without moving the messages", async ({ page }) => {
+    await row(page, "studio").click();
+    await expect(page.getByText("Greta Novak is typing")).toBeVisible();
+    await expect(bubble(page, "Crates. They stack")).toBeInViewport();
+});
+
+test("says what a chat is for, and when its messages go", async ({ page }) => {
+    await row(page, "family").click();
+    await page.getByRole("button", { name: "Details" }).click();
+    const details = page.getByRole("complementary", { name: "Details" });
+    await expect(details).toContainText("Whoever cooks picks the film");
+    const timer = details.getByRole("combobox", { name: "New messages disappear" });
+    await expect(timer.locator("option:checked")).toHaveText("7 days after they are sent");
+    await timer.selectOption("Never");
+    await details.getByRole("button", { name: "Save" }).click();
+    await expect(details.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await expect(timer.locator("option:checked")).toHaveText("Never");
+});
+
+test("shows browser details and counts before saving a report", async ({ page }) => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByText("Report a problem").click();
+    await expect(settings.getByText(/Review your browser details/)).toBeVisible();
+    await expect(settings.getByRole("textbox", { name: "Report" })).toHaveValue(/Browser: .+/);
+    await expect(settings.getByRole("textbox", { name: "Report" })).toHaveValue(/Chats: \d+/);
+    const saving = page.waitForEvent("download");
+    await settings.getByRole("button", { name: "Save report" }).click();
+    expect((await saving).suggestedFilename()).toBe("beepette-report.txt");
+});
+
+test("goes from a reply to the message it answers", async ({ page }) => {
+    await row(page, "family").click();
+    await page.locator("[data-chat]").filter({ hasText: "Nadia Haddad" }).first().click();
+    await log(page)
+        .getByRole("button", { name: /^Go to the message from You/ })
+        .first()
+        .click();
+    await expect(log(page).locator("[data-msg]:focus")).toContainText("handle the keys");
+});
+
+test("says who joined a group", async ({ page }) => {
+    await row(page, "studio").click();
+    await expect(log(page).getByText("Viktor Rao joined")).toBeVisible();
+});
+
+test("accepts a message request only when asked, and moves it to the inbox", async ({ page }) => {
+    await page.getByRole("button", { name: /^Requests/ }).click();
+    await row(page, "stranger").click();
+    const bar = page.getByRole("region", { name: "Message request" });
+    await expect(bar).toContainText("they may be told");
+    await bar.getByRole("button", { name: "Accept" }).click();
+    await expect(bar).toHaveCount(0);
+    await page
+        .getByRole("button", { name: /^Inbox/ })
+        .first()
+        .click();
+    await expect(row(page, "stranger")).toBeVisible();
+});
+
+test("a name in a group leads to a chat with only that person", async ({ page }) => {
+    await page.locator('[data-chat="studio"]').click();
+    const log = page.getByRole("log");
+    await log.getByRole("button", { name: "Greta Novak", exact: true }).last().click();
+    await page.getByRole("menuitem", { name: /^Start a chat/ }).click();
+    await expect(page.getByRole("textbox", { name: "Message Greta Novak on WhatsApp, Work" })).toBeVisible();
+    await expect(page.locator('[data-chat^="direct-"]')).toHaveCount(1);
+
+    await page.locator('[data-chat="studio"]').click();
+    await page.getByRole("button", { name: "Details" }).click();
+    const details = page.getByRole("complementary", { name: "Details" });
+    await details.getByRole("button", { name: "Greta Novak" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Open your chat" }).click();
+    await expect(page.getByRole("textbox", { name: "Message Greta Novak on WhatsApp, Work" })).toBeVisible();
+    await expect(page.locator('[data-chat^="direct-"]')).toHaveCount(1);
+});

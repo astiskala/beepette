@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+
+interface Emoji {
+    unicode: string;
+    label: string;
+    tags?: string[];
+    order?: number;
+}
+
+const QUICK = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const COLUMNS = 8;
+const MOST = 160;
+let loaded: Promise<Emoji[]> | undefined;
+/** The list is loaded the first time someone looks for an emoji. */
+const loadAll = () =>
+    (loaded ??= import("emojibase-data/en/compact.json").then((m) =>
+        (m.default as Emoji[]).filter((e) => e.order !== undefined).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    ));
+
+/** `only` limits the choice to what the network accepts. `verb` says what a pick does. */
+export function EmojiPicker({
+    only,
+    verb = "React with",
+    onPick,
+}: {
+    only?: string[] | undefined;
+    verb?: string;
+    onPick: (key: string) => void;
+}) {
+    const [all, setAll] = useState<Emoji[]>([]);
+    const [query, setQuery] = useState("");
+    const grid = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        let on = true;
+        void loadAll().then(
+            (list) => on && setAll(list),
+            () => undefined,
+        );
+        return () => {
+            on = false;
+        };
+    }, []);
+    const shown = useMemo(() => {
+        const allowed = only && new Set(only);
+        const q = query.trim().toLocaleLowerCase();
+        const list = allowed ? all.filter((e) => allowed.has(e.unicode)) : all;
+        const hits = q ? list.filter((e) => `${e.label} ${e.tags?.join(" ") ?? ""}`.toLowerCase().includes(q)) : list;
+        return hits.slice(0, MOST);
+    }, [all, only, query]);
+    const move = (e: KeyboardEvent) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLUMNS, ArrowUp: -COLUMNS }[e.key];
+        const buttons = [...(grid.current?.querySelectorAll("button") ?? [])];
+        const i = buttons.findIndex((b) => b === document.activeElement);
+        if (step === undefined || (i < 0 && step !== COLUMNS)) return;
+        e.preventDefault();
+        if (i + step < 0) grid.current?.parentElement?.querySelector("input")?.focus();
+        else buttons[i < 0 ? 0 : Math.min(i + step, buttons.length - 1)]?.focus();
+    };
+    return (
+        // Arrow keys move between the emoji, which are ordinary buttons.
+        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
+        <div className="w-76 p-2" onKeyDown={move}>
+            <div className="mb-2 flex gap-1 border-b border-line pb-2">
+                {QUICK.filter((k) => !only || only.includes(k)).map((k) => (
+                    <button
+                        key={k}
+                        type="button"
+                        aria-label={`${verb} ${k}`}
+                        onClick={() => onPick(k)}
+                        className="grid h-9 flex-1 place-items-center rounded-md text-xl hover:bg-hover"
+                    >
+                        {k}
+                    </button>
+                ))}
+            </div>
+            <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Find an emoji"
+                placeholder="Find an emoji"
+                className="mb-2 h-8 w-full rounded-lg border border-edge bg-transparent px-2.5 text-sm outline-none placeholder:text-soft focus:border-soft"
+            />
+            <div ref={grid} className="grid max-h-56 grid-cols-8 overflow-y-auto [scrollbar-width:thin]">
+                {shown.map((e) => (
+                    <button
+                        key={e.unicode}
+                        type="button"
+                        title={e.label}
+                        aria-label={e.label}
+                        onClick={() => onPick(e.unicode)}
+                        className="grid aspect-square place-items-center rounded-md text-xl hover:bg-hover"
+                    >
+                        {e.unicode}
+                    </button>
+                ))}
+            </div>
+            {!shown.length && (
+                <p className="py-4 text-center text-sm text-soft">{all.length ? "No emoji found" : "Loading"}</p>
+            )}
+        </div>
+    );
+}

@@ -1,0 +1,161 @@
+import { NotificationCountType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
+import { moment, str, obj } from "../beeper/formats.ts";
+import { EXPIRED, previewOf } from "../domain/preview.ts";
+import type { Message } from "../domain/types.ts";
+import type { Lookups } from "./lookups.ts";
+import { toMessage } from "./messages.ts";
+import * as rooms from "./rooms.ts";
+import type { Latest } from "./saved.ts";
+
+const DELETED = previewOf({ body: { kind: "deleted" } } as Message, false);
+/** The longest wait a browser can time. */
+const LONGEST_WAIT = 2 ** 31 - 1;
+
+/** The events in what is loaded that delete a message, by the id of that message. It may not be loaded itself. */
+function removalsIn(room: Room): Map<string, MatrixEvent> {
+    const events = room.getLiveTimeline().getEvents();
+    const removals = events.filter((e) => e.getType() === "m.room.redaction");
+    return new Map(
+        removals.flatMap((e) => {
+            const id = str(e.event.redacts) ?? str(obj(e.getContent()).redacts);
+            return id === undefined ? [] : [[id, e] as const];
+        }),
+    );
+}
+
+/** Messages deleted in what is loaded, whether or not they are loaded themselves. */
+export const deletedIn = (room: Room): Set<string> => new Set(removalsIn(room).keys());
+
+/** How many messages of others the person hasn't read. */
+export function unreadIn(
+    room: Room,
+    latest: Latest | undefined,
+    me: string,
+    settled: (e: MatrixEvent) => boolean,
+): number {
+    if (latest?.mine) return 0;
+    const count = room.getUnreadNotificationCount(NotificationCountType.Total);
+    // The server doesn't count muted chats, so count those here from the read receipt.
+    if (count || !latest || room.hasUserReadEvent(me, latest.id)) return count;
+    if (rooms.roomData(room, "m.fully_read").event_id === latest.id) return 0;
+    // Asking the library about each message would search the whole chat every time.
+    const upTo = room.getEventReadUpTo(me);
+    const events = room.getLiveTimeline().getEvents();
+    const read = events.findLastIndex((e) => e.getId() === upTo);
+    return read < 0 ? 0 : events.slice(read + 1).filter((e) => settled(e) && e.getSender() !== me).length;
+}
+
+/** The newest message of every chat. What was saved stands in until the server sends something newer. */
+export class LatestMessages {
+    private known: Map<string, Latest>;
+
+    constructor(
+        saved: Record<string, Latest>,
+        private settled: (e: MatrixEvent) => boolean,
+    ) {
+        this.known = new Map(Object.entries(saved));
+    }
+
+    /** The newest message known in a chat. */
+    get(chatId: string): Latest | undefined {
+        return this.known.get(chatId);
+    }
+
+    /** Drops what is known about a chat. */
+    forget(chatId: string): void {
+        this.known.delete(chatId);
+    }
+
+    /** The newest message of every chat, in the form that is saved. */
+    saved(): Record<string, Latest> {
+        return Object.fromEntries(this.known);
+    }
+
+    /** Finds the newest message in a chat now, and keeps what the list shows of it. */
+    read(room: Room, me: string, group: boolean, lookups: Lookups): Latest | undefined {
+        const { roomId } = room;
+        this.dropDeleted(room, lookups);
+        this.dropExpired(roomId);
+        const known = this.known.get(roomId);
+        const events = room.getLiveTimeline().getEvents().filter(this.settled);
+        const event = newestOf(events, lookups.newest.get(roomId), known);
+        const id = event?.getId();
+        if (!event || !id) return known;
+        const order = rooms.orderOf(event);
+        const message = toMessage(room, event, me, true);
+        // A sender's slow clock must not send the chat back down the list.
+        const before = known && known.id !== id && events.some((e) => e.getId() === known.id) ? known.at : 0;
+        this.known.set(roomId, {
+            id,
+            at: Math.max(moment(event.getTs()), before, known?.id === id ? known.at : 0),
+            mine: event.getSender() === me,
+            preview: previewOf(message, group),
+            done: message.body.kind !== "locked" && (!group || !!room.getMember(message.senderId)),
+            ...(order === undefined ? {} : { order }),
+            ...(message.disappears ? { until: message.disappears.at ?? null } : {}),
+        });
+        return this.known.get(roomId);
+    }
+
+    /** Replaces the words of a message that has disappeared. */
+    private dropExpired(roomId: string): void {
+        const known = this.known.get(roomId);
+        if (known?.until && known.until <= Date.now() && known.preview !== EXPIRED)
+            this.known.set(roomId, { ...known, preview: EXPIRED, done: false });
+    }
+
+    /**
+     * A copy of a message must go with it, even when only the copy is left. The server still returns a deleted message
+     * as the newest one, so what a lookup found is emptied here, and never asked for a second time.
+     */
+    private dropDeleted(room: Room, lookups: Lookups): void {
+        const { roomId } = room;
+        const gone = removalsIn(room);
+        const found = lookups.newest.get(roomId);
+        const removal = gone.get(found?.getId() ?? "");
+        if (removal && !found?.isRedacted()) found?.makeRedacted(removal, room);
+        const known = this.known.get(roomId);
+        if (!known || !gone.has(known.id) || known.preview === DELETED) return;
+        const copy: Latest = { ...known, preview: DELETED, done: false };
+        delete copy.until;
+        this.known.set(roomId, copy);
+        if (found?.getId() !== known.id) lookups.again(roomId);
+    }
+}
+
+/** The server's order decides, not the clocks. A lookup's or a saved message only wins when it isn't loaded. */
+function newestOf(events: MatrixEvent[], found: MatrixEvent | undefined, known: Latest | undefined) {
+    const live = events.at(-1);
+    const loaded = (id: string | undefined) => events.some((e) => e.getId() === id);
+    const best = live && found && !loaded(found.getId()) && found.getTs() > live.getTs() ? found : (live ?? found);
+    return best && known && !loaded(known.id) && best.getId() !== known.id && best.getTs() < known.at
+        ? undefined
+        : best;
+}
+
+/** Looks at a chat again once a message in it disappears. */
+export class Expiry {
+    private due = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
+
+    constructor(private touch: (chatId: string) => void) {}
+
+    /** Plans a look at a chat for when the first of these messages disappears. */
+    watch(chatId: string, ends: (number | null | undefined)[]): void {
+        const now = Date.now();
+        const at = Math.min(...ends.map((e) => (e && e > now ? e : Infinity)));
+        const set = this.due.get(chatId);
+        if (at === Infinity || (set && set.at <= at)) return;
+        clearTimeout(set?.timer);
+        const ring = () => {
+            this.due.delete(chatId);
+            this.touch(chatId);
+        };
+        this.due.set(chatId, { at, timer: setTimeout(ring, Math.min(LONGEST_WAIT, at - now)) });
+    }
+}
+
+/** The library leaves most loaded messages locked. The rest follow when these make the page change. */
+export function unlock(client: MatrixClient, events: MatrixEvent[], most: number): void {
+    for (const e of events.filter((x) => x.shouldAttemptDecryption()).slice(-most))
+        void client.decryptEventIfNeeded(e).catch(() => undefined);
+}

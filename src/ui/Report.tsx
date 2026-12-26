@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { reportOn } from "../domain/report.ts";
+import { useSnapshot } from "./data.ts";
+
+/** Saves the report as a text file. */
+function save(text: string): void {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "beepette-report.txt";
+    a.click();
+    // The browser needs the address a little longer than the click.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** The report's text, and the ways to copy or save it. */
+function ReportText() {
+    const snapshot = useSnapshot();
+    const [storedBytes, setStored] = useState<number>();
+    useEffect(() => {
+        let on = true;
+        void navigator.storage.estimate().then(
+            ({ usage }) => on && setStored(usage),
+            () => undefined,
+        );
+        return () => {
+            on = false;
+        };
+    }, []);
+    const { changes, status, unsent = 0 } = snapshot;
+    const text = reportOn(snapshot, {
+        browser: navigator.userAgent,
+        changes,
+        status: status.kind,
+        storedBytes,
+        unsent,
+    });
+    return (
+        <>
+            <p className="mt-1 text-sm text-soft">
+                Review your browser details, connection and sending status, storage use and chat counts below. Beepette
+                doesn't send the report anywhere.
+            </p>
+            <textarea
+                readOnly
+                aria-label="Report"
+                value={text}
+                rows={8}
+                className="mt-2 w-full resize-none rounded-lg border border-edge bg-page p-2 text-xs"
+            />
+            <button type="button" className="side-btn mt-1" onClick={() => save(text)}>
+                Save report
+            </button>
+        </>
+    );
+}
+
+/** Only read once it is opened, so that settings don't follow every change to the chats. */
+export function Report() {
+    const [open, setOpen] = useState(false);
+    return (
+        <details className="mt-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
+            <summary className="cursor-pointer text-sm font-medium">Report a problem</summary>
+            {open && <ReportText />}
+        </details>
+    );
+}

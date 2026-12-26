@@ -1,0 +1,435 @@
+import * as sdk from "matrix-js-sdk";
+import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
+import { Outbox, type Queued } from "../domain/outbox.ts";
+import type { Message } from "../domain/types.ts";
+import type { Changes, Draft, Found, MessagePage, Part, Snapshot, Source, Within } from "../source/source.ts";
+import { newGuard, type GuardState } from "./guard.ts";
+import { withoutExpired, type Saved } from "./saved.ts";
+import { deletedIn, Expiry, LatestMessages } from "./latest.ts";
+import { load } from "./media.ts";
+import { labelsOf, Reminders } from "./marks.ts";
+import { Merging } from "./merging.ts";
+import { Lookups } from "./lookups.ts";
+import type { SearchDesk } from "./messageIndex.ts";
+import { isMessage } from "./messages.ts";
+import { Pictures } from "./pictures.ts";
+import { Overlays } from "./overlays.ts";
+import { NOWHERE, queue, QueuedFiles, type QueueStore } from "./queue.ts";
+import * as policy from "./policy.ts";
+import * as rooms from "./rooms.ts";
+import { ChatChanges, UNVERIFIED } from "./chatChanges.ts";
+import { Pages } from "./pages.ts";
+import { PinOrder } from "./pins.ts";
+import { ChatReader, type Known } from "./reading.ts";
+import { Searching } from "./searching.ts";
+import { TypingNotices } from "./typing.ts";
+import { watch } from "./watch.ts";
+import * as writer from "./writer.ts";
+
+export const CANT_SAVE = "Up to date, but this browser can't save. Its storage may be full";
+const STARTING = { kind: "connecting", text: "Opening your chats" } as const;
+
+/** A Matrix account as the interface sees it. It starts from the saved snapshot and catches up when the client is ready. */
+export class MatrixSource implements Source {
+    private listeners = new Set<() => void>();
+    private client: MatrixClient | undefined;
+    private snap: Snapshot;
+    private status: Snapshot["status"] = STARTING;
+    private latest: LatestMessages;
+    private readonly expiry = new Expiry((id) => this.touch(id));
+    private chats = new Map<string, Known>();
+    private readonly pages: Pages;
+    private readonly reader: ChatReader;
+    private readonly changes: ChatChanges;
+    private dirty = new Set<string>();
+    private timer: ReturnType<typeof setTimeout> | undefined;
+    private readonly lookups: Lookups;
+    private readonly searching: Searching;
+    private reminders: Reminders | undefined;
+    private readonly overlays = new Overlays();
+    private readonly pinOrder = new PinOrder();
+    private readonly files: QueuedFiles;
+    private readonly merging: Merging;
+    readonly outbox: Outbox;
+
+    constructor(
+        stored: Saved | undefined,
+        private readonly onChange: () => void,
+        private readonly guard: GuardState = newGuard(),
+        store: QueueStore = NOWHERE,
+        desk?: SearchDesk,
+        private readonly pictures = new Pictures(),
+        private readonly notices = new TypingNotices(guard),
+    ) {
+        const saved = stored && withoutExpired(stored, Date.now());
+        this.snap = {
+            ...(saved?.snapshot ?? { networks: [], accounts: [], chats: [], merged: [] }),
+            changes: "starting",
+            status: STARTING,
+        };
+        this.files = new QueuedFiles(store);
+        this.outbox = new Outbox({
+            save: (items) => store.saveOutbox(items),
+            secure: ({ id }) => this.files.secure(id),
+            deliver: async (item, keep) => {
+                if (!this.client || this.snap.changes !== "on")
+                    return { kind: "rejected", reason: "This browser isn't verified, so it can't send." };
+                return writer.deliver(this.client, this.guard, item, {
+                    file: (name) => this.files.read(name),
+                    stop: () => this.whyNot(item),
+                    keep,
+                });
+            },
+            dropped: (item) => this.client && writer.forget(this.client, item),
+            finished: (item) => this.files.dropAll(item),
+            changed: (id) => this.touch(id),
+            trouble: () => this.setStatus(this.status),
+        });
+        const shared = {
+            client: () => (this.snap.changes === "on" ? this.client : undefined),
+            chat: (id: string) => this.chats.get(id)?.chat,
+            subscribe: (l: () => void) => this.subscribe(l),
+        };
+        this.changes = new ChatChanges(guard, this.overlays, {
+            ...shared,
+            chats: () => [...this.chats.values()].map((k) => k.chat),
+            newest: (id) => this.chats.get(id)?.newest,
+            latestId: (id) => this.latest.get(id)?.id,
+            touch: (id) => this.touch(id),
+        });
+        this.merging = new Merging(guard, {
+            ...shared,
+            merged: () => this.snap.merged,
+            refresh: () => this.touchAll(),
+        });
+        this.searching = new Searching(desk, {
+            chats: () => this.snap.chats,
+            hasKeys: () => this.snap.changes === "on",
+        });
+        this.latest = new LatestMessages(saved?.latest ?? {}, this.settled);
+        this.lookups = new Lookups(saved?.blank ?? {}, {
+            client: () => this.client,
+            wanted: (id) => !this.latest.get(id)?.done && this.chats.has(id),
+            found: (id) => {
+                this.latest.forget(id);
+                this.touch(id);
+            },
+            changed: (id) => this.touch(id),
+            empty: (id) => {
+                this.touch(id);
+                this.onChange();
+            },
+        });
+        const { latest, lookups, expiry, overlays, outbox, settled } = this;
+        this.reader = new ChatReader({ latest, lookups, expiry, overlays, outbox, settled });
+        this.pages = new Pages({
+            client: () => this.client,
+            isGroup: (id) => this.chats.get(id)?.chat.group ?? false,
+            settled,
+            waiting: (id) => outbox.in(id),
+            watch: (id, ends) => expiry.watch(id, ends),
+            touch: (id) => this.touch(id),
+            emit: () => this.emit(),
+        });
+    }
+
+    /** True while closing the page would lose something the person sent. */
+    get unsaved(): boolean {
+        return this.outbox.unsaved || this.files.unsaved;
+    }
+
+    /** Calls back after every change. Returns a way to stop that. */
+    subscribe(l: () => void): () => void {
+        this.listeners.add(l);
+        return () => void this.listeners.delete(l);
+    }
+
+    /** Everything the list needs, as it is now. */
+    snapshot(): Snapshot {
+        return this.snap;
+    }
+
+    /** What to keep for the next visit, without words that have disappeared. */
+    saved(): Saved {
+        const blank = Object.fromEntries(this.lookups.blank);
+        return withoutExpired({ snapshot: this.snap, latest: this.latest.saved(), blank }, Date.now());
+    }
+
+    /** Nothing more may be sent or changed from here on. What waits stays saved. */
+    end(text: string): void {
+        this.setStatus({ kind: "offline", text });
+        this.setChanges("ended");
+        this.outbox.stop();
+    }
+
+    /** Shows how the connection is doing. Once it is live, lookups that failed are tried again. */
+    setStatus(status: Snapshot["status"]): void {
+        if (this.snap.changes === "ended") return;
+        this.status = status;
+        this.updateOnline();
+        if (status.kind === "live" && this.snap.status.kind !== "live") {
+            this.searching.fill();
+            this.lookups.retry(this.snap.chats);
+        }
+        const text = status.kind === "live" && this.outbox.unsaved ? CANT_SAVE : status.text;
+        if (status.kind === this.snap.status.kind && text === this.snap.status.text) return;
+        this.snap = {
+            ...this.snap,
+            status: { kind: status.kind, text, ...(text === CANT_SAVE ? { trouble: true } : {}) },
+        };
+        this.emit();
+    }
+
+    /** Holds messages back rather than letting them leave into a connection that isn't there. */
+    private updateOnline(): void {
+        this.outbox.setOnline(this.status.kind === "live" && navigator.onLine);
+    }
+
+    /** Shows whether this browser may write, and tells the guard. */
+    setChanges(changes: Changes): void {
+        // Answers to earlier questions can come late, and nothing brings an ended session back.
+        if (changes === this.snap.changes || this.snap.changes === "ended") return;
+        this.guard.changes = changes === "on";
+        this.snap = { ...this.snap, changes };
+        this.emit();
+        this.searching.fill();
+    }
+
+    /** Call once the client holds its first complete set of chats. */
+    attach(client: MatrixClient): void {
+        this.client = client;
+        for (const type of ["online", "offline"]) window.addEventListener(type, () => this.updateOnline());
+        watch(client, {
+            chat: (id) => this.touch(id),
+            all: () => this.touchAll(),
+            reset: (id) => this.searching.reset(id),
+        });
+        this.reminders = new Reminders(client, (id) => this.touch(id));
+        this.pictures.attach(client);
+        this.searching.attach(client);
+        this.touchAll();
+        this.flush();
+    }
+
+    /** Searches messages, in these chats or in all of them. */
+    search(query: string, chatIds?: string[]): Promise<Found> {
+        return this.searching.find(query, chatIds);
+    }
+
+    /** Reads older messages into the search. Returns whether there are more. */
+    searchFurther(chatIds?: string[]): Promise<boolean> {
+        return this.searching.further(chatIds);
+    }
+
+    /** Plans to read every chat again. */
+    private touchAll(): void {
+        this.client?.getRooms().forEach((r) => this.touch(r.roomId));
+    }
+
+    /** Plans to read one chat again. Changes that come close together are read in one go. */
+    private touch(id: string): void {
+        this.dirty.add(id);
+        this.timer ??= setTimeout(() => this.flush(), 50);
+    }
+
+    /** Tells everyone who listens that something changed. */
+    private emit(): void {
+        this.listeners.forEach((l) => l());
+    }
+
+    /** Reads the chats that changed, and replaces the snapshot. */
+    private flush(): void {
+        clearTimeout(this.timer);
+        this.timer = undefined;
+        const client = this.client;
+        if (!client) return;
+        const muted = rooms.mutedRooms(client);
+        const pins = this.pinOrder.places(client);
+        const me = this.me();
+        for (const id of this.dirty) {
+            this.pages.drop(id);
+            const room = client.getRoom(id);
+            if (room && rooms.isConversationRoom(room, me)) {
+                try {
+                    this.settleQueue(room);
+                    this.chats.set(id, this.reader.read(client, room, muted.has(id), pins));
+                } catch {
+                    // One chat with something malformed in it stays as it was, rather than stopping all of them.
+                }
+                this.searching.read(id);
+            } else {
+                this.chats.delete(id);
+                this.searching.forget(id);
+            }
+        }
+        this.dirty.clear();
+        const limit = rooms.mergeLimitOf(client);
+        this.snap = {
+            ...this.snap,
+            ...rooms.directory([...this.chats.values()]),
+            merged: rooms.mergedChats(client),
+            labels: labelsOf(client),
+            reminders: this.reminders?.read() ?? [],
+            remindersMissing: this.reminders?.missing() ?? false,
+            unsent: this.outbox.size || undefined,
+            maxMerged: Number.isFinite(limit) ? limit : undefined,
+        };
+        for (const m of this.snap.merged) this.expiry.watch(m.id, [m.snoozedUntil]);
+        for (const r of this.snap.reminders ?? []) this.expiry.watch(r.chatId, [r.at]);
+        this.emit();
+        this.onChange();
+        this.lookups.ask([...this.chats.values()].map((c) => c.chat));
+    }
+
+    /** A queued message that shows up in the chat was sent, whatever the request said. */
+    private settleQueue(room: Room): void {
+        if (!this.outbox.in(room.roomId).length) return;
+        this.outbox.unquote(room.roomId, deletedIn(room), "Message deleted");
+        const here = new Set(this.outbox.in(room.roomId).map((q) => q.id));
+        for (const e of room.getLiveTimeline().getEvents()) {
+            const id =
+                e.status === null && e.getSender() === this.me() && (e.getTxnId() ?? e.getUnsigned().transaction_id);
+            if (id && here.has(id)) this.outbox.confirm(id);
+        }
+    }
+
+    /** Leaves out the library's own copies of messages the outbox is still showing. */
+    private readonly settled = (e: MatrixEvent): boolean =>
+        isMessage(e) &&
+        (e.status === null || (e.status === sdk.EventStatus.SENT && !this.outbox.has(e.getTxnId() ?? "")));
+
+    /** The person's own user id, or nothing before there is a client. */
+    private me(): string {
+        return this.client?.getSafeUserId() ?? "";
+    }
+
+    /** The loaded messages of a chat, with those that still wait to be sent at the end. */
+    page(id: string): MessagePage {
+        return this.pages.get(id);
+    }
+
+    /** Loads the next page of older messages, unless one is on its way. */
+    loadOlder(id: string): Promise<void> {
+        return this.pages.loadOlder(id);
+    }
+
+    /** Puts a message in the queue. The chat it goes to is settled here, and doesn't change afterwards. */
+    send(chatId: string, draft: Draft): void {
+        const place = policy.placeFor(this.client?.getRoom(chatId), this.chats.get(chatId), draft);
+        const last = this.pages.get(chatId).messages.at(-1)?.at ?? 0;
+        const id = `beepette-${crypto.randomUUID()}`;
+        if (draft.file) this.files.addAll(id, draft.file);
+        // A slow clock must not put a new message above older ones.
+        this.outbox.add(queue(id, chatId, place, Math.max(Date.now(), last + 1), draft));
+    }
+
+    /** Why a queued message may not leave now. */
+    private whyNot(item: Queued): string | undefined {
+        if (!this.outbox.has(item.id)) return "This was already settled.";
+        if (this.snap.changes !== "on") return "This browser isn't verified, so it can't send.";
+        return policy.stopQueued(this.client?.getRoom(item.chatId), this.chats.get(item.chatId)?.chat, item);
+    }
+
+    /** Tries a message that failed again, because the person asked for it. */
+    retry(_chatId: string, queuedId: string): void {
+        this.outbox.retry(queuedId);
+    }
+
+    /** Drops a message that wasn't sent. */
+    discard(_chatId: string, queuedId: string): void {
+        this.outbox.discard(queuedId);
+    }
+
+    /** Tells the others that the person is typing, or has stopped. */
+    typing(chatId: string, on: boolean): void {
+        this.notices.say(this.client, chatId, on);
+    }
+
+    /** Adds the person's reaction to a message, or takes it back. */
+    react(...args: Parameters<Source["react"]>): ReturnType<Source["react"]> {
+        return this.changes.react(...args);
+    }
+
+    /** Sends the person's vote in a poll. */
+    vote(...args: Parameters<Source["vote"]>): ReturnType<Source["vote"]> {
+        return this.changes.vote(...args);
+    }
+
+    /** Accepts a message request. */
+    accept(...args: Parameters<Source["accept"]>): ReturnType<Source["accept"]> {
+        return this.changes.accept(...args);
+    }
+
+    /** Sets when new messages disappear, or stops that. */
+    setTimer(...args: Parameters<Source["setTimer"]>): ReturnType<Source["setTimer"]> {
+        return this.changes.setTimer(...args);
+    }
+
+    /** Changes a group's name or description. */
+    editGroup(...args: Parameters<Source["editGroup"]>): ReturnType<Source["editGroup"]> {
+        return this.changes.editGroup(...args);
+    }
+
+    /** Adds someone to a group or takes them out. */
+    setMember(...args: Parameters<Source["setMember"]>): ReturnType<Source["setMember"]> {
+        return this.changes.setMember(...args);
+    }
+
+    /** Deletes a chat for the person only. */
+    deleteChat(...args: Parameters<Source["deleteChat"]>): ReturnType<Source["deleteChat"]> {
+        return this.changes.deleteChat(...args);
+    }
+
+    /** Opens a chat with one member of a group, and makes it if there is none yet. */
+    startChat(...args: Parameters<Source["startChat"]>): ReturnType<Source["startChat"]> {
+        return this.changes.startChat(...args);
+    }
+
+    /** Deletes one of the person's own messages for everyone. */
+    remove(...args: Parameters<Source["remove"]>): ReturnType<Source["remove"]> {
+        return this.changes.remove(...args);
+    }
+
+    /** Changes how a chat is kept, such as pinned or archived. It shows at once. */
+    organise(...args: Parameters<Source["organise"]>): ReturnType<Source["organise"]> {
+        return this.changes.organise(...args);
+    }
+
+    /** Puts these pinned chats in this order. It shows at once. */
+    arrangePins(ids: string[]): Promise<void> {
+        if (!this.client || this.snap.changes !== "on") return Promise.reject(new Error(UNVERIFIED));
+        return this.pinOrder.arrange(this.client, ids, () => this.touchAll());
+    }
+
+    /** Merges chats into one, and returns the id of that. */
+    merge(...args: Parameters<Source["merge"]>): ReturnType<Source["merge"]> {
+        return this.merging.merge(...args);
+    }
+
+    /** Adds a chat to a merged one or takes it out. Returns a way to undo that. */
+    regroup(...args: Parameters<Source["regroup"]>): ReturnType<Source["regroup"]> {
+        return this.merging.regroup(...args);
+    }
+
+    /** Splits a merged chat. Returns a way to make it again. */
+    split(...args: Parameters<Source["split"]>): ReturnType<Source["split"]> {
+        return this.merging.split(...args);
+    }
+
+    /** Loads a profile picture. */
+    picture(address: string): Promise<Blob> {
+        return this.pictures.get(address);
+    }
+
+    /** Loads a file: from this browser if it is still to be sent, and else from the server. */
+    async load(message: Message, part: Part, within?: Within): Promise<Blob> {
+        if (message.queuedId && "mime" in message.body) {
+            const data = await this.files.read(message.queuedId);
+            if (!data) throw new Error("This file is no longer here.");
+            return new Blob([data], { type: message.body.mime });
+        }
+        const event = this.client?.getRoom(message.chatId)?.findEventById(message.id);
+        if (!this.client || !event) throw new Error("Still connecting. Try again in a moment.");
+        return load(this.client, event.getContent(), part, within);
+    }
+}

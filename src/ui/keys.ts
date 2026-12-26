@@ -1,0 +1,110 @@
+import { useEffect } from "react";
+import type { Source } from "../source/source.ts";
+import { canChange, open } from "./actions.ts";
+import { chatActions } from "./chatActions.ts";
+import type { Inbox } from "./data.ts";
+import { useUi } from "./state.ts";
+import { viewAt } from "./views.ts";
+import type { Conversation } from "../domain/inbox.ts";
+import { focusComposer } from "./notice.ts";
+
+const MAC = typeof navigator !== "undefined" && /\bMac/.test(navigator.userAgent);
+export const MOD = MAC ? "⌘" : "Ctrl";
+
+export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
+    { keys: ["Mod", "K"], label: "Find a chat or action" },
+    { keys: ["Mod", "Shift", "F"], label: "Search messages" },
+    { keys: ["1", "–", "6"], label: "Inbox, Unread, Low priority, Snoozed, Requests, Archive" },
+    { keys: ["J"], label: "Next chat" },
+    { keys: ["K"], label: "Previous chat" },
+    { keys: ["E"], label: "Archive or move to inbox", changes: true },
+    { keys: ["P"], label: "Pin or unpin", changes: true },
+    { keys: ["U"], label: "Mark as read or unread", changes: true },
+    { keys: ["M"], label: "Mute or unmute", changes: true },
+    { keys: ["R"], label: "Write a message, or reply to the one in focus", changes: true },
+    { keys: ["↑"], label: "Edit your last message, from an empty box", changes: true },
+    { keys: ["↑", "↓"], label: "Move between messages, from the message list" },
+    { keys: ["Mod", "B"], label: "Bold. I is italic and E is code", changes: true },
+    { keys: ["Mod", "Shift", "N"], label: "Change where a merged chat sends", changes: true },
+    { keys: ["Mod", ","], label: "Settings" },
+    { keys: ["D"], label: "Show or hide details" },
+    { keys: ["?"], label: "Show shortcuts" },
+];
+
+/** Whether someone is typing there, so that letters aren't taken for shortcuts. */
+const typing = (t: EventTarget | null) =>
+    t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** Returns true when the key was used. */
+function onCommand(key: string, shift: boolean): boolean {
+    const ui = useUi.getState();
+    if (key === "k" && !shift) ui.set({ dialog: ui.dialog === "palette" ? undefined : "palette" });
+    else if (key === "," && !shift) ui.set({ dialog: "settings" });
+    else if (key === "f" && shift) ui.set({ dialog: "search", search: { query: "", here: false } });
+    else if (key === "n" && shift && !ui.dialog) {
+        const button = document.getElementById("route");
+        button?.click();
+        return !!button;
+    } else return false;
+    return true;
+}
+
+/** Carries out a shortcut of one letter or number. Returns true when the key was used. */
+function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation[]): boolean {
+    const ui = useUi.getState();
+    const view = viewAt(key);
+    if (view) {
+        ui.set({ view, network: undefined, label: undefined });
+        return true;
+    }
+    const c = ui.selected ? inbox.byId.get(ui.selected) : undefined;
+    // With no chat open, the row that has the focus is the next one.
+    const row = c ? undefined : document.activeElement?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+    const i = order.findIndex((x) => x.id === (c?.id ?? row));
+    const go = (next: Conversation | undefined) => next && open(source, next);
+    const actions: Record<string, (() => void) | undefined> = {
+        j: () => go(order[row && i >= 0 ? i : i + 1]),
+        k: () => go(order[i < 0 ? 0 : i - 1]),
+        d: c && (() => ui.set({ details: !ui.details })),
+        "?": () => ui.set({ dialog: "help" }),
+        r: focusComposer,
+        ...(c && canChange(source)
+            ? {
+                  ...Object.fromEntries(
+                      chatActions(source, c, order).flatMap((a) => (a.key ? [[a.key.toLowerCase(), a.run]] : [])),
+                  ),
+              }
+            : {}),
+    };
+    const action = actions[key];
+    action?.();
+    return !!action;
+}
+
+/** A question, a photo or anything else the keys don't know about, which has to be closed first. */
+const isCovered = (): boolean => !useUi.getState().dialog && !!document.querySelector("dialog[open]");
+
+/** Single letters must not fire while the person writes, or while something is open on top. */
+const lettersApply = (target: EventTarget | null): boolean => {
+    const { dialog, letterKeys } = useUi.getState();
+    return letterKeys && !dialog && !typing(target) && !isCovered() && !document.querySelector("[role=menu]");
+};
+
+/** Listens for the keyboard shortcuts while the page is open. */
+export function useShortcuts(source: Source, inbox: Inbox, order: Conversation[]): void {
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.isComposing || e.defaultPrevented || e.altKey) return;
+            const key = e.key.toLowerCase();
+            const plain = !e.metaKey && !e.ctrlKey;
+            // Held down, a letter would go on to change the next chat too.
+            const once = !e.repeat || key === "j" || key === "k";
+            const used = plain
+                ? once && lettersApply(e.target) && onLetter(key, source, inbox, order)
+                : (MAC ? e.metaKey : e.ctrlKey) && !isCovered() && onCommand(key, e.shiftKey);
+            if (used) e.preventDefault();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [source, inbox, order]);
+}

@@ -1,0 +1,142 @@
+# Architecture
+
+Beepette is a static web page. The browser talks directly to Beeper's Matrix server, so there is no Beepette server to run or trust, and messages and keys stay on the person's device.
+
+It is built on matrix-js-sdk with its Rust encryption. The interface is its own, because existing Matrix clients aren't shaped for a dense inbox with merged chats.
+
+## Modules
+
+| Folder        | Job                                                                                           | May import              |
+| ------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
+| `src/domain`  | Rules for the inbox, send routes, the outbox, formatting and files. No React, Matrix or page. | nothing else            |
+| `src/source`  | The interface between messaging and the screen                                                | `domain`                |
+| `src/beeper`  | Pure functions that read and write Beeper's event formats                                     | `domain`                |
+| `src/storage` | Encrypted storage in the browser                                                              | nothing else            |
+| `src/matrix`  | The live source: sign-in, sync, sending. The only user of matrix-js-sdk                       | all but `ui` and `demo` |
+| `src/demo`    | A source with invented chats, for design work and tests                                       | `domain`, `source`      |
+| `src/ui`      | The screen. Works with any source                                                             | `domain`, `source`      |
+
+`.dependency-cruiser.js` enforces these boundaries. It also forbids import cycles, and loading the Matrix library before the saved chats are on screen.
+
+`main.tsx` picks the live or demo entry point. `src/matrix/app.ts` owns the account and the page's lifecycle, `src/matrix/session.ts` the connection, and `src/matrix/source.ts` puts the live source together from smaller parts. `src/sw.ts` is a service worker that caches only the app's own files, and never handles a request to Beeper or anything from an account.
+
+## Message integrity
+
+These rules come before every other goal, because a message that goes to the wrong person can't be called back.
+
+1. A message is fixed to one chat when it is sent. Changing the route later never moves it.
+2. In a merged chat, a reply goes to the network of the message it answers. Otherwise the person's choice wins, then the usual route described below. If the right network can't be determined, Beepette asks.
+3. While something is written, attached or recorded, new activity never changes where it goes.
+4. A chat with no network, or with conflicting ones, can be read but not written to, and the reason is shown. Another network is never a stand-in.
+5. Waiting, sending, held by Beeper, sent, delivered, failed and "can't tell" are separate states.
+6. A message that can't be decrypted is shown as such, never left out.
+7. An action that the network doesn't declare isn't offered, because the bridge would drop it after it was sent.
+8. A chat that is encrypted never gets an unencrypted message or file.
+
+`src/domain/route.ts` holds rules 2 and 4. The usual route [follows Beeper's own apps](https://help.beeper.com/en_US/beeper-plus/merge-chats-getting-started-guide): the network of the newest message, or the person's default once 30 minutes have passed since their own last message. It counts as undetermined when a member's newest message is unknown or dated more than five minutes ahead, or when two networks tie.
+
+## Sending
+
+Messages, edits, files and polls go through `src/domain/outbox.ts`:
+
+1. The message gets its chat, account and transaction id once, and is saved before it can leave.
+2. Each chat sends one message at a time, in order.
+3. If the answer is lost, the message becomes "can't tell" and holds back the ones after it. It is settled if it turns up in the chat. Otherwise the person decides. It is never repeated automatically, because whether Beeper drops a repeated transaction id is unconfirmed.
+4. After a reload, nothing goes out by itself.
+5. A message stopped by a lost connection before its request left goes out once the connection is back.
+
+The SDK's own retries are off, so that the outbox alone decides. The request guard lets a message through only for the chat and id that the outbox announced, and checks again as it leaves whether the network, account and encryption are still what they were.
+
+A file is uploaded once, and its address saved with the message. One that was uploaded unencrypted never goes into a chat that has since become encrypted.
+
+Reactions, votes and deletions are sent directly. They are safe to repeat, so a failure only restores the old state and says so.
+
+Forwarding fills the other chat's composer instead of sending. Every rule for ordinary messages then applies, and nothing goes to another chat unseen. A disappearing message can't be forwarded.
+
+## Changing chats
+
+Changes show at once and are written in order. If one fails, the screen returns to what Beeper holds. A change made of several requests isn't rolled back when a later one fails; the person is told that only part of it was saved. A change that Beeper accepted but that hasn't come back in a sync is reported as that, neither done nor failed.
+
+- **Merged chats** are Matrix rooms that list their members and hold no messages. The current records are fetched before each change, unknown fields are kept, and an unfamiliar form is left alone, since a wrong guess could break the chat in every Beeper app. Splitting leaves only the merged room.
+- **Pin order** is one record shared by every Beeper app. Beepette starts from the newest version and moves only the pins on screen.
+- **Group changes** need both the network's support and the person's rights, checked again as the request leaves. The bridge confirms or reverts them.
+- **Deleting a chat** asks the bridge. Leaving the Matrix room instead would leave the person in the group on the network.
+
+Archiving moves the focus to the next chat without opening it, because opening marks it as read and the other person may see that.
+
+## Timeline and search
+
+Within one chat, the server's order holds, whatever the clocks say. A merged timeline starts at the point that every member has loaded to. Otherwise it would look complete while messages from one network were missing.
+
+`src/matrix/history.ts` loads older messages instead of the SDK's `scrollback`. When a long gap restarts a chat's timeline, `scrollback` can add a page that belonged to the old one, and the messages in the gap are then never requested.
+
+Beeper's server can't search encrypted messages, so a worker keeps an encrypted index of what this browser has read. Edits replace and deletions remove what it holds. A disappearing message is indexed only while its end is known and still to come. Results always say how far back they reach, and how many messages couldn't be read.
+
+## Start-up and storage
+
+1. The page claims a browser lock, because two tabs must not share encryption keys. A second tab can ask the first to save and step aside. A page kept frozen for the Back button gives up the lock too.
+2. The saved chat list shows before the Matrix library loads.
+3. The library loads its saved sync, then catches up.
+4. Chats that the first sync left empty get their newest message looked up in the background.
+
+`src/storage/vault.ts` encrypts everything it saves; [SECURITY.md](../SECURITY.md#data-stored-in-the-browser) describes the keys. These constraints keep the data consistent:
+
+- The sync is split over a fixed 64 records. Changed records and the sync position are written in one transaction, so they never disagree.
+- Drafts and the chat list have ordered writers of their own, so an older save never overwrites a newer one. A sent draft is erased only once its message is safe in the outbox.
+- Safari closes the storage of pages in the background. The vault reopens its own, but the encryption library can't. With an account running, the page stops receiving, saves and reloads, because carrying on could lose keys.
+- Signing out first stops everything that could still write, then tells the server and erases the databases.
+- A saved account is bound to the homeserver it signed in to, so its token never goes to another one.
+
+Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github.com/matrix-org/matrix-spec-proposals/pull/4483)) with a key that only the recovery key opens, and Beepette doesn't keep that.
+
+## Files
+
+- **Receiving:** files are fetched with the session, decrypted and kept in memory only. Anything that loads by itself is counted as it arrives and stopped at 15 MB, since stated sizes can be wrong or missing. Profile pictures are redrawn at 128 pixels and saved encrypted, because Beeper's server only returns the full size.
+- **Sending:** `src/domain/photo.ts` removes locations without moving anything inside the file, unless the format describes how. [SECURITY.md](../SECURITY.md#files-you-send) lists what it covers.
+- **Voice messages** become Ogg Opus, the only form that some bridges accept.
+
+## Interface
+
+- Anything that covers the chat is a native modal dialog, so that nobody can type into or send from something they can't see.
+- `src/ui/layout.ts` alone decides what sits side by side. The chat keeps at least 360 pixels, so that its name and the sending account stay readable.
+- `src/ui/chatActions.ts` lists what can be done to a chat, for menus, the palette and shortcuts alike. `src/ui/outgoing.ts` builds the messages and the notes that describe them from the same rules, so that they can't disagree.
+
+## Dependencies
+
+A maintained library is preferred when it does the whole job. These parts are Beepette's own for a reason:
+
+| Part                                       | Why there is no library                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| Removing locations (`src/domain/photo.ts`) | Those considered only read metadata, or only handle JPEG               |
+| Typed formatting (`src/domain/rich.ts`)    | Markdown libraries change ordinary text                                |
+| Message HTML (`src/matrix/html.ts`)        | Sanitisers return HTML, and the interface needs data                   |
+| Search index (`src/domain/search.ts`)      | The library considered doesn't match the middle of a word              |
+| FLOE decryption (`src/matrix/floe.ts`)     | matrix-js-sdk doesn't support the format yet. Remove this once it does |
+
+Mediabunny and ical.js are large and rarely needed, so they load on first use.
+
+## Performance
+
+`npm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:
+
+| Measure                              | Budget |
+| ------------------------------------ | ------ |
+| Switching chats, 95th percentile     | 100 ms |
+| Showing a key press, 95th percentile | 50 ms  |
+| Searching 100,000 messages           | 200 ms |
+| Memory added by 1,500 chat switches  | 10 MB  |
+
+Memory grows slowly with each new message, by about 12 KB in local tests, and behaviour over days of use is unproven. Measure long sessions in a Chrome that Playwright isn't attached to, since Playwright keeps a record of every request.
+
+A message that didn't change keeps its object, so that only changed rows are drawn again.
+
+## Deliberately left out
+
+| Feature                                                    | Reason                                                                                                                                                |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Beeper's paid features, such as sending later or incognito | An unofficial client shouldn't bypass Beeper's plans. Typing and read notices are always sent for the same reason                                     |
+| Creating reminders, snoozes and labels                     | They count against plan limits                                                                                                                        |
+| Push notifications                                         | Registering for push might affect the person's other Beeper apps, which is untested                                                                   |
+| Blocking people                                            | Showing and undoing a block reliably hasn't been worked out. Published bridge code has a `com.beeper.user_blocked` field, which Beepette doesn't read |
+| Pinned messages                                            | The bridge library doesn't write them                                                                                                                 |
+| GIF and sticker search, and embedded maps                  | An outside service would see what people look for                                                                                                     |

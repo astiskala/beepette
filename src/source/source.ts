@@ -1,0 +1,225 @@
+import type { Entry } from "../domain/search.ts";
+import type {
+    Account,
+    Chat,
+    ChatTimer,
+    Label,
+    Media,
+    MergedChat,
+    Message,
+    Network,
+    Person,
+    Reminder,
+    Rich,
+    Small,
+    Spot,
+} from "../domain/types.ts";
+
+/**
+ * Whether the person can send and change things. The interface hides or explains anything they can't do yet.
+ * - starting: not known yet
+ * - unverified: this browser must be verified first
+ * - ended: for good, because Beeper signed this browser out or the page is about to start again
+ */
+export type Changes = "on" | "starting" | "unverified" | "ended";
+
+/** The settings of a chat that the person can change from the list. */
+export type Organise = Partial<Pick<Chat, "archived" | "lowPriority" | "markedUnread" | "muted">> & {
+    pinned?: boolean;
+};
+
+/** A message that is ready to send, before it has a place in the queue. */
+export interface Draft {
+    /** What the person typed. With a file, its caption. */
+    text: string;
+    /** The same text with its formatting, if it has any. */
+    rich?: Rich[];
+    replyTo?: Message;
+    /** Replaces this message instead of sending a new one. */
+    edits?: Message;
+    /** Makes it a poll that asks the text. */
+    poll?: { options: string[]; most: number };
+    /** Makes it a location. The text goes with it. */
+    spot?: Spot;
+    file?: { info: Media; data: Blob; small?: Small & { data: Blob } };
+}
+
+/** Everything the list needs at one moment. It is replaced as a whole, never changed in place. */
+export interface Snapshot {
+    networks: Network[];
+    accounts: Account[];
+    chats: Chat[];
+    merged: MergedChat[];
+    /** Set in Beeper. Beepette only shows them. */
+    labels?: Label[];
+    reminders?: Reminder[];
+    /** Older reminders exist that couldn't be read yet. */
+    remindersMissing?: boolean;
+    /** How many merged chats the person's plan allows. Missing if there is no limit, or it isn't known yet. */
+    maxMerged?: number | undefined;
+    /** How many messages wait here, or couldn't be sent. */
+    unsent?: number | undefined;
+    changes: Changes;
+    /** `trouble` marks a live connection with a problem the person should know about. */
+    status: { kind: "live" | "connecting" | "offline"; text: string; trouble?: true };
+}
+
+/** The messages of one chat that are loaded so far. */
+export interface MessagePage {
+    messages: Message[];
+    hasOlder: boolean;
+    loading: boolean;
+    /** The last attempt to load older messages failed. */
+    failed?: boolean;
+    /** Messages deleted since, which may not be loaded. Copies of them have to go too. */
+    gone?: string[];
+    /** The names of the people writing something now. */
+    typing?: string[];
+}
+
+/** The answer to a search, and how much of the past it covers. */
+export interface Found {
+    /** Newest first. */
+    hits: Entry[];
+    /** There are more than these. */
+    more: boolean;
+    /** How many messages were searched. */
+    count: number;
+    /** For a search in some chats: everything they hold since then was searched. Missing when that isn't known. */
+    since?: number;
+    /** For a search in some chats: everything they ever held was searched. */
+    whole: boolean;
+    /** For a search in some chats: how many of their messages can't be read yet, so weren't searched. */
+    locked?: number;
+}
+
+/** Beeper accepted a change, but this browser hasn't seen it come back. It is neither done nor failed. */
+export class Unseen extends Error {
+    constructor() {
+        super("Beeper saved this change, but it isn't here yet. It should show up by itself.");
+    }
+}
+
+/** A file turned out bigger than was asked for. */
+export class TooBig extends Error {
+    constructor() {
+        super("This file is bigger than expected.");
+    }
+}
+
+/** A new name or description for a group. What is left out stays as it is. */
+export interface GroupChange {
+    name?: string;
+    about?: string;
+}
+
+/** How much of a file to take in at most, and when to stop. */
+export interface Within {
+    limit?: number | undefined;
+    signal?: AbortSignal;
+}
+
+/** A message's file, the smaller picture that stands for it, or the picture of one of its links. */
+export type Part = "file" | "preview" | { link: number };
+
+/** Feeds the interface. Snapshots and pages keep their identity until they change. */
+export interface Source {
+    subscribe(listener: () => void): () => void;
+    snapshot(): Snapshot;
+    page(chatId: string): MessagePage;
+    loadOlder(chatId: string): Promise<void>;
+    /** Shows at once. Rejects, and shows the old state again, if the change couldn't be saved. */
+    organise(chatId: string, change: Organise): Promise<void>;
+    /** The chat is fixed here and never changes afterwards. */
+    send(chatId: string, draft: Draft): void;
+    /** For something queued that failed or whose outcome is unknown. */
+    retry(chatId: string, queuedId: string): void;
+    discard(chatId: string, queuedId: string): void;
+    /** Adds or takes back the person's own reaction. Rejects if it couldn't be saved. */
+    react(chatId: string, messageId: string, key: string, on: boolean): Promise<void>;
+    /** Replaces the person's vote with these options. None takes it back. Rejects if it couldn't be saved. */
+    vote(chatId: string, messageId: string, answers: string[]): Promise<void>;
+    /** Accepts a message request, which the network may tell the other person. */
+    accept(chatId: string): Promise<void>;
+    /** Sets when new messages disappear, for everyone in the chat. None makes them stay. */
+    setTimer(chatId: string, timer: ChatTimer | undefined): Promise<void>;
+    /** Changes a group for everyone in it. Rejects if the network turns it down. */
+    editGroup(chatId: string, change: GroupChange): Promise<void>;
+    /** Adds someone to a group or takes them out, which the group sees. */
+    setMember(chatId: string, personId: string, inside: boolean): Promise<void>;
+    /** Deletes a chat for the person, for good. They leave it first if it is a group. The others keep it. */
+    deleteChat(chatId: string): Promise<void>;
+    /**
+     * Opens the chat with one person of a group, or starts it. They hear nothing until something is sent. Resolves with
+     * its id once it can be shown.
+     */
+    startChat(chatId: string, personId: string): Promise<string>;
+    /** Tells the others in a chat that the person is typing, or has stopped. Nothing depends on it arriving. */
+    typing(chatId: string, on: boolean): void;
+    /** Deletes the person's own message for everyone. */
+    remove(chatId: string, messageId: string): Promise<void>;
+    /** Puts these pinned chats in this order. Other pins keep their places. */
+    arrangePins(ids: string[]): Promise<void>;
+    /** Shows direct chats as one. Resolves with the merged chat's id once it can be shown. */
+    merge(name: string, chatIds: string[]): Promise<string>;
+    /** Adds one chat to a merged chat or takes it out. Resolves with a way to undo exactly that. */
+    regroup(mergedId: string, chatId: string, inside: boolean): Promise<() => Promise<void>>;
+    /** Ends a merged chat. Its chats stay. Resolves with a way to make it again, which gives its new id. */
+    split(mergedId: string): Promise<() => Promise<string>>;
+    /** Unlocked. */
+    load(message: Message, part: Part, within?: Within): Promise<Blob>;
+    /** A small picture of a person or a chat, by the address the chat or person carries. */
+    picture(address: string): Promise<Blob>;
+    /** Finds messages this browser has read, in all chats or in some. */
+    search(query: string, chatIds?: string[]): Promise<Found>;
+    /** Reads older messages, so that search covers more. Resolves with whether there are more to read. */
+    searchFurther(chatIds?: string[]): Promise<boolean>;
+}
+
+/** What the person was writing in each conversation. Attached files aren't kept. */
+export type Drafts = Record<
+    string,
+    {
+        text: string;
+        people?: Person[];
+        reply?: Message;
+        /** The chat a merged one sends this to. */
+        route?: string;
+        /** The default of a merged chat. */
+        preferred?: string;
+    }
+>;
+
+/** Whether the person has verified this browser. Nothing can be sent before that. */
+export type Verification = "checking" | "needed" | "done";
+
+/** What the app is showing before and around the inbox. */
+export type Stage =
+    | { kind: "opening" }
+    | { kind: "other tab" }
+    | { kind: "locked" }
+    | { kind: "signed out"; notice?: string }
+    | { kind: "open"; source: Source; userId: string; verification: Verification }
+    | { kind: "broken"; reason: string };
+
+/** Signing in and out. The demo has none. */
+export interface Session {
+    subscribe(listener: () => void): () => void;
+    stage(): Stage;
+    /** Asks the tab that has the account to step aside. Rejects if it can't. */
+    takeOver(): Promise<void>;
+    signIn(user: string, password: string): Promise<void>;
+    /** Uses the account's recovery key once. It is never stored. */
+    verify(recoveryKey: string): Promise<void>;
+    /** Signs this browser out and deletes everything it saved. */
+    signOut(): Promise<void>;
+    /** Opens the saved data with the person's passphrase. */
+    unlock(passphrase: string): Promise<void>;
+    hasLock(): boolean;
+    /** Sets, changes or takes off the passphrase. */
+    setLock(next: string | undefined, current?: string): Promise<void>;
+    lockNow(): Promise<void>;
+    drafts(): Promise<Drafts>;
+    /** Saves soon, or right away when a draft is gone. */
+    saveDrafts(drafts: Drafts): void;
+}

@@ -1,0 +1,81 @@
+# Beepette
+
+Beepette is a desktop-style web client for [Beeper](https://www.beeper.com). It puts your WhatsApp, Signal, Telegram and other chats in one keyboard-friendly inbox, and talks directly to Beeper's servers from your browser.
+
+Beepette is an independent, unofficial project. It is not made, endorsed or supported by Beeper.
+
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png" />
+    <img src="docs/images/light.png" alt="Beepette showing the inbox on the left and an open group chat on the right, with invented chats" />
+</picture>
+
+## Features
+
+- **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label.
+- **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
+- **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
+- **Search:** full-text search of the messages this browser has read.
+- **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
+- **Offline and private:** opens without a connection, keeps its saved data encrypted, and can lock with a passphrase.
+
+What you can do in a chat depends on its network. Beepette only offers what the network says it supports.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 22.12 or newer.
+
+```sh
+git clone https://github.com/astiskala/beepette.git
+cd beepette
+npm ci
+npm start
+```
+
+To look around without an account, open <http://127.0.0.1:5180/?demo>. Everything in the demo is invented, and nothing leaves your browser.
+
+To use your own chats:
+
+1. Open <http://127.0.0.1:5180> and sign in with your Beeper username and password.
+2. Press **Verify** and enter your recovery key. This lets the browser read encrypted messages. You can't send or change anything before it.
+
+Opening a chat marks it as read, and people may see when you're typing, as in Beeper's free plan.
+
+To leave, open the settings and choose **Sign out**. This deletes local account data and asks Beeper to sign out the device. If Beeper can't be reached, remove the device named Beepette in Beeper's settings.
+
+## Limitations
+
+Beepette is early software. Some network actions have only been tested against a local server. Check the [protocol tables](docs/protocol.md) for what has been tried on a real account.
+
+- **Beeper Cloud only.** Chats connected "on device" never reach Beeper's servers, so a web client can't show them.
+- **Notifications need an open page.** There is no push service.
+- **Search covers this browser only.** Beeper's servers can't search encrypted messages. Beepette says how far back it has read, and can read further when asked.
+- **Reminders, snoozes and labels are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
+- **Drafts stay in this browser.** They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.
+- **Location data is removed from common photo and video formats only.** See [Files you send](SECURITY.md#files-you-send).
+- **Browsers:** Chrome gets the most testing. The automated tests also run in Firefox and WebKit, Safari's engine. Recording a voice message hasn't been tested in Safari.
+
+Beepette implements what Beeper's free plan includes. It has no paid features of its own and doesn't unlock any of Beeper's.
+
+## Your account and privacy
+
+Beepette has no server, analytics or advertising. Your browser sends your password, messages and files to Beeper and to nobody else. The developers receive nothing. [SECURITY.md](SECURITY.md) explains what is protected, and what isn't.
+
+Your account stays under [Beeper's terms](https://www.beeper.com/terms). These incorporate [Automattic’s terms](https://automattic.com/tos/) and restrict automated data collection and reverse engineering. Beeper can suspend your account. The networks you connect have their own rules as well. You use Beepette at your own risk.
+
+## Getting help
+
+Open an issue here, not with Beeper. **Settings → Report a problem** creates a text file with your browser version, connection state and some counts, but no names, messages or ids. Nothing is sent: read it, then attach it if you like. Never post a recovery key, access token or real message.
+
+Report security problems [privately](SECURITY.md#reporting-a-vulnerability).
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, tests and conventions. [docs/architecture.md](docs/architecture.md) explains how the code fits together, and [docs/protocol.md](docs/protocol.md) how it works with Beeper.
+
+Much of Beepette was written with AI coding assistants, directed by its maintainer. The tests, architecture rules and request guard apply to every change, whoever or whatever wrote it.
+
+## Licence
+
+Beepette is licensed under the [GNU Affero General Public License, version 3](LICENSE).
+
+Network names and logos belong to their owners, and only show which service a chat belongs to. Most logos come from [Simple Icons](https://github.com/simple-icons/simple-icons/tree/16.41.0) (CC0). LinkedIn and Slack are recoloured from [Font Awesome Free](https://fontawesome.com/license/free) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The [Google Messages icon](<https://commons.wikimedia.org/wiki/File:Google_Messages_icon_(2022).svg>) is Google's, from Wikimedia Commons, which lists it as public domain. The FLOE test file is Snowflake Labs’ [Go test vector](https://github.com/Snowflake-Labs/floe-specification/blob/main/kats/go_GCM256_IV256_4K_ct.txt), converted from hex to binary ([Apache-2.0](src/matrix/fixtures/LICENSE)).

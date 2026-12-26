@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#eceff1, #14171a);
+    --panel: light-dark(#f7f8f9, #1a1e22);
+    --page: light-dark(#ffffff, #1f2429);
+    --hover: light-dark(#e9ecef, #262c32);
+    --bubble: light-dark(#eef1f3, #2a3037);
+    --line: light-dark(#dce1e5, #2e353c);
+    /* Around what can be typed in or picked, so it needs more contrast than a dividing line. */
+    --edge: light-dark(#7b8791, #77828c);
+    --ink: light-dark(#1b2126, #e8ecef);
+    --soft: light-dark(#545f69, #a3aeb8);
+    --accent: light-dark(#8a2a63, #f29ac8);
+    --on-accent: light-dark(#ffffff, #3a0d27);
+    --tint: light-dark(#f6e6ef, #41263a);
+    --danger: light-dark(#a8281e, #ff9b8f);
+}
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+@theme inline {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --color-bg: var(--bg);
+    --color-panel: var(--panel);
+    --color-page: var(--page);
+    --color-hover: var(--hover);
+    --color-bubble: var(--bubble);
+    --color-line: var(--line);
+    --color-edge: var(--edge);
+    --color-ink: var(--ink);
+    --color-soft: var(--soft);
+    --color-accent: var(--accent);
+    --color-on-accent: var(--on-accent);
+    --color-tint: var(--tint);
+    --color-danger: var(--danger);
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-title: 1rem;
+    --text-base: 0.875rem;
+}
+
+@layer base {
+    html,
+    body,
+    #root {
+        height: 100%;
+    }
+    body {
+        @apply bg-bg text-ink font-sans text-base antialiased overflow-hidden;
+    }
+    /* Text that is only for screen readers can be placed below the window. Nothing may scroll the app to it. */
+    #root {
+        position: relative;
+        overflow: clip;
+    }
+    kbd {
+        font-family: inherit;
+    }
+    button {
+        cursor: default;
+    }
+    :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+    }
+    ::selection {
+        background: color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+}
+
+@layer components {
+    /* Colours come from a hue, so every badge keeps readable contrast in both themes. */
+    .net {
+        background: light-dark(oklch(0.45 0.11 var(--h)), oklch(0.8 0.09 var(--h)));
+        color: light-dark(#fff, #14171a);
+    }
+    /* Drawn like a logo, so it is not read as part of a button's label. */
+    .net::before {
+        content: attr(data-short);
+    }
+    .face {
+        background: light-dark(oklch(0.89 0.045 var(--h)), oklch(0.38 0.05 var(--h)));
+        color: light-dark(oklch(0.36 0.08 var(--h)), oklch(0.91 0.04 var(--h)));
+    }
+    .icon-btn {
+        @apply grid size-8 shrink-0 place-items-center rounded-md text-soft enabled:hover:bg-hover enabled:hover:text-ink enabled:active:bg-line aria-pressed:bg-tint aria-pressed:text-accent aria-expanded:bg-tint aria-expanded:text-accent;
+    }
+    .message-tools {
+        --tool: 2rem;
+        width: var(--tool);
+        @apply flex shrink-0 self-center;
+    }
+    .message-tools[data-tools="2"] {
+        width: calc(2 * var(--tool));
+    }
+    .message-tools[data-tools="3"] {
+        width: calc(3 * var(--tool));
+    }
+    .message-tools[data-tools="4"] {
+        width: calc(4 * var(--tool));
+    }
+    /* Keep room for the same controls before hover, even in a split window. */
+    @container (width < 38rem) {
+        .message-tools {
+            --tool: 1.5rem;
+        }
+        .message-tools .icon-btn {
+            width: var(--tool);
+        }
+    }
+    .side-btn {
+        @apply flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-hover;
+    }
+    /* Marks the chosen one. A tint alone has too little contrast to be seen. */
+    .pick,
+    .pick-under {
+        position: relative;
+    }
+    .pick:is([aria-selected="true"], [aria-current], [data-highlighted])::before,
+    .pick-under:is([aria-pressed="true"], [aria-current])::before {
+        content: "";
+        position: absolute;
+        border-radius: 2px;
+        background: var(--accent);
+    }
+    .pick::before {
+        inset-block: 20%;
+        inset-inline-start: 0;
+        width: 3px;
+    }
+    .pick-under::before {
+        inset-inline: 20%;
+        bottom: 0;
+        height: 2px;
+    }
+    @media (forced-colors: active) {
+        .pick::before,
+        .pick-under::before {
+            forced-color-adjust: none;
+            background: Highlight !important;
+        }
+    }
+    .menu {
+        @apply z-50 min-w-48 rounded-lg border border-line bg-page p-1 text-sm shadow-lg max-h-(--available-height) overflow-y-auto outline-none;
+    }
+    .menu-item {
+        @apply flex items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none select-none;
+    }
+    .key {
+        @apply rounded border border-line bg-panel px-1.5 py-0.5 text-xs text-soft;
+        font-variant-numeric: tabular-nums;
+    }
+    .menu-item[data-highlighted] {
+        @apply bg-tint;
+    }
+    .search-bar {
+        @apply flex items-center gap-2 border-b border-line pl-4 pr-2 focus-within:border-accent;
+    }
+    dialog::backdrop {
+        background: rgb(10 14 18 / 0.42);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+    }
+}

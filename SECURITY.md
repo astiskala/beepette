@@ -1,0 +1,71 @@
+# Security and privacy
+
+Beepette handles private messages and encryption keys. This page says what it protects, what it doesn't, and how to report a problem.
+
+Beepette has not had a professional security audit.
+
+## Reporting a vulnerability
+
+Please don't open a public issue. On GitHub, open this repository's **Security** tab and choose **Report a vulnerability**. If that isn't available, open an issue that only asks for a private contact, without details.
+
+Describe the impact and how to reproduce it, using invented data. Never include a real token, recovery key or message.
+
+Only the latest version on the `main` branch gets fixes.
+
+## Who you trust
+
+- **Beeper.** Beepette is a Matrix client for Beeper's server. Beeper sees what it sees from any client, including metadata, reactions and who you talk to. Messages also pass through the bridges that connect each network.
+- **Whoever serves the page.** A web app can be changed by its host at any time, and that code could read everything. Run it from a copy you have checked, or use a host you trust.
+- **Your browser and device.** An extension with access to the page, or malware on the device, can read what you can.
+
+## What leaves your browser
+
+- Every Matrix request passes through one allow-list, `src/matrix/guard.ts`. Anything not listed is refused. Until you verify the browser, it can't send messages or change chats.
+- The built page has a content security policy that only permits connections to its own origin, Beeper's homeserver and the storage hosts that Beeper redirects downloads to.
+- Links, previews and maps never load from a third party by themselves. A link opens only when you click it.
+- There is no telemetry. The encryption library's logging is switched off, because it includes chat ids.
+
+[docs/protocol.md](docs/protocol.md#permitted-requests) lists the permitted requests.
+
+## Encryption
+
+Beepette uses the encryption in matrix-js-sdk and implements none of its own for messages. A chat that is encrypted never gets an unencrypted message.
+
+Encrypted files must pass an integrity check before they are shown. Files in Beeper's newer FLOE format are decrypted by `src/matrix/floe.ts`, which uses the browser's own AES-GCM and HMAC and is tested against the official test vector.
+
+Your password is used once to sign in. Your recovery key is used once to verify the browser. Neither is saved.
+
+Matrix does not encrypt reactions, chat names or membership, so Beeper's server can read them.
+
+## Data stored in the browser
+
+| Data                                                                            | Protection                                                                     |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Session, chats, search index, drafts, unsent messages and their files, pictures | Encrypted with AES-GCM under a random data key                                 |
+| Encryption library's database                                                   | Encrypted with a key derived from the same data key. Ids of known users aren't |
+| Interface settings, such as theme and list width                                | Not encrypted                                                                  |
+| Received files                                                                  | Kept in memory only, unless you save them                                      |
+
+**Without a passphrase**, the key sits in the same browser profile as the data. This does little against someone who can use or copy that profile. The passphrase is off by default, because the device's own sign-in protects the browser profile for most people.
+
+**With a passphrase**, the data key is encrypted with a key derived from it (PBKDF2-SHA-256, 600,000 rounds). Limits to know about:
+
+- Setting or changing the passphrase doesn't change the data key, and a browser may leave an older, unprotected copy of it on the disk. To get a new key, sign out and in again.
+- A forgotten passphrase can't be recovered. You sign in and verify again.
+- It protects a closed or locked Beepette, not one that is open.
+
+## Received content
+
+Message HTML is parsed in a detached document, reduced to an allow-list of tags, and drawn as React elements. It is never inserted into the page. A link whose text names a different site shows its real destination. Received files are never opened in the page, apart from known image, audio and video types, and contact cards, which are read as data.
+
+## Files you send
+
+Beepette removes the capture location from JPEG, PNG, WebP, HEIC, AVIF, MP4 and MOV files. If a file may hold a location that it can't reach, it warns you before you send.
+
+These keep their location without a warning: other formats, such as raw photos; the video inside a JPEG motion photo; and places written into subtitles, as some drones do.
+
+In an encrypted chat, Beeper's server learns an upload's size and time, but not its name, type or contents.
+
+## Hosting a copy
+
+Serve the built files over HTTPS only, and send the headers defined in `vite.config.ts`. A page can't forbid being framed by another site through its own markup, so the server has to.

@@ -1,0 +1,138 @@
+import type { GuardState } from "./guard.ts";
+import { ClientEvent, HttpApiEvent, MatrixError, SyncState, type MatrixClient } from "matrix-js-sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Json } from "../beeper/formats.ts";
+import type { Vault } from "../storage/vault.ts";
+import { Connection, passwordSignIn } from "./session.ts";
+
+const HOME = "https://matrix.example";
+let sent: Json[];
+const answer = (status: number, body: Json) => {
+    sent = [];
+    vi.stubGlobal("fetch", (_url: unknown, init?: RequestInit) => {
+        sent.push(JSON.parse(init?.body as string) as Json);
+        return Promise.resolve(Response.json(body, { status }));
+    });
+};
+afterEach(() => vi.unstubAllGlobals());
+
+describe("signing in", () => {
+    it("takes a username, a full address or an email", async () => {
+        answer(200, { user_id: "@me:beeper.com", device_id: "D", access_token: "invented" });
+        expect(await passwordSignIn(HOME, "me", "p")).toEqual({
+            userId: "@me:beeper.com",
+            deviceId: "D",
+            accessToken: "invented",
+            homeserver: HOME,
+        });
+        await passwordSignIn(HOME, "@me:beeper.com", "p");
+        await passwordSignIn(HOME, "me@mail.example", "p");
+        expect(sent.map((s) => s.identifier)).toEqual([
+            { type: "m.id.user", user: "me" },
+            { type: "m.id.user", user: "@me:beeper.com" },
+            { type: "m.id.thirdparty", medium: "email", address: "me@mail.example" },
+        ]);
+    });
+    it.each([
+        [403, { errcode: "M_FORBIDDEN", error: "@me:beeper.com" }, "That username or password isn't right."],
+        [429, { errcode: "M_LIMIT_EXCEEDED" }, "Too many attempts. Wait a few minutes, then try again."],
+        [
+            500,
+            { errcode: "M_UNKNOWN", error: "@me:beeper.com" },
+            "Beeper answered with an error (M_UNKNOWN). Try again.",
+        ],
+    ])("explains a refusal in plain words, without ids (%s)", async (status, body, words) => {
+        answer(status, body);
+        await expect(passwordSignIn(HOME, "me", "p")).rejects.toThrow(words);
+    });
+    it("says when Beeper can't be reached", async () => {
+        vi.stubGlobal("fetch", () => Promise.reject(new TypeError("no network to matrix.example")));
+        await expect(passwordSignIn(HOME, "me", "p")).rejects.toThrow("Can't reach Beeper.");
+    });
+});
+
+describe("a connection", () => {
+    const who = { userId: "@me:beeper.com", deviceId: "D", accessToken: "invented", homeserver: HOME };
+    it("can't change anything, or be verified, before encryption has started", async () => {
+        const vault = {} as unknown as Vault;
+        const on = { verification: vi.fn(), changed: vi.fn() };
+        const connection = new Connection(HOME, who, vault, undefined, on);
+        expect(connection.source.snapshot().changes).toBe("starting");
+        await expect(connection.verify("key")).rejects.toThrow("Encryption is still starting.");
+    });
+    it("allows no more changes once it has ended, whatever answers come late", () => {
+        const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
+            verification: vi.fn(),
+            changed: vi.fn(),
+        });
+        const { source } = connection;
+        source.setChanges("on");
+        const { client } = connection as unknown as { client: MatrixClient };
+        client.emit(HttpApiEvent.SessionLoggedOut, new MatrixError({ errcode: "M_UNKNOWN_TOKEN" }));
+        expect(source.snapshot()).toMatchObject({ changes: "ended", status: { kind: "offline" } });
+        client.emit(ClientEvent.Sync, SyncState.Error, null);
+        source.setChanges("on");
+        expect(source.snapshot().changes).toBe("ended");
+        expect(source.snapshot().status.text).toMatch(/ended this session/);
+    });
+    it.each(["storage", "encryption"])("does not resume startup after sign-out during %s", async (phase) => {
+        const vault = {
+            cryptoStoreKey: () => Promise.resolve(new Uint8Array(32)),
+            get: vi.fn().mockResolvedValue(undefined),
+            sweep: vi.fn().mockResolvedValue(undefined),
+        };
+        const connection = new Connection(HOME, who, vault as unknown as Vault, undefined, {
+            verification: vi.fn(),
+            changed: vi.fn(),
+        });
+        const { client } = connection as unknown as { client: MatrixClient };
+        vi.spyOn(client, "logout").mockResolvedValue({});
+        const sync = vi.spyOn(client, "startClient").mockResolvedValue(undefined);
+        const init = vi.spyOn(client, "initRustCrypto").mockImplementation(async () => {
+            if (phase === "encryption") await connection.signOut();
+        });
+        const starting = connection.start();
+        if (phase === "storage") await connection.signOut();
+        await starting;
+        expect(init).toHaveBeenCalledTimes(phase === "storage" ? 0 : 1);
+        expect(sync).not.toHaveBeenCalled();
+        expect(connection.source.snapshot().changes).toBe("ended");
+    });
+    it("stops everything else before it waits for the server to sign it out", async () => {
+        const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
+            verification: vi.fn(),
+            changed: vi.fn(),
+        });
+        const { client, guard } = connection as unknown as { client: MatrixClient; guard: GuardState };
+        connection.source.setChanges("on");
+        let answer = (): void => undefined;
+        vi.spyOn(client, "logout").mockReturnValue(new Promise((r) => (answer = () => r({}))));
+        const done = connection.signOut();
+        expect([connection.source.snapshot().changes, guard.changes, guard.ended.signal.aborted]).toEqual([
+            "ended",
+            false,
+            true,
+        ]);
+        answer();
+        expect(await done).toBe(true);
+    });
+    it("cuts off what is under way when the server ends the session", () => {
+        const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
+            verification: vi.fn(),
+            changed: vi.fn(),
+        });
+        const { client, guard } = connection as unknown as { client: MatrixClient; guard: GuardState };
+        client.emit(HttpApiEvent.SessionLoggedOut, new MatrixError({ errcode: "M_UNKNOWN_TOKEN" }));
+        expect(guard.ended.signal.aborted).toBe(true);
+    });
+    it("lets nothing out while the page is about to start again", () => {
+        const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
+            verification: vi.fn(),
+            changed: vi.fn(),
+        });
+        connection.source.setChanges("on");
+        connection.stop();
+        connection.source.setChanges("on");
+        expect(connection.source.snapshot().changes).toBe("ended");
+    });
+});

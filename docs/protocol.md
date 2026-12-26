@@ -1,0 +1,216 @@
+# Beeper and Matrix protocol
+
+Beeper's server speaks [Matrix](https://spec.matrix.org/v1.13/client-server-api/), and bridges connect it to each network. Beeper adds formats of its own, many of them undocumented. This page is the reference for each one that Beepette uses, where the knowledge comes from, and how far it has been checked.
+
+Code that reads these formats lives in `src/beeper` and `src/matrix`. All of it treats its input as untrusted.
+
+## How to read the tables
+
+**Source** says how strong the evidence is:
+
+- **Published:** the Matrix specification or a proposal (MSC), or source code from Beeper or the [mautrix](https://github.com/mautrix) bridges that Beeper uses.
+- **Community:** notes or code from another independent client. Beeper hasn't confirmed them, and we don't know how each project obtained them. They are references only; don't copy code from them.
+- **Observed:** seen in an account's own data, with no published source.
+
+**Checked** says what was tried on a real account:
+
+- **Yes:** the format was used and worked.
+- **Read:** seen and read correctly, but Beepette hasn't written it there, or never does.
+- **No:** only tested against the local server in `tests/matrix`, which imitates bridges.
+
+Links to code are pinned to the version that was read.
+
+## Rooms and networks
+
+| Format                                                                                | Meaning                                                                                                                                                      | Source                                                                           | Checked                            |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------------- |
+| Room type                                                                             | A room is a chat if it has no type, or `com.beeper.local`. Other types hold Beeper's reminders, bookmarks and the like                                       | Published: [Matrix][mx-types]. Community for `com.beeper.local`: [beeper-rs][rs] | Read, except `com.beeper.local`    |
+| `m.bridge`                                                                            | The network (`protocol.id`), server (`network.id`) and bot behind a chat                                                                                     | Published: [mautrix-go][go-state]                                                | Read                               |
+| `com.beeper.room_type`, `com.beeper.room_type.v2`                                     | `dm` marks a direct chat. Anything else is a group                                                                                                           | Published: [mautrix-go][go-state], [`getBridgeInfo`][go-portal]                  | Read                               |
+| `fi.mau.receiver` in the channel of `m.bridge`                                        | Which of the person's accounts a chat belongs to                                                                                                             | Published: [mautrix-go][go-state]                                                | Read, with one account per network |
+| `com.beeper.bridge_name` in `m.bridge`                                                | The bridge's name, as used by the chat list rules                                                                                                            | Observed                                                                         | Read                               |
+| `com.beeper.message_request` in the channel of `m.bridge`                             | The person hasn't accepted this chat yet                                                                                                                     | Published: [mautrix-go][go-state]                                                | Read, on LinkedIn                  |
+| `com.beeper.bridge.is_bridge_bot`, `com.beeper.bridge.is_network_bot` in a membership | Marks bots, which aren't shown as people                                                                                                                     | Published: [mautrix-go][go-beeper]                                               | Read                               |
+| `com.beeper.room_features`                                                            | What the network supports: message and file types, formatting, limits, group changes. Levels run from -2 (rejected) to 2 (full), and Beepette offers 1 and 2 | Published: [mautrix-go][go-caps]                                                 | Read                               |
+| `com.beeper.chat_list_rules`                                                          | `visibility` by `network` or `network.server`. `none` hides the chats, `dmOnly` hides groups                                                                 | Community: [beeper-rs][rs]                                                       | Read, `none` only                  |
+| "Removed from Beeper" room                                                            | Holds Beeper's removal records. Recognised by its exact name and topic, both written by the room's creator, with no bridge                                   | Observed                                                                         | Read. Other wordings are unknown   |
+
+Rules that follow:
+
+- **Trust.** `m.bridge`, features and merged-chat records count only from the person or a `beeper.local` account, where Beeper's bridges live. Delivery reports count only from the bridge's bot, and an attached sender name only from the bridge's server. Anyone in a room could fake them otherwise.
+- **Compare ids, never names.** One connection can appear under two display names.
+- **Records must agree.** If two `m.bridge` records name different networks or accounts, or the newest names no account while an older one does, the chat is read-only.
+- **SMS and RCS are one network.** The [Google Messages bridge][gm] uses the ids `gmessages-sms` and `gmessages-rcs` for one connection.
+
+## Chat state
+
+| Format                                                     | Meaning                                                                                                                                                      | Source                                                                                 | Checked                                                |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `com.beeper.inbox.done`                                    | Archived up to `at_order`, or `updated_ts`. Something newer, or a later unread mark, brings the chat back. Empty content takes it out of the archive         | Published: [Beeper's Synapse][synapse]. Community for the last two: [booplet][booplet] | Yes                                                    |
+| `com.beeper.inbox` endpoint, `inbox_state`                 | Sets archive, read and unread together, with one timestamp                                                                                                   | Published: [Beeper's Synapse][synapse], [mautrix-go][go-requests]                      | Yes                                                    |
+| `com.beeper.hs.order` in `unsigned`                        | The server's own order of events                                                                                                                             | Published: [mautrix-go][go-events]                                                     | Read                                                   |
+| `m.marked_unread`, formerly `com.famedly.marked_unread`    | Marked as unread by hand. The older name is only read                                                                                                        | Published: [mautrix-go][go-type] for the first                                         | Yes, for the first                                     |
+| `com.beeper.mute` and a room push rule                     | `muted_until` in milliseconds, or below 0 for good. Both are written, because Beeper's server doesn't derive one from the other                              | Published: [mautrix-go][go-account], [Matrix][mx-push]                                 | Yes, without an end time                               |
+| `m.favourite`, `m.lowpriority` room tags                   | Pinned, and low priority                                                                                                                                     | Published: [Matrix][mx-tags]                                                           | Yes                                                    |
+| `com.beeper.favourites_order`                              | The order of the pins. A merged chat is listed as itself                                                                                                     | Community: [beeper-client][fern]                                                       | Yes. That Beeper's apps follow a change is unconfirmed |
+| `com.beeper.disappearing_timer` state                      | `type` is `after_send`, `after_read` or `after_read_by_recipient`, and `timer` is in milliseconds. Repeated on each message sent. Empty content turns it off | Published: [mautrix-go][go-state], [portal.go][go-portal]                              | Yes, on WhatsApp                                       |
+| `com.beeper.chats.snoozed`                                 | `snoozed_until_ms`. Empty when ended. Read-only                                                                                                              | Observed                                                                               | Read                                                   |
+| `com.beeper.reminders` room, `com.beeper.message_reminder` | One encrypted message per reminder. `com.beeper.relates_to` names the chat and message, `remind_at_ms` the time. It stays until it is marked done. Read-only | Observed                                                                               | Read                                                   |
+| `com.beeper.label`, `com.beeper.label.color`               | A label is a space with this mark in `m.room.create`, a `color_index` counted from 0, and one `m.space.child` per chat. Read-only                            | Observed                                                                               | Read                                                   |
+
+An `at_order` of the lowest safe integer means that the chat had no known message when it was archived. Beepette then goes by time, or loading old history would unarchive it. This is inferred from observed data.
+
+Assumptions: a snoozed chat stays away until its time even if something new arrives, gives no notification, and works the same for a merged chat. Beeper describes snoozing [in its help](https://beeper.helpjuice.com/beeper-plus/chat-reminders-getting-started-guide), but not these cases.
+
+## Merged chats
+
+A merged chat is a room of type `com.beeper.union`, with `com.beeper.union: true` in `m.room.create` and one `m.space.child` per member.
+
+| Operation   | Form                                                                                                      | Source                                         | Checked                            |
+| ----------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------- |
+| Create      | `createRoom` with one `m.space.child` per chat, whose `via` names the account's server                    | Community: [Unisend][unisend], [beeper-rs][rs] | Yes                                |
+| Add, remove | Set `via` on the child record, or drop it. Unknown fields stay                                            | Community: the same                            | Yes, both ways with Beeper Desktop |
+| Split       | Leave and forget the merged chat's room                                                                   | Community: the same                            | Yes                                |
+| Plan limit  | `max-merge-chats` in `com.beeper.feature_flags`, under `features.desktop` or `features.*`. -1 is no limit | Community: [Unisend][unisend]                  | Read, under `*`                    |
+
+- Only direct chats can be merged, up to 16, and each in one merged chat at most. This follows what the community sources say Beeper's own editor allows.
+- If the plan's limit can't be read, it counts as one. Merged chats beyond the limit stay hidden, oldest kept, as in Beeper.
+- A child record links a chat only if its `via` holds valid server names.
+
+## Messages
+
+| Format                                                                     | Meaning                                                                                                                      | Source                                                                           | Checked                               |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------- |
+| `com.beeper.message_send_status`                                           | What the network did with a message: pending, sent, delivered or failed. Not every network reports                           | Published: [mautrix-go][go-beeper]                                               | Read                                  |
+| `com.beeper.per_message_profile`                                           | The sender's name, for someone the bridge has no account for                                                                 | Published: [mautrix-go][go-message]                                              | No                                    |
+| `com.beeper.action_message`                                                | A call                                                                                                                       | Published: [mautrix-go][go-beeper]                                               | Read, on WhatsApp                     |
+| `com.beeper.disappearing_timer` in a message                               | When this message disappears. The end is certain only with `after_send`                                                      | Published: [mautrix-go][go-beeper]                                               | Read, on WhatsApp                     |
+| `com.beeper.view_limited`                                                  | A view-once file. Shown as unsupported                                                                                       | Published: [mautrix-go][go-message]                                              | No                                    |
+| `com.beeper.linkpreviews`, with `beeper:image:encryption`                  | Link previews made by the sender's app. Never sent. Shown only for an address that the message holds                         | Published: [mautrix-go][go-beeper], [MSC4095][msc4095]                           | No                                    |
+| `com.beeper.reaction.shortcode`                                            | The name of a custom emoji. Shown in place of its picture                                                                    | No source recorded. Without it, "custom emoji" is shown                          | No                                    |
+| `com.beeper.exclude_from_timeline`, `fi.mau.implicit_name`                 | Group changes that only bring a chat up to date, or a name made from its members. Not announced                              | Published: [mautrix-go][go-portal]                                               | No                                    |
+| Formatting, with `data-mx-spoiler`                                         | Matrix HTML, limited to what the features list                                                                               | Published: [Matrix][mx-html], [mautrix-go][go-caps]                              | Yes, except spoilers                  |
+| Mentions                                                                   | A `matrix.to` link and `m.mentions`, where the features list `user_link`                                                     | Published: [WhatsApp][wa-from], [Signal][si-html] bridges                        | No                                    |
+| Locations, `m.location` with `geo_uri`                                     | Offered with `location_message`                                                                                              | Published: [Matrix][mx-location], [WhatsApp bridge][wa-location]                 | Yes, sent on WhatsApp                 |
+| Polls: `org.matrix.msc3381.poll.start`, `org.matrix.msc3381.poll.response` | Questions, options and votes. `org.matrix.msc3381.poll.disclosed` shows counts at once. Text is in `org.matrix.msc1767.text` | Published: [MSC3381][msc3381], [mautrix-go][go-poll], [WhatsApp bridge][wa-poll] | Yes, on WhatsApp, Signal and Telegram |
+| `org.matrix.msc3381.poll.end`                                              | The end of a poll. Never sent                                                                                                | Published: [MSC3381][msc3381]                                                    | No                                    |
+| `m.receipt`, `m.typing`                                                    | Who has read and who is typing. Bridges pass both on                                                                         | Published: [Matrix][mx-receipts], [mautrix-go][go-portal]                        | No                                    |
+
+Threads are shown as replies. Clients also point `m.in_reply_to` at the previous message, for apps that don't know threads, so Beepette quotes the start of the thread instead. A reply joins the thread because [the bridge puts it there][go-portal].
+
+## Files
+
+| Format                                                        | Meaning                                                                                                                          | Source                                                       | Checked           |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------- |
+| Encrypted attachments                                         | Decrypted by the Matrix library. Refused without a SHA-256 hash                                                                  | Published: [Matrix][mx-encrypted]                            | Yes               |
+| FLOE attachments, `com.beeper.floe.v1` or `v3`                | Holds `floe_key` and `floe_header`. The hash is optional, since every segment is authenticated, but one that is there must match | Published: [MSC4571][msc4571], [FLOE](https://c2sp.org/FLOE) | Read, on WhatsApp |
+| Voice: `org.matrix.msc3245.voice`, `org.matrix.msc1767.audio` | Ogg Opus with a duration and waveform                                                                                            | Published: [MSC3245][msc3245], [mautrix-go][go-message]      | Yes               |
+| `fi.mau.gif`                                                  | A short silent clip that plays as a loop                                                                                         | Published: [mautrix-go][go-message]                          | No                |
+| `thumbnail_file`, `thumbnail_url`                             | A smaller JPEG beside a photo or video                                                                                           | Published: [Matrix][mx-image]                                | Yes, on WhatsApp  |
+| Stickers, `m.sticker`                                         | Offered under `file` in the features                                                                                             | Published: [Matrix][mx-sticker], [mautrix-go][go-caps]       | No                |
+| Contact cards, `m.file` of type `text/vcard`                  | Read as data, up to 1 MB. Telegram sends contacts as plain text                                                                  | Published: [WhatsApp bridge][wa-contact]                     | Sent only         |
+| Pictures                                                      | `m.room.avatar`, then `channel.avatar_url` in `m.bridge`, then the other person's                                                | Published: [Matrix][mx-avatar], [mautrix-go][go-state]       | Read              |
+
+Media downloads redirect to storage hosts, which the content security policy in `vite.config.ts` lists:
+
+| Host                                           | Evidence                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------- |
+| Any bucket in Beeper's Cloudflare R2 account   | Observed. Files move between buckets, so a fixed list would break   |
+| `https://s3.eu-central-1.wasabisys.com`        | Observed                                                            |
+| `https://remote.eu-central-2.media.beeper.com` | Observed as a blocked redirect. A completed download is unconfirmed |
+
+Other regions may exist. [Fetch](https://fetch.spec.whatwg.org/#http-redirect-fetch) drops the authorization header on a redirect to another origin.
+
+## Requests to a bridge
+
+| Action                                 | Form                                                                                                                                     | Source                                           | Checked                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------- |
+| Accept a message request               | `com.beeper.accept_message_request` with empty content, offered with `message_request`                                                   | Published: [mautrix-go][go-portal]               | No                          |
+| Start a chat with someone from a group | A direct room that invites them. The bridge (`handleGhostDMInvite`) turns it into the chat. Abandoned after 45 seconds without an answer | Published: [mautrix-go][go-invite]               | No, only for existing chats |
+| Change a group                         | `m.room.name`, `m.room.topic` or `m.room.member` state, offered with `state` and `member_actions`                                        | Published: [mautrix-go][go-portal]               | No                          |
+| Delete a chat                          | `com.beeper.delete_chat`. In a group, the bridge leaves first. Bridges ignore a plain leave unless configured for it                     | Published: [`handleMatrixDeleteChat`][go-portal] | No                          |
+
+A chat isn't started when the person has two accounts on the network, because the bridge would pick one by itself.
+
+## Permitted requests
+
+`src/matrix/guard.ts` is the authority on what may leave the browser. Anything not listed here is refused. Paths are below `/_matrix/client/v3`, or another version the library uses, unless shown in full.
+
+| Request                                                                                     | Allowed                                                                                            |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET` below `/_matrix/client`                                                               | Always. Only media downloads may follow redirects                                                  |
+| `POST /login`, `/logout`, `/keys/upload`, `/keys/query`, `/keys/claim`, `/user/{me}/filter` | Always                                                                                             |
+| `PUT /sendToDevice/{type}/{id}`                                                             | Always, for the encryption library's own four types                                                |
+| `POST /keys/signatures/upload`                                                              | Only while verifying                                                                               |
+| `PUT /_matrix/client/unstable/com.beeper.inbox/user/{me}/rooms/{chat}/inbox_state`          | Once verified                                                                                      |
+| `PUT` account data of a chat: `com.beeper.inbox.done`, `com.beeper.mute`                    | Once verified                                                                                      |
+| `PUT` account data: `com.beeper.favourites_order`                                           | Once verified                                                                                      |
+| `PUT`, `DELETE /pushrules/global/room/{chat}`                                               | Once verified                                                                                      |
+| `PUT`, `DELETE` room tags `m.favourite`, `m.lowpriority`                                    | Once verified                                                                                      |
+| `PUT /room_keys/keys`                                                                       | Once verified. Adds keys to the existing backup, so that other devices can read what was sent here |
+| `PUT /rooms/{chat}/send/{type}/{id}`                                                        | Only the announced chat, type and transaction id                                                   |
+| `POST /_matrix/media/v3/upload`                                                             | Only the file of a message being sent                                                              |
+| `PUT /rooms/{chat}/redact/{event}/{id}`                                                     | Only what the person is deleting                                                                   |
+| `PUT /rooms/{chat}/typing/{me}`                                                             | Only while the person writes there. Never to someone whose request isn't accepted                  |
+| `PUT /rooms/{chat}/state/{type}` for the timer, name, topic, or one member                  | Only the setting the person is changing                                                            |
+| `POST /createRoom`                                                                          | Only while merging, or starting a chat with the one person invited                                 |
+| `PUT /rooms/{merged chat}/state/m.space.child/{chat}`                                       | Only the link being changed                                                                        |
+| `POST /rooms/{room}/leave`, `/forget`                                                       | Only a merged chat being split, or a new room that didn't become a chat                            |
+
+## Server behaviour
+
+These were observed on Beeper's server and aren't documented:
+
+- It ignores a filter on event types, so finding a chat's newest message means reading past other events.
+- The first sync often holds no message for a chat.
+- It still returns a deleted message as the newest one.
+- It returns only full-size profile pictures.
+- The first sync of a large account can be silent for minutes, so Beepette allows it ten.
+
+## Unverified
+
+Beyond the rows marked "No":
+
+- That messages stay readable over days or weeks of use.
+- Two accounts on one network.
+- Whether Beeper drops a repeated transaction id.
+- That a network's own app removes a message deleted here, or shows a poll or vote made here. Beeper's apps did.
+- Changing the disappearing timer on networks other than WhatsApp.
+- Edits on Instagram, which the bridge didn't confirm.
+
+[booplet]: https://github.com/jonmast/booplet/blob/eeaf8dac18/docs/research/02-beeper-protocol.md
+[fern]: https://github.com/fernandomema/beeper-client/blob/4eb8b3af3c/core/src/actions.rs
+[gm]: https://github.com/mautrix/gmessages/blob/9c9295b99c3d9335878292286f6d8a11db81f003/pkg/connector/chatinfo.go
+[go-account]: https://github.com/mautrix/go/blob/2c867a290cd2/event/accountdata.go
+[go-beeper]: https://github.com/mautrix/go/blob/2c867a290cd2/event/beeper.go
+[go-caps]: https://github.com/mautrix/go/blob/2c867a290cd2/event/capabilities.d.ts
+[go-events]: https://github.com/mautrix/go/blob/2c867a290cd2/event/events.go
+[go-invite]: https://github.com/mautrix/go/blob/2c867a290cd2/bridgev2/matrixinvite.go
+[go-message]: https://github.com/mautrix/go/blob/2c867a290cd2/event/message.go
+[go-poll]: https://github.com/mautrix/go/blob/2c867a290cd2/event/poll.go
+[go-portal]: https://github.com/mautrix/go/blob/2c867a290cd2/bridgev2/portal.go
+[go-requests]: https://github.com/mautrix/go/blob/2c867a290cd2/requests.go
+[go-state]: https://github.com/mautrix/go/blob/2c867a290cd2/event/state.go
+[go-type]: https://github.com/mautrix/go/blob/2c867a290cd2/event/type.go
+[msc3245]: https://github.com/matrix-org/matrix-spec-proposals/pull/3245
+[msc3381]: https://github.com/matrix-org/matrix-spec-proposals/pull/3381
+[msc4095]: https://github.com/matrix-org/matrix-spec-proposals/pull/4095
+[msc4571]: https://github.com/matrix-org/matrix-spec-proposals/pull/4571
+[mx-avatar]: https://spec.matrix.org/v1.13/client-server-api/#mroomavatar
+[mx-encrypted]: https://spec.matrix.org/v1.13/client-server-api/#extensions-to-mroommessage-msgtypes
+[mx-html]: https://spec.matrix.org/v1.13/client-server-api/#mroommessage-msgtypes
+[mx-image]: https://spec.matrix.org/v1.13/client-server-api/#mimage
+[mx-location]: https://spec.matrix.org/v1.13/client-server-api/#mlocation
+[mx-push]: https://spec.matrix.org/v1.13/client-server-api/#put_matrixclientv3pushrulesglobalkindruleid
+[mx-receipts]: https://spec.matrix.org/v1.13/client-server-api/#receipts
+[mx-sticker]: https://spec.matrix.org/v1.13/client-server-api/#sticker-messages
+[mx-tags]: https://spec.matrix.org/v1.13/client-server-api/#room-tagging
+[mx-types]: https://spec.matrix.org/v1.13/client-server-api/#types
+[rs]: https://github.com/pythoncrazy/beeper-rs/blob/7e86677d4c/crates/beeper-core/src/matrix.rs
+[si-html]: https://github.com/mautrix/signal/blob/1787a9fd7377b4da8efe6735de24fe520258584b/pkg/msgconv/matrixfmt/html.go
+[synapse]: https://github.com/beeper/synapse/blob/8706c0d909/synapse/rest/client/account_data.py
+[unisend]: https://github.com/unisic/unisend/blob/579e1a6024/docs/parity.md
+[wa-contact]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-contact.go
+[wa-from]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/from-matrix.go
+[wa-location]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-location.go
+[wa-poll]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-poll.go

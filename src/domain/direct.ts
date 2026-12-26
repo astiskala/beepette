@@ -1,0 +1,32 @@
+import type { Chat, Participant } from "./types.ts";
+
+/** The account a chat goes through. Undefined when that isn't certain. */
+const accountOf = (chat: Chat): string | undefined => (chat.route.state === "clear" ? chat.route.accountId : undefined);
+
+/** The chat with only this person on the same account, if there is one. */
+export const directWith = (chats: Chat[], from: Chat, personId: string): Chat | undefined =>
+    chats.find(
+        (c) =>
+            !c.group &&
+            accountOf(c) !== undefined &&
+            accountOf(c) === accountOf(from) &&
+            c.participants.some((p) => p.id === personId && p.role === "person"),
+    );
+
+/** People from the person's other chats on the same account who aren't in this group yet, by name. */
+export function peopleToAdd(chats: Chat[], group: Chat): Participant[] {
+    const here = accountOf(group);
+    if (here === undefined) return [];
+    const inside = new Set(group.participants.map((p) => p.id));
+    const known = chats
+        .filter((c) => accountOf(c) === here)
+        .flatMap((c) => c.participants)
+        .filter((p) => p.role === "person" && !inside.has(p.id));
+    return [...new Map(known.map((p) => [p.id, p])).values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The person behind a name in a group, if they can be written to on their own. */
+export const personIn = (group: Chat | undefined, id: string): Participant | undefined =>
+    group?.group && accountOf(group) !== undefined
+        ? group.participants.find((p) => p.id === id && p.role === "person")
+        : undefined;

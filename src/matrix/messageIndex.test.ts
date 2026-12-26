@@ -1,0 +1,163 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Entry } from "../domain/search.ts";
+import { eraseAll, Records, Vault } from "../storage/vault.ts";
+import { MessageIndex, noChange, type SearchDesk } from "./messageIndex.ts";
+import { callDesk, serveDesk } from "./remoteDesk.ts";
+
+let vault: Vault;
+let desk: SearchDesk;
+const entry = (id: string, text: string, o: Partial<Entry> = {}): Entry => ({
+    chatId: "!a:s",
+    id,
+    at: Number(id),
+    sender: "Ana",
+    by: "@ana:s",
+    text,
+    ...o,
+});
+const depth = { from: "t", at: 1, pages: 1 };
+const texts = async (query: string) => (await desk.find(query)).hits.map((h) => h.text);
+const reopen = async () => {
+    await desk.close();
+    desk = new MessageIndex(await Records.join(vault.key));
+    return desk.open();
+};
+
+beforeEach(async () => {
+    vault = await Vault.open();
+    desk = new MessageIndex(await Records.join(vault.key));
+});
+afterEach(async () => {
+    await desk.close();
+    vault.close();
+    await eraseAll();
+});
+
+describe("the saved search index", () => {
+    it("is there again after a reload, with how far back it reaches", async () => {
+        await desk.open();
+        desk.change({ ...noChange(), put: [entry("1", "the van")], depth: { "!a:s": depth } });
+        expect(await reopen()).toEqual({ "!a:s": depth });
+        expect(await desk.find("van")).toMatchObject({ hits: [{ id: "1" }], count: 1, more: false });
+    });
+    it("keeps edits, deletions and chats left after a reload", async () => {
+        await desk.open();
+        const b = entry("3", "one", { chatId: "!b:s" });
+        desk.change({ ...noChange(), put: [entry("1", "one"), entry("2", "one"), b] });
+        await reopen();
+        desk.change({
+            ...noChange(),
+            put: [entry("1", "two")],
+            remove: [{ chatId: "!a:s", id: "2" }],
+            forget: ["!b:s"],
+            depth: { "!b:s": null },
+        });
+        expect(await reopen()).toEqual({});
+        expect([await texts("one"), await texts("two")]).toEqual([[], ["two"]]);
+    });
+    it("doesn't lose saved messages when new ones arrive before they have loaded", async () => {
+        await desk.open();
+        desk.change({ ...noChange(), put: [entry("1", "old")] });
+        await desk.close();
+        desk = new MessageIndex(await Records.join(vault.key));
+        const opening = desk.open();
+        desk.change({ ...noChange(), put: [entry("2", "new")] });
+        await opening;
+        await reopen();
+        expect([await texts("old"), await texts("new")]).toEqual([["old"], ["new"]]);
+    });
+    it("deletes a disappearing message from disk once its time is up", async () => {
+        await desk.open();
+        desk.change({ ...noChange(), put: [entry("1", "secret", { until: Date.now() + 40 }), entry("2", "plain")] });
+        await reopen();
+        await new Promise((r) => setTimeout(r, 60));
+        await reopen();
+        await reopen();
+        expect((await desk.find("")).count).toBe(1);
+    });
+    it("knows after a reload that a message was edited, but saves no words before the message is read", async () => {
+        await desk.open();
+        const change = { chatId: "!a:s", id: "1", by: "@ana:s", text: "new", at: 9, edit: "$e" };
+        desk.change({ ...noChange(), edit: [change, { ...change, by: "@eve:s", text: "fake", at: 10 }] });
+        await reopen();
+        const records = await Records.join(vault.key);
+        expect(await records.get("index edits")).toMatchObject([{ edit: "$e", text: "" }, { text: "" }]);
+        records.close();
+        desk.change({ ...noChange(), put: [entry("1", "old")] });
+        await reopen();
+        expect([await texts("old"), await texts("new"), await texts("fake")]).toEqual([[], [], []]);
+        desk.change({ ...noChange(), edit: [change] });
+        expect(await texts("new")).toEqual(["new"]);
+    });
+    it("doesn't claim to cover a chat with an edit whose words it left out, or whose messages are missing", async () => {
+        await desk.open();
+        const change = { chatId: "!a:s", id: "1", by: "@ana:s", text: "new", at: 9, edit: "$e" };
+        desk.change({ ...noChange(), edit: [change], depth: { "!a:s": depth, "!b:s": depth } });
+        expect(await reopen()).toEqual({ "!b:s": depth });
+        desk.change({ ...noChange(), put: [entry("3", "one", { chatId: "!b:s" })] });
+        await desk.close();
+        const records = await Records.join(vault.key);
+        await records.put(Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`index ${i}`, undefined])));
+        records.close();
+        desk = new MessageIndex(await Records.join(vault.key));
+        expect(await desk.open()).toEqual({});
+    });
+    it("doesn't claim to reach what was lost, or what was saved without its author", async () => {
+        await desk.open();
+        const before = entry("1", "one");
+        delete before.by;
+        desk.change({ ...noChange(), put: [before], depth: { "!a:s": depth } });
+        expect(await reopen()).toEqual({});
+        desk.change({ ...noChange(), put: [entry("1", "one")], depth: { "!a:s": depth } });
+        await desk.close();
+        const records = await Records.join(vault.key);
+        const get = records.get.bind(records);
+        records.get = <T>(name: string) =>
+            /^index \d/.test(name) ? Promise.reject(new Error("damaged")) : get<T>(name);
+        desk = new MessageIndex(records);
+        expect(await desk.open()).toEqual({});
+    });
+    it("never names a chat in the clear", async () => {
+        await desk.open();
+        desk.change({ ...noChange(), put: [entry("1", "x")] });
+        await desk.flush();
+        const db = await new Promise<IDBDatabase>((resolve) => {
+            const r = indexedDB.open("beepette");
+            r.onsuccess = () => resolve(r.result);
+        });
+        const keys = await new Promise<IDBValidKey[]>((resolve) => {
+            const r = db.transaction("records").objectStore("records").getAllKeys();
+            r.onsuccess = () => resolve(r.result);
+        });
+        db.close();
+        const names = JSON.stringify(keys);
+        expect(names).toMatch(/index \d+/);
+        expect(names).not.toContain("!a:s");
+    });
+});
+
+describe("the index in a worker", () => {
+    it("answers over a message port, and passes failures on", async () => {
+        const { port1, port2 } = new MessageChannel();
+        serveDesk(port1, () => Promise.resolve(desk));
+        const far = callDesk(port2);
+        await far.open();
+        far.change({ ...noChange(), put: [entry("1", "the van")] });
+        expect((await far.find("van", ["!a:s"])).hits).toHaveLength(1);
+        expect((await far.find("van", ["!b:s"])).hits).toHaveLength(0);
+        await far.close();
+        port1.close();
+        const broken = new MessageChannel();
+        serveDesk(broken.port1, () => Promise.reject(new Error("no storage")));
+        await expect(callDesk(broken.port2).open()).rejects.toThrow("Search isn't available");
+        broken.port1.close();
+    });
+    it("doesn't hold up locking or signing out when the worker never answers", async () => {
+        const { port1, port2 } = new MessageChannel();
+        const silent = callDesk(port2, 20);
+        await expect(silent.flush()).rejects.toThrow("Search isn't available");
+        await expect(silent.close()).rejects.toThrow("Search isn't available");
+        port1.close();
+    });
+});

@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { SearchIndex, snippet, type Entry } from "./search.ts";
+
+let n = 0;
+const entry = (text: string, o: Partial<Entry> = {}): Entry => ({
+    chatId: "c",
+    id: `m${n++}`,
+    at: n,
+    sender: "Ana Silva",
+    text,
+    ...o,
+});
+const filled = (...entries: Entry[]) => {
+    const index = new SearchIndex();
+    entries.forEach((e) => index.put(e));
+    return index;
+};
+const texts = (index: SearchIndex, query: string, chats?: string[]) =>
+    index.find(query, chats && new Set(chats)).hits.map((h) => h.text);
+
+describe("searching messages", () => {
+    it("finds messages with every word, in any order, newest first", () => {
+        const index = filled(entry("the blue van"), entry("a van"), entry("Van, but BLUE"));
+        expect(texts(index, "blue van")).toEqual(["Van, but BLUE", "the blue van"]);
+    });
+    it("ignores accents and case, and finds part of a word and text without spaces", () => {
+        const index = filled(entry("Café Zoë"), entry("我们明天见"));
+        expect([texts(index, "cafe zoe"), texts(index, "明天")]).toEqual([["Café Zoë"], ["我们明天见"]]);
+    });
+    it("finds nothing for an empty search", () => {
+        expect(texts(filled(entry("x")), "  ")).toEqual([]);
+    });
+    it("can look in some chats only", () => {
+        const index = filled(entry("one", { chatId: "a" }), entry("one", { chatId: "b" }));
+        expect(index.find("one", new Set(["b"])).hits.map((h) => h.chatId)).toEqual(["b"]);
+    });
+    it("follows edits and deletions", () => {
+        const index = filled(entry("old", { id: "1" }));
+        expect(index.put(entry("new", { id: "1", at: 5 }))).toBe(true);
+        expect([texts(index, "old"), texts(index, "new"), index.reach().count]).toEqual([[], ["new"], 1]);
+        index.remove("c", "1");
+        expect([texts(index, "new"), index.reach()]).toEqual([[], { count: 0 }]);
+    });
+    it("drops the words of a waiting edit with the message they were for", () => {
+        const index = new SearchIndex();
+        const waiting = { chatId: "c", id: "1", by: "a", text: "secret", at: 2, edit: "e" };
+        index.edit(waiting);
+        expect([index.remove("c", "1"), index.waiting()]).toEqual([true, []]);
+        index.restore([], [waiting, { ...waiting, id: "2", edit: "f" }]);
+        expect(index.waiting().map((e) => e.id)).toEqual(["2"]);
+    });
+    it("doesn't bring back words from an edit that was taken back while saved messages were loading", () => {
+        const index = new SearchIndex();
+        index.remove("c", "e");
+        index.restore([entry("taken back", { id: "1", edit: { id: "e", at: 2 } }), entry("kept")]);
+        expect(index.in("c").map((e) => e.text)).toEqual(["kept"]);
+    });
+    it("reports only real changes, so nothing is saved for nothing", () => {
+        const e = entry("same");
+        const index = filled(e);
+        expect([index.put({ ...e }), index.remove("c", "other")]).toEqual([false, false]);
+    });
+    it("drops a disappearing message once its time is up", () => {
+        const index = filled(entry("secret", { until: 100 }));
+        expect(index.find("secret", undefined, 99).hits).toHaveLength(1);
+        expect(index.find("secret", undefined, 100).hits).toHaveLength(0);
+        expect([index.expire(100), index.reach().count]).toEqual([["c"], 0]);
+    });
+    it("never lets saved messages replace newer ones or bring back deleted ones", () => {
+        const index = filled(entry("edited", { id: "1" }));
+        index.remove("c", "2");
+        index.restore([
+            entry("before the edit", { id: "1" }),
+            entry("deleted", { id: "2" }),
+            entry("kept", { id: "3" }),
+        ]);
+        expect(index.in("c").map((e) => e.text)).toEqual(["edited", "kept"]);
+    });
+    it("says when there are more results than it shows, and how far back it reaches", () => {
+        const index = filled(...Array.from({ length: 150 }, (_, i) => entry("again", { at: 1000 + i })));
+        const { hits, more } = index.find("again");
+        expect([hits.length, more, hits[0]?.at, index.reach()]).toEqual([100, true, 1149, { count: 150, since: 1000 }]);
+    });
+    it("answers in under 200 ms across 100,000 messages", () => {
+        const words = "van table blue Tuesday café message later perhaps keys garden".split(" ");
+        const index = new SearchIndex();
+        for (let i = 0; i < 100_000; i++)
+            index.put(entry(Array.from({ length: 14 }, (_, k) => words[(i * 7 + k * k) % 10]).join(" "), { at: i }));
+        for (const query of ["garden table", "nowhere", "a"]) {
+            const start = performance.now();
+            index.find(query);
+            expect(performance.now() - start).toBeLessThan(200);
+        }
+    });
+});
+
+describe("the words around a result", () => {
+    const show = (text: string, query: string) =>
+        snippet(text, query)
+            .map((p) => (p.hit ? `[${p.text}]` : p.text))
+            .join("");
+    it("marks each match in the original spelling", () => {
+        expect(show("Le café est là", "CAFE la")).toBe("Le [café] est [là]");
+        expect(show("👍 ok then", "ok")).toBe("👍 [ok] then");
+    });
+    it("starts near the first match in a long message, and stays on one line", () => {
+        const out = show(`${"word ".repeat(50)}needle\nafter`, "needle");
+        expect(out.startsWith("…word")).toBe(true);
+        expect(out).toContain("[needle] after");
+        expect(out.length).toBeLessThan(80);
+    });
+    it("marks overlapping words once", () => {
+        expect(show("garden", "gard arden")).toBe("[garden]");
+    });
+});

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+output/
+.env*
+*.local
+.DS_Store
+*.log
+.idea/
+.vscode/
+.claude/settings.local.json

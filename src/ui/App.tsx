@@ -1,0 +1,87 @@
+import { useEffect, useMemo } from "react";
+import type { Source } from "../source/source.ts";
+import { ChatList } from "./ChatList.tsx";
+import { Conversation } from "./Conversation.tsx";
+import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSource } from "./data.ts";
+import { Details } from "./Details.tsx";
+import { MOD, useShortcuts } from "./keys.ts";
+import { Overlays } from "./Overlays.tsx";
+import { Rail } from "./Rail.tsx";
+import { useUi } from "./state.ts";
+import { useAlerts } from "./useAlerts.ts";
+
+/** A file dropped where nothing takes it would replace Beepette in the tab. */
+function useNoStrayDrop(): void {
+    useEffect(() => {
+        const refuse = (e: DragEvent) => {
+            if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "none";
+        };
+        window.addEventListener("dragover", refuse);
+        window.addEventListener("drop", refuse);
+        return () => {
+            window.removeEventListener("dragover", refuse);
+            window.removeEventListener("drop", refuse);
+        };
+    }, []);
+}
+
+/** The signed-in app: the rail, the list, the open chat, and whatever lies on top of them. */
+function Shell() {
+    const source = useSource();
+    const inbox = useInbox();
+    const { pinned, rest } = useList();
+    const { selected, details, theme } = useUi();
+    const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
+    useShortcuts(source, inbox, order);
+    useAlerts(inbox);
+    useNoStrayDrop();
+    useEffect(() => {
+        if (theme === "system") delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = theme;
+    }, [theme]);
+    const c = selected ? inbox.byId.get(selected) : undefined;
+    return (
+        <div className="flex h-full">
+            <div className={`${c ? "hidden md:flex" : "flex flex-1 md:flex-none"} min-w-0`}>
+                <Rail />
+                <ChatList />
+            </div>
+            <div className={`${c ? "flex" : "hidden md:flex"} relative min-w-0 flex-1`}>
+                {c ? (
+                    <>
+                        <Conversation c={c} />
+                        {details && <Details c={c} />}
+                    </>
+                ) : (
+                    <main className="grid flex-1 place-items-center bg-page p-8 text-center text-soft">
+                        <p>
+                            Pick a chat, or press <kbd className="key">{MOD}</kbd> <kbd className="key">K</kbd> to find
+                            one.
+                        </p>
+                    </main>
+                )}
+            </div>
+            <Overlays />
+        </div>
+    );
+}
+
+/** Works out the conversations once, for everything below it. */
+function WithInbox() {
+    return (
+        <InboxContext.Provider value={useBuildInbox()}>
+            <Shell />
+        </InboxContext.Provider>
+    );
+}
+
+/** The whole app for one source, whether that is a real account or the demo. */
+export function App({ source }: { source: Source }) {
+    return (
+        <SourceContext.Provider value={source}>
+            <WithInbox />
+        </SourceContext.Provider>
+    );
+}

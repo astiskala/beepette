@@ -1,0 +1,99 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
+import { defineConfig } from "vitest/config";
+
+const BEEPER = "https://matrix.beeper.com";
+const HOMESERVER = process.env.BEEPETTE_HOMESERVER ?? BEEPER;
+const BEEPER_MEDIA = [
+    // Beeper's own storage account. It keeps files in several buckets there, and adds more over time.
+    "https://*.63a13c95efabf27036cee0f37386b781.r2.cloudflarestorage.com",
+    "https://s3.eu-central-1.wasabisys.com",
+    "https://remote.eu-central-2.media.beeper.com",
+];
+const CONNECT = ["'self'", HOMESERVER, ...(HOMESERVER === BEEPER ? BEEPER_MEDIA : [])].join(" ");
+
+/** What a policy in the page itself can't say. Any other server for the built app must send these too. */
+const HEADERS = {
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+};
+
+/** Builds the service worker, and tells it every file of this version. */
+const offline = (): Plugin => ({
+    name: "offline",
+    apply: "build",
+    buildStart() {
+        this.emitFile({ type: "chunk", id: "src/sw.ts", fileName: "sw.js" });
+    },
+    // The page is written last, and it names the other files.
+    generateBundle: {
+        order: "post",
+        handler(_, bundle) {
+            const worker = bundle["sw.js"];
+            if (worker?.type !== "chunk") throw new Error("The service worker wasn't built");
+            const hash = createHash("sha256");
+            const still = readdirSync("public");
+            for (const name of still) hash.update(readFileSync(`public/${name}`));
+            const built = Object.keys(bundle).filter((name) => name !== "sw.js" && name !== "index.html");
+            const page = bundle["index.html"];
+            hash.update(built.join())
+                .update(page?.type === "asset" ? page.source : "")
+                .update(worker.code);
+            worker.code = worker.code
+                .replaceAll("__FILES__", JSON.stringify(["/", ...[...built, ...still].map((name) => `/${name}`)]))
+                .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
+        },
+    },
+});
+
+export default defineConfig({
+    // The app has one page, so any other address is a mistake and not another way in.
+    appType: "mpa",
+    preview: { headers: HEADERS },
+    define: { __HOMESERVER__: JSON.stringify(HOMESERVER) },
+    optimizeDeps: { exclude: ["@matrix-org/matrix-sdk-crypto-wasm"] },
+    build: { target: "es2024" },
+    plugins: [
+        react(),
+        tailwindcss(),
+        offline(),
+        {
+            name: "content-security-policy",
+            apply: "build",
+            transformIndexHtml: () => [
+                {
+                    tag: "meta",
+                    injectTo: "head-prepend",
+                    attrs: {
+                        "http-equiv": "Content-Security-Policy",
+                        content: [
+                            "default-src 'none'",
+                            "script-src 'self' 'wasm-unsafe-eval'",
+                            "style-src 'self'",
+                            "img-src 'self' blob: data:",
+                            "media-src blob:",
+                            "worker-src 'self'",
+                            "manifest-src 'self'",
+                            `connect-src ${CONNECT}`,
+                            "base-uri 'none'",
+                            "form-action 'none'",
+                        ].join("; "),
+                    },
+                },
+            ],
+        },
+    ],
+    test: {
+        include: ["src/**/*.test.ts"],
+        coverage: {
+            // The interface is covered by the browser tests, which this can't see.
+            include: ["src/{beeper,domain,matrix,storage}/**/*.ts"],
+            exclude: ["src/**/*.test.ts", "src/matrix/testing.ts"],
+            thresholds: { statements: 88, branches: 80, functions: 85, lines: 90 },
+        },
+    },
+});

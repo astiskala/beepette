@@ -1,0 +1,279 @@
+import { fold } from "./text.ts";
+
+/** One message as search keeps it. */
+export interface Entry {
+    chatId: string;
+    id: string;
+    at: number;
+    sender: string;
+    text: string;
+    /** When a disappearing message must be gone. */
+    until?: number;
+    /** Its author's id. Only they can change it. */
+    by?: string;
+    /** The edit these words are from. */
+    edit?: { id: string; at: number };
+}
+
+/** New words for a message, which may not have been read yet. */
+export interface Edit {
+    chatId: string;
+    /** The message it changes. */
+    id: string;
+    by: string;
+    text: string;
+    at: number;
+    edit: string;
+}
+
+interface Kept extends Entry {
+    folded: string;
+}
+
+const MOST = 100;
+/** The words to look for, without differences in case or accents. */
+const wordsOf = (query: string) => fold(query).split(/\s+/).filter(Boolean);
+/** Whether two entries say the same, so nothing has to be saved again. */
+const same = (a: Entry, b: Entry) =>
+    a.text === b.text &&
+    a.at === b.at &&
+    a.sender === b.sender &&
+    a.until === b.until &&
+    a.edit?.id === b.edit?.id &&
+    a.by === b.by;
+
+/** Every searchable message in memory. Reading through all of them is fast enough, and finds parts of words. */
+export class SearchIndex {
+    private chats = new Map<string, Map<string, Kept>>();
+    /** The newest edit by each person of a message that hasn't been read yet. */
+    private edits = new Map<string, Edit>();
+    private count = 0;
+    /** Newest first. Made again when it is needed after a change. */
+    private order: Kept[] | undefined;
+    private gone: Set<string> | undefined = new Set();
+
+    /** Returns whether anything changed. An older version never replaces a newer one. */
+    put(given: Entry): boolean {
+        const e = this.newest(given);
+        let chat = this.chats.get(e.chatId);
+        if (!chat) this.chats.set(e.chatId, (chat = new Map<string, Kept>()));
+        const old = chat.get(e.id);
+        if (old && same(old, e)) return false;
+        if (!old) this.count++;
+        chat.set(e.id, { ...e, folded: fold(e.text) });
+        this.order = undefined;
+        return true;
+    }
+
+    /** Gives a message its newest words, since an edit can arrive before the message it changes. */
+    private newest(e: Entry): Entry {
+        const key = keyOf(e.chatId, e.id, e.by ?? "");
+        const waiting = this.edits.get(key);
+        this.edits.delete(key);
+        const old = this.chats.get(e.chatId)?.get(e.id);
+        const at = e.edit?.at ?? -Infinity;
+        if (waiting && waiting.at > at) return { ...e, text: waiting.text, edit: { id: waiting.edit, at: waiting.at } };
+        return old?.edit && old.edit.at > at ? { ...e, text: old.text, edit: old.edit } : e;
+    }
+
+    /** Returns whether anything changed. */
+    edit(x: Edit): boolean {
+        if (this.isGone(x.chatId, x.id) || this.isGone(x.chatId, x.edit)) return false;
+        const old = this.chats.get(x.chatId)?.get(x.id);
+        if (old) {
+            if (old.by !== x.by || (old.edit && !isNewer(x, old.edit.at, old.text))) return false;
+            return this.put({ ...plain(old), text: x.text, edit: { id: x.edit, at: x.at } });
+        }
+        const key = keyOf(x.chatId, x.id, x.by);
+        const waiting = this.edits.get(key);
+        if (waiting && !isNewer(x, waiting.at, waiting.text)) return false;
+        this.edits.set(key, x);
+        return true;
+    }
+
+    /** The edits to save, without their words: their messages may go without this browser seeing it. */
+    waiting(): Edit[] {
+        return [...this.edits.values()].map((x) => ({ ...x, text: "" }));
+    }
+
+    /** Taking back an edit removes its words. The ones before it return once the message is read again. */
+    private takeBack(chatId: string, edit: string): boolean {
+        let changed = false;
+        for (const [key, x] of this.edits)
+            if (x.chatId === chatId && x.edit === edit) changed = this.edits.delete(key) || changed;
+        const from = [...(this.chats.get(chatId)?.values() ?? [])].find((e) => e.edit?.id === edit);
+        return from ? this.drop(chatId, from.id) : changed;
+    }
+
+    /** Takes the words of edits that wait for this message with it. */
+    remove(chatId: string, id: string): boolean {
+        let changed = this.takeBack(chatId, id);
+        for (const [key, x] of this.edits)
+            if (x.chatId === chatId && x.id === id) changed = this.edits.delete(key) || changed;
+        return this.drop(chatId, id) || changed;
+    }
+
+    /** Whether a message was deleted while the saved ones were still loading. */
+    private isGone(chatId: string, id: string): boolean {
+        return !!this.gone?.has(`${chatId}\n${id}`);
+    }
+
+    /** Takes one message out, and remembers that while saved messages are still loading. */
+    private drop(chatId: string, id: string): boolean {
+        this.gone?.add(`${chatId}\n${id}`);
+        const chat = this.chats.get(chatId);
+        if (!chat?.delete(id)) return false;
+        this.count--;
+        if (!chat.size) this.chats.delete(chatId);
+        this.order = undefined;
+        return true;
+    }
+
+    /** Drops every message of a chat. Returns whether there were any. */
+    forget(chatId: string): boolean {
+        for (const [key, x] of this.edits) if (x.chatId === chatId) this.edits.delete(key);
+        const chat = this.chats.get(chatId);
+        if (!chat) return false;
+        this.count -= chat.size;
+        this.chats.delete(chatId);
+        this.order = undefined;
+        return true;
+    }
+
+    /** Adds saved messages and waiting edits once. Whatever arrived while they were loading is newer. */
+    restore(entries: Entry[], edits: Edit[] = []): void {
+        const stays = (e: Entry) => !this.isGone(e.chatId, e.id) && !(e.edit && this.isGone(e.chatId, e.edit.id));
+        for (const e of entries) if (!this.chats.get(e.chatId)?.has(e.id) && stays(e)) this.put(e);
+        for (const x of edits) this.edit(x);
+        this.gone = undefined;
+    }
+
+    /** Every message kept for one chat, in the form that is saved. */
+    in(chatId: string): Entry[] {
+        return [...(this.chats.get(chatId)?.values() ?? [])].map(plain);
+    }
+
+    /** The chats that have messages here. */
+    chatIds(): string[] {
+        return [...this.chats.keys()];
+    }
+
+    /** Drops messages whose time is up, and names their chats. */
+    expire(now: number): string[] {
+        const changed = new Set<string>();
+        for (const [chatId, chat] of [...this.chats])
+            for (const e of [...chat.values()])
+                if (e.until !== undefined && e.until <= now && this.remove(chatId, e.id)) changed.add(chatId);
+        return [...changed];
+    }
+
+    /**
+     * Finds the messages that contain every word of a query, newest first. `more` means there were too many to
+     * return.
+     */
+    find(query: string, chats?: ReadonlySet<string>, now = Date.now()): { hits: Entry[]; more: boolean } {
+        const words = wordsOf(query);
+        const hits: Entry[] = [];
+        if (!words.length) return { hits, more: false };
+        for (const e of this.newestFirst()) {
+            if (chats && !chats.has(e.chatId)) continue;
+            if (e.until !== undefined && e.until <= now) continue;
+            if (!words.every((w) => e.folded.includes(w))) continue;
+            if (hits.length === MOST) return { hits, more: true };
+            hits.push(plain(e));
+        }
+        return { hits, more: false };
+    }
+
+    /** How many messages can be found, and when the oldest was sent. */
+    reach(chats?: ReadonlySet<string>): { count: number; since?: number } {
+        const all = chats ? this.newestFirst().filter((e) => chats.has(e.chatId)) : this.newestFirst();
+        const oldest = all.at(-1);
+        return { count: all.length, ...(oldest ? { since: oldest.at } : {}) };
+    }
+
+    /** Every message with the newest first. Sorted once, and again only after a change. */
+    private newestFirst(): Kept[] {
+        return (this.order ??= [...this.chats.values()].flatMap((c) => [...c.values()]).sort((a, b) => b.at - a.at));
+    }
+}
+
+/** An edit read again brings back the words that weren't saved. */
+const isNewer = (x: Edit, at: number, text: string) => x.at > at || (x.at === at && !text && !!x.text);
+
+/** Names a message together with who wrote it, since only the writer can edit it. */
+const keyOf = (chatId: string, id: string, by: string) => [chatId, id, by].join("\n");
+
+/** An entry without what is only kept to search faster. */
+const plain = ({ chatId, id, at, sender, text, until, by, edit }: Kept): Entry => ({
+    chatId,
+    id,
+    at,
+    sender,
+    text,
+    ...(until === undefined ? {} : { until }),
+    ...(by === undefined ? {} : { by }),
+    ...(edit ? { edit } : {}),
+});
+
+/** Folded text, and for each of its characters the place it came from. */
+function foldWithPlaces(text: string): { folded: string; from: number[]; to: number[] } {
+    let folded = "";
+    const [from, to]: [number[], number[]] = [[], []];
+    let at = 0;
+    for (const c of text) {
+        const f = fold(c);
+        from.push(...Array<number>(f.length).fill(at));
+        to.push(...Array<number>(f.length).fill(at + c.length));
+        folded += f;
+        at += c.length;
+    }
+    return { folded, from, to };
+}
+
+/** Where the words of the query are, in order and without overlaps. */
+function matches(text: string, query: string): [number, number][] {
+    const { folded, from, to } = foldWithPlaces(text);
+    const found: [number, number][] = [];
+    for (const w of wordsOf(query))
+        for (let at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + w.length))
+            found.push([from[at] ?? 0, to[at + w.length - 1] ?? text.length]);
+    const joined: [number, number][] = [];
+    for (const [start, end] of found.sort((a, b) => a[0] - b[0])) {
+        const last = joined.at(-1);
+        if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+        else joined.push([start, end]);
+    }
+    return joined;
+}
+
+const BEFORE = 30;
+const LENGTH = 200;
+
+/** A piece of a text, and whether it matches what was searched for. */
+export interface Piece {
+    text: string;
+    hit: boolean;
+}
+
+/** The part of a message around the first match, on one line, with the matches marked. */
+export function snippet(text: string, query: string): Piece[] {
+    const line = text.replace(/\s+/g, " ").trim();
+    const found = matches(line, query);
+    const first = found[0]?.[0] ?? 0;
+    const cut = first > BEFORE * 2 ? first - BEFORE : 0;
+    const space = cut ? line.indexOf(" ", cut) : -1;
+    const start = space >= 0 && space < first ? space + 1 : cut;
+    const end = Math.min(line.length, start + LENGTH);
+    const pieces: Piece[] = cut ? [{ text: "…", hit: false }] : [];
+    let at = start;
+    for (const [a, b] of found) {
+        if (a >= end) break;
+        if (a > at) pieces.push({ text: line.slice(at, a), hit: false });
+        pieces.push({ text: line.slice(a, b), hit: true });
+        at = b;
+    }
+    if (at < end) pieces.push({ text: line.slice(at, end), hit: false });
+    if (end < line.length) pieces.push({ text: "…", hit: false });
+    return pieces;
+}

@@ -1,0 +1,110 @@
+import {
+    Archive,
+    ArchiveRestore,
+    ArrowDownToLine,
+    ArrowLeft,
+    ArrowRight,
+    Bell,
+    BellOff,
+    Mail,
+    MailOpen,
+    Pin,
+    PinOff,
+    Trash2,
+    type LucideIcon,
+} from "lucide-react";
+import { isUnread, type Conversation } from "../domain/inbox.ts";
+import type { Source } from "../source/source.ts";
+import { archive, movePin, neighbour, toggleLow, toggleMute, togglePin, toggleUnread } from "./actions.ts";
+import { mergeActions } from "./merging.ts";
+import { useUi } from "./state.ts";
+
+/** Something that can be done to a chat, with how it looks in a menu. */
+export interface ChatAction {
+    id: string;
+    icon: LucideIcon;
+    label: string;
+    /** The letter that does the same to the open chat. */
+    key?: string;
+    /** It can't be undone, so it stands out. */
+    danger?: true;
+    run: () => void;
+}
+
+/** What can be done to a chat, for its menus, the palette and the letter keys alike. */
+export function chatActions(source: Source, c: Conversation, order: Conversation[]): ChatAction[] {
+    const pinned = c.pinOrder !== undefined;
+    const unread = isUnread(c);
+    const pins = order.filter((x) => x.pinOrder !== undefined);
+    // A merged chat would be left with a hole in it.
+    const only = c.merged ? undefined : c.chats[0];
+    const at = pins.findIndex((x) => x.id === c.id);
+    return [
+        {
+            id: "archive",
+            icon: c.archived ? ArchiveRestore : Archive,
+            label: c.archived ? "Move to inbox" : "Archive",
+            key: "E",
+            run: () => archive(source, c, neighbour(order, c.id)),
+        },
+        {
+            id: "pin",
+            icon: pinned ? PinOff : Pin,
+            label: pinned ? "Unpin" : "Pin",
+            key: "P",
+            run: () => togglePin(source, c),
+        },
+        ...(at > 0
+            ? [
+                  {
+                      id: "pin-earlier",
+                      icon: ArrowLeft,
+                      label: "Move pin earlier",
+                      run: () => movePin(source, pins, c, at - 1),
+                  },
+              ]
+            : []),
+        ...(at >= 0 && at < pins.length - 1
+            ? [
+                  {
+                      id: "pin-later",
+                      icon: ArrowRight,
+                      label: "Move pin later",
+                      run: () => movePin(source, pins, c, at + 1),
+                  },
+              ]
+            : []),
+        {
+            id: "unread",
+            icon: unread ? MailOpen : Mail,
+            label: unread ? "Mark as read" : "Mark as unread",
+            key: "U",
+            run: () => toggleUnread(source, c),
+        },
+        {
+            id: "mute",
+            icon: c.muted ? Bell : BellOff,
+            label: c.muted ? "Unmute" : "Mute",
+            key: "M",
+            run: () => toggleMute(source, c),
+        },
+        {
+            id: "low",
+            icon: ArrowDownToLine,
+            label: c.lowPriority ? "Remove from low priority" : "Move to low priority",
+            run: () => toggleLow(source, c),
+        },
+        ...mergeActions(source, c),
+        ...(only?.capabilities.deleteChat && only.route.state === "clear"
+            ? [
+                  {
+                      id: "delete",
+                      icon: Trash2,
+                      label: only.group ? "Leave and delete" : "Delete chat",
+                      danger: true as const,
+                      run: () => useUi.setState({ asking: { what: "delete" as const, chatId: only.id } }),
+                  },
+              ]
+            : []),
+    ];
+}

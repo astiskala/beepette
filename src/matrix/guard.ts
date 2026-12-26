@@ -1,0 +1,255 @@
+import type { ACCEPT, DELETE_CHAT } from "../beeper/formats.ts";
+import type { POLL, VOTE } from "../beeper/polls.ts";
+
+/** Every request the Matrix library makes passes through `decide`. Anything not listed here never leaves the browser. */
+export type Decision = { allow: true } | { allow: false; reason: string };
+
+/** A message, reaction or vote that is on its way now. */
+export interface Sending {
+    chatId: string;
+    type:
+        | "m.room.encrypted"
+        | "m.room.message"
+        | "m.sticker"
+        | "m.reaction"
+        | typeof POLL
+        | typeof VOTE
+        | typeof ACCEPT
+        | typeof DELETE_CHAT;
+    /** The request has left the browser, so the message may have been sent. */
+    left: boolean;
+    /** Why it may no longer go, asked at the last moment. */
+    stop: Check;
+}
+
+/** Gives the reason something may not leave, if there is one. */
+export type Check = () => string | undefined;
+
+/** What may be sent right now. Whoever wants to make a change says so here first. */
+export interface GuardState {
+    /** True only while the person is verifying this browser. */
+    signature: boolean;
+    /** True once this browser is verified. Nothing may be sent or changed before that. */
+    changes: boolean;
+    /** By transaction id. A message can only go to the chat it was written for. */
+    sending: Map<string, Sending>;
+    /** The bodies of files a message is uploading now, with a last check for each. No other file may leave. */
+    uploading: Map<unknown, Check>;
+    /** The messages and reactions the person is deleting now, with a last check for each. */
+    removing: Map<string, Check>;
+    /** The settings of chats the person is changing now, named by `settingOf`, with a last check for each. */
+    setting: Map<string, Check>;
+    /** The chats whose people are being told now that the person is typing, with a last check for each. */
+    typing: Map<string, Check>;
+    /** The people the person is starting a chat with now, with a last check for each. */
+    starting: Map<string, Check>;
+    /** Steps of the merge or split the person asked for, named by `mergeStep`. Leaving a failed new chat is one too. */
+    merging: Set<string>;
+    /** Aborted when this page is done with the account. Cuts off what is under way, and nothing follows. */
+    ended: AbortController;
+}
+
+/** A guard that lets nothing be changed yet. */
+export const newGuard = (): GuardState => ({
+    signature: false,
+    changes: false,
+    sending: new Map(),
+    uploading: new Map(),
+    removing: new Map(),
+    setting: new Map(),
+    typing: new Map(),
+    starting: new Map(),
+    merging: new Set(),
+    ended: new AbortController(),
+});
+
+/** How long the first sync may take. The server can go quiet for minutes while it gathers a big account. */
+const FIRST_SYNC = 10 * 60_000;
+
+const CLIENT = /^\/_matrix\/client\/(?:r0|v1|v3|unstable(?:\/(?!com\.beeper\.inbox)[^/]+)?)(\/.*)$/;
+const REDACT = /^\/rooms\/[^/]+\/redact\/([^/]+)\/[^/]+$/;
+/** Reading a file, and adding one. */
+const DOWNLOAD = /^\/_matrix\/client\/v1\/media\/download\/[^/]+\/[^/]+$/;
+const UPLOAD = "/_matrix/media/v3/upload";
+const CHILD = /^\/rooms\/([^/]+)\/state\/m\.space\.child\/([^/]+)$/;
+const LEAVE = /^\/rooms\/([^/]+)\/(leave|forget)$/;
+const SETTING =
+    /^\/rooms\/([^/]+)\/state\/(?:(com\.beeper\.disappearing_timer|m\.room\.name|m\.room\.topic)|(m\.room\.member)\/([^/]+))$/;
+const TYPING = /^\/rooms\/([^/]+)\/typing\/[^/]+$/;
+const SEND = /^\/rooms\/([^/]+)\/send\/([^/]+)\/([^/]+)$/;
+
+/** To-device traffic the encryption library needs. None of it is visible in a chat. */
+const TO_DEVICE = ["m.room.encrypted", "m.secret.request", "m.room_key_request", "m.dummy"];
+
+const POST_ALLOWED = [
+    /^\/login$/, // sign in
+    /^\/logout$/, // sign out this device
+    /^\/keys\/upload$/, // publish this device's own keys
+    /^\/keys\/query$/, // look up device keys
+    /^\/keys\/claim$/, // start an encrypted session
+    /^\/user\/[^/]+\/filter$/, // save a sync filter
+];
+
+/** Allowed in a verified browser, besides sending. */
+const CHANGES: [string, RegExp][] = [
+    // Archive, read and unread.
+    ["PUT", /^\/com\.beeper\.inbox\/user\/[^/]+\/rooms\/[^/]+\/inbox_state$/],
+    // An empty marker moves a chat out of the archive.
+    ["PUT", /^\/user\/[^/]+\/rooms\/[^/]+\/account_data\/com\.beeper\.inbox\.done$/],
+    // Mute and unmute one chat.
+    ["PUT", /^\/user\/[^/]+\/rooms\/[^/]+\/account_data\/com\.beeper\.mute$/],
+    ["PUT", /^\/pushrules\/global\/room\/[^/]+$/],
+    ["DELETE", /^\/pushrules\/global\/room\/[^/]+$/],
+    // Pins and low priority.
+    ["PUT", /^\/user\/[^/]+\/rooms\/[^/]+\/tags\/m\.(favourite|lowpriority)$/],
+    ["DELETE", /^\/user\/[^/]+\/rooms\/[^/]+\/tags\/m\.(favourite|lowpriority)$/],
+    // The order of the pins.
+    ["PUT", /^\/user\/[^/]+\/account_data\/com\.beeper\.favourites_order$/],
+    // Adds keys to the existing backup, so other devices can read what was sent from here.
+    ["PUT", /^\/room_keys\/keys$/],
+];
+
+/** Decides whether one request may leave, by its method, its path and what is allowed now. */
+export function decide(method: string, path: string, state: GuardState, body?: unknown): Decision {
+    const m = method.toUpperCase();
+    const rest = CLIENT.exec(path)?.[1]?.replace(/\/$/, "");
+    if (m === "GET" && path.startsWith("/_matrix/client/")) return { allow: true };
+    if (m === "POST" && path === UPLOAD) return uploads(body, state) ? { allow: true } : refuse(m, "upload a file");
+    if (rest === undefined) return refuse(m, "an unknown address");
+    const allowed =
+        (m === "POST" && POST_ALLOWED.some((re) => re.test(rest))) ||
+        (m === "POST" && state.signature && rest === "/keys/signatures/upload") ||
+        (m === "PUT" && TO_DEVICE.includes(/^\/sendToDevice\/([^/]+)\/[^/]+$/.exec(rest)?.[1] ?? "")) ||
+        (state.changes && changes(m, rest, state, body));
+    return allowed ? { allow: true } : refuse(m, describe(rest));
+}
+
+/** Whether these exact bytes may be uploaded: someone said so, and nothing speaks against it now. */
+function uploads(body: unknown, state: GuardState): boolean {
+    const stop = state.uploading.get(body);
+    return state.changes && stop !== undefined && stop() === undefined;
+}
+
+/** What a verified browser may do. */
+const changes = (method: string, rest: string, state: GuardState, body: unknown): boolean =>
+    CHANGES.some(([m, re]) => m === method && re.test(rest)) ||
+    (method === "PUT" && sendingFor(rest, state) !== undefined) ||
+    (method === "PUT" &&
+        (asked(REDACT, rest, state.removing) || sets(rest, state) || asked(TYPING, rest, state.typing))) ||
+    starts(method, rest, state, body) ||
+    state.merging.has(mergeStep(method, rest) ?? "");
+
+/** A new room that invites the one person who was asked for, and does nothing else. */
+function starts(method: string, rest: string, state: GuardState, body: unknown): boolean {
+    if (method !== "POST" || rest !== "/createRoom" || !state.starting.size || typeof body !== "string") return false;
+    const asked = JSON.parse(body) as { invite?: unknown[] };
+    const [personId] = asked.invite ?? [];
+    const stop = typeof personId === "string" ? state.starting.get(personId) : undefined;
+    const plain = Object.keys(asked).every((k) => ["preset", "is_direct", "invite", "initial_state"].includes(k));
+    return plain && asked.invite?.length === 1 && stop !== undefined && stop() === undefined;
+}
+
+/** Names a request that makes, changes or ends a merged chat, with the rooms it touches. */
+function mergeStep(method: string, rest: string): string | undefined {
+    if (method === "POST" && rest === "/createRoom") return "create";
+    const [, room, child] = (method === "PUT" ? CHILD.exec(rest) : null) ?? [];
+    if (room && child) return `child ${decodeURIComponent(room)} ${decodeURIComponent(child)}`;
+    const [, left, how] = (method === "POST" ? LEAVE.exec(rest) : null) ?? [];
+    return left && how ? `${how} ${decodeURIComponent(left)}` : undefined;
+}
+
+/** The outbox entry this request belongs to, if the chat and type are the ones it was given and it may still go. */
+function sendingFor(rest: string, state: GuardState): Sending | undefined {
+    const [, chatId, type, id] = (SEND.exec(rest) ?? []).map(decodeURIComponent);
+    const entry = state.sending.get(id ?? "");
+    return entry && entry.chatId === chatId && entry.type === type && !entry.stop() ? entry : undefined;
+}
+
+/** Names one setting of one chat. For a membership it takes the person it is about. */
+export const settingOf = (chatId: string, type: string, person = ""): string => `${chatId} ${type} ${person}`;
+
+/** Whether the person is changing this setting of this chat, and may still. */
+function sets(rest: string, state: GuardState): boolean {
+    const [, chatId, type, member, person] = (SETTING.exec(rest) ?? []).map((x?: string) => x && decodeURIComponent(x));
+    const stop = chatId && state.setting.get(settingOf(chatId, type ?? member ?? "", person));
+    return !!stop && stop() === undefined;
+}
+
+/** Whether the person asked for this, for the chat or message in the address, and it may still go. */
+function asked(address: RegExp, rest: string, now: Map<string, Check>): boolean {
+    const id = address.exec(rest)?.[1];
+    const stop = id === undefined ? undefined : now.get(decodeURIComponent(id));
+    return stop !== undefined && stop() === undefined;
+}
+
+/** Turns a request down, with a reason that holds no ids or text. */
+const refuse = (method: string, what: string): Decision => ({ allow: false, reason: `${method} ${what}` });
+
+/** Names the kind of request without including room, user or event identifiers. */
+function describe(rest: string): string {
+    const kinds: [RegExp, string][] = [
+        [/\/send\//, "send a message"],
+        [/\/redact\//, "delete a message"],
+        [/\/receipt\/|\/read_markers$/, "mark as read"],
+        [/\/typing\//, "typing notice"],
+        [/^\/createRoom$/, "create a room"],
+        [/\/(leave|forget)$/, "leave a room"],
+        [/\/state\//, "change chat settings"],
+        [/\/account_data\//, "change account data"],
+        [/\/tags\//, "change pins"],
+        [/inbox_state/, "change archive state"],
+        [/^\/room_keys\//, "upload key backup"],
+        [/^\/keys\/device_signing/, "replace account identity"],
+        [/^\/keys\/signatures/, "sign a device"],
+        [/^\/pushers/, "change push"],
+        [/^\/account\//, "change account"],
+        [/^\/logout\/all$/, "sign out every device"],
+        [/^\/sendToDevice\//, "other device message"],
+    ];
+    return kinds.find(([re]) => re.test(rest))?.[1] ?? "other change";
+}
+
+/** What cuts a request off: the end of the session, except for signing out, and whatever limit it came with. */
+function signalFor(url: URL, leaving: boolean, state: GuardState, given: AbortSignal | null | undefined): AbortSignal {
+    // The library gives up on any sync after 80 seconds, but a big account's first one can take longer.
+    const firstSync = url.pathname.endsWith("/sync") && !url.searchParams.has("since");
+    const limit = firstSync ? AbortSignal.timeout(FIRST_SYNC) : given;
+    return AbortSignal.any([...(leaving ? [] : [state.ended.signal]), ...(limit ? [limit] : [])]);
+}
+
+/** A `fetch` that only lets listed requests through, and only to the homeserver. */
+export function guardedFetch(
+    homeserver: string,
+    state: GuardState,
+    onRefused: (reason: string) => void = () => undefined,
+    inner: typeof fetch = (...a) => globalThis.fetch(...a),
+): typeof fetch {
+    const origin = new URL(homeserver).origin;
+    return async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input.toString());
+        // Telling the server that this device signs out is the one thing left to do at the end.
+        const leaving = CLIENT.exec(url.pathname)?.[1] === "/logout";
+        if (!leaving) state.ended.signal.throwIfAborted();
+        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+        const verdict: Decision =
+            url.origin === origin
+                ? decide(method, url.pathname, state, init?.body)
+                : { allow: false, reason: "a different server" };
+        if (!verdict.allow) {
+            onRefused(verdict.reason);
+            return new Response(
+                JSON.stringify({ errcode: "M_FORBIDDEN", error: `Beepette refused: ${verdict.reason}` }),
+                { status: 403, headers: { "Content-Type": "application/json" } },
+            );
+        }
+        const entry = sendingFor(CLIENT.exec(url.pathname)?.[1] ?? "", state);
+        // Stopped here, it certainly wasn't sent. A request cut off later leaves that open.
+        if (entry && !navigator.onLine) throw new TypeError("offline");
+        if (entry) entry.left = true;
+        const options = { ...init, signal: signalFor(url, leaving, state, init?.signal) };
+        const media = method.toUpperCase() === "GET" && DOWNLOAD.test(url.pathname);
+        // Only downloads may redirect. The page policy limits where, and Fetch strips cross-origin authorization.
+        if (media) return inner(input, { ...options, redirect: "follow", credentials: "omit", cache: "no-store" });
+        return inner(input, { ...options, redirect: "error" });
+    };
+}

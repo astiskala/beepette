@@ -1,0 +1,28 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./ui/app.css";
+
+declare const __HOMESERVER__: string;
+const element = document.getElementById("root");
+if (!element) throw new Error("The page has no root element");
+const root = createRoot(element);
+
+if (new URLSearchParams(location.search).has("demo")) {
+    const [{ DemoSource }, { App }] = await Promise.all([import("./demo/demo.ts"), import("./ui/App.tsx")]);
+    root.render(
+        <StrictMode>
+            <App source={new DemoSource()} />
+        </StrictMode>,
+    );
+} else {
+    const [{ MatrixSession }, { Start }] = await Promise.all([import("./matrix/app.ts"), import("./ui/Start.tsx")]);
+    root.render(
+        <StrictMode>
+            <Start session={new MatrixSession(__HOMESERVER__)} />
+        </StrictMode>,
+    );
+}
+
+// Without it the app only needs a connection to open.
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+    navigator.serviceWorker.register("/sw.js").catch(() => undefined);

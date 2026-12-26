@@ -1,0 +1,336 @@
+import { ContextMenu } from "@base-ui/react/context-menu";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { AlarmClock, BellOff, Search, TriangleAlert } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { isUnread, listFor, type Conversation, type View } from "../domain/inbox.ts";
+import { open } from "./actions.ts";
+import { ConversationFace } from "./bits.tsx";
+import { chatActions } from "./chatActions.ts";
+import { useInbox, useList, useSnapshot, useSource } from "./data.ts";
+import { dueTime, listTime, reminderText } from "./format.ts";
+import { MOD } from "./keys.ts";
+import { LIST, useLayout } from "./layout.ts";
+import { useUi } from "./state.ts";
+import { usePinDrag } from "./usePinDrag.ts";
+import { ViewSwitcher } from "./ViewSwitcher.tsx";
+
+const EMPTY: Record<View, [string, string]> = {
+    inbox: ["Inbox is clear", "New messages bring chats back here."],
+    unread: ["You're all caught up", "Unread chats show here."],
+    low: ["No low priority chats", "Chats you move to low priority show here."],
+    snoozed: ["Nothing snoozed", "Chats you snooze in Beeper wait here until their time is up."],
+    requests: ["No requests", "People you haven't written with yet show here."],
+    archive: ["Nothing archived", "Archived chats show here until something new arrives."],
+};
+const ROW = 60;
+
+/** The menu that opens on a chat in the list with a right click or a long press. */
+function RowMenu({ c, order, children }: { c: Conversation; order: Conversation[]; children: ReactElement }) {
+    const source = useSource();
+    const letterKeys = useUi((s) => s.letterKeys);
+    if (useSnapshot().changes !== "on") return children;
+    const items = chatActions(source, c, order);
+    return (
+        <ContextMenu.Root>
+            <ContextMenu.Trigger render={children} />
+            <ContextMenu.Portal>
+                <ContextMenu.Positioner className="z-50 outline-none">
+                    <ContextMenu.Popup className="menu">
+                        {items.map((i) => (
+                            <ContextMenu.Item
+                                key={i.label}
+                                className={`pick menu-item ${i.danger ? "text-danger" : ""}`}
+                                onClick={i.run}
+                            >
+                                <i.icon size={15} className={i.danger ? "" : "text-soft"} />
+                                <span className="flex-1">{i.label}</span>
+                                {i.key && letterKeys && <span className="text-xs text-soft">{i.key}</span>}
+                            </ContextMenu.Item>
+                        ))}
+                    </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+        </ContextMenu.Root>
+    );
+}
+
+/** How much is unread, or a dot for a chat that was marked as unread by hand. */
+function Count({ c }: { c: Conversation }) {
+    if (!isUnread(c)) return null;
+    const tone = c.muted ? "bg-hover text-soft" : "bg-accent text-on-accent";
+    if (!c.unread) return <span className={`size-2.5 rounded-full ${tone}`} aria-label="Marked unread" role="img" />;
+    return (
+        <span
+            className={`min-w-4.5 rounded-full px-1.5 text-center text-xs leading-4.5 font-semibold ${tone}`}
+            aria-label={`${c.unread} unread`}
+            role="img"
+        >
+            {c.mentions ? "@" : ""}
+            {c.unread > 99 ? "99+" : c.unread}
+        </span>
+    );
+}
+
+/** What the person set in Beeper, which can only be changed there. */
+function Marks({ c }: { c: Conversation }) {
+    if (!c.remindAt) return null;
+    const label = reminderText(c.remindAt);
+    return (
+        <span title={label} className="shrink-0 self-center text-soft">
+            <AlarmClock size={12} role="img" aria-label={label} />
+        </span>
+    );
+}
+
+/** One chat in the list, with its last message or draft. */
+function Row({ c, order }: { c: Conversation; order: Conversation[] }) {
+    const source = useSource();
+    const active = useUi((s) => s.selected === c.id);
+    const draft = useUi((s) => s.drafts[c.id]?.trim());
+    const blocked = c.chats.every((x) => x.route.state !== "clear");
+    return (
+        <RowMenu c={c} order={order}>
+            <button
+                type="button"
+                data-chat={c.id}
+                aria-current={active || undefined}
+                onClick={() => open(source, c)}
+                className="flex h-14.5 w-full items-center gap-3.5 pick rounded-lg px-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
+            >
+                <ConversationFace c={c} size={38} />
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                        <span title={c.name} className={`truncate ${isUnread(c) ? "font-semibold" : "font-medium"}`}>
+                            {c.name}
+                        </span>
+                        {c.muted && <BellOff size={12} className="shrink-0 self-center text-soft" aria-label="Muted" />}
+                        <Marks c={c} />
+                        <span
+                            className={`ml-auto shrink-0 text-xs tabular-nums ${isUnread(c) && !c.muted ? "font-medium text-accent" : "text-soft"}`}
+                        >
+                            {c.snoozedUntil ? `Until ${dueTime(c.snoozedUntil)}` : listTime(c.lastActivity)}
+                        </span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                        {blocked && (
+                            <TriangleAlert size={13} className="shrink-0 text-danger" aria-label="Network unclear" />
+                        )}
+                        <span
+                            className={`flex-1 truncate text-sm ${isUnread(c) && !c.muted ? "text-ink" : "text-soft"}`}
+                        >
+                            {draft && !active ? (
+                                <>
+                                    <span className="font-semibold text-accent">Draft:</span> {draft}
+                                </>
+                            ) : (
+                                c.preview
+                            )}
+                        </span>
+                        <Count c={c} />
+                    </span>
+                </span>
+            </button>
+        </RowMenu>
+    );
+}
+
+/** A pinned chat, shown as a picture above the list. */
+function Pinned({ c, pins, order }: { c: Conversation; pins: Conversation[]; order: Conversation[] }) {
+    const source = useSource();
+    const active = useUi((s) => s.selected === c.id);
+    const drag = usePinDrag(c, pins);
+    return (
+        <RowMenu c={c} order={order}>
+            <button
+                type="button"
+                data-chat={c.id}
+                aria-current={active || undefined}
+                title={c.name}
+                onClick={() => open(source, c)}
+                {...drag}
+                className="data-[over]:bg-tint pick-under flex w-1/4 min-w-0 flex-col items-center gap-2 rounded-xl px-1 pt-2.5 pb-2 hover:bg-hover aria-[current]:bg-tint"
+            >
+                <ConversationFace c={c} size={44} />
+                <span className="absolute top-1 left-[max(2px,calc(50%-30px))] flex">
+                    <Marks c={c} />
+                </span>
+                <span className="absolute top-1 right-[max(2px,calc(50%-30px))] flex rounded-full ring-panel not-empty:ring-2">
+                    <Count c={c} />
+                </span>
+                <span
+                    className={`line-clamp-2 w-full text-center text-xs leading-3.5 wrap-anywhere ${isUnread(c) ? "font-semibold" : ""}`}
+                >
+                    {c.name}
+                </span>
+            </button>
+        </RowMenu>
+    );
+}
+
+/** The line between the list and the chat, which can be dragged or moved with the arrow keys. */
+function Divider() {
+    const set = useUi((s) => s.set);
+    const { list, most } = useLayout();
+    const clamp = (w: number) => set({ listWidth: Math.min(most, Math.max(LIST.min, w)) });
+    return (
+        <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Chat list width"
+            aria-valuenow={list}
+            aria-valuemin={LIST.min}
+            aria-valuemax={most}
+            tabIndex={0}
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && clamp(e.clientX - 56)}
+            onKeyDown={(e) =>
+                e.key === "ArrowLeft" ? clamp(list - LIST.step) : e.key === "ArrowRight" && clamp(list + LIST.step)
+            }
+            className="absolute inset-y-0 right-0 z-10 hidden w-px cursor-col-resize bg-line after:absolute after:inset-y-0 after:-inset-x-1 hover:bg-accent md:block"
+        />
+    );
+}
+
+/** The list of chats, with the pinned ones first. */
+export function ChatList() {
+    const { all } = useInbox();
+    const { pinned, rest } = useList();
+    const { status } = useSnapshot();
+    const { view, network, label, selected, landing, set } = useUi();
+    const { list } = useLayout();
+    const scroller = useRef<HTMLDivElement>(null);
+    const pins = useRef<HTMLDivElement>(null);
+    const switcher = useRef<HTMLButtonElement>(null);
+    const [margin, setMargin] = useState(0);
+    const order = [...pinned, ...rest];
+    // eslint-disable-next-line react-hooks/incompatible-library -- this component is not memoised by the compiler
+    const rows = useVirtualizer({
+        count: rest.length,
+        getScrollElement: () => scroller.current,
+        estimateSize: () => ROW,
+        overscan: 8,
+        scrollMargin: margin,
+        getItemKey: (i) => rest[i]?.id ?? i,
+    });
+
+    // A longer name can take a second line.
+    const pinNames = pinned.map((c) => c.name).join("\n");
+    useLayoutEffect(() => setMargin(pins.current?.offsetHeight ?? 0), [pinNames, list]);
+    // Braces matter: newer browsers return a promise here, which React would treat as a clean-up function.
+    useEffect(() => {
+        scroller.current?.scrollTo(0, 0);
+    }, [view, network, label]);
+    useEffect(() => {
+        const i = rest.findIndex((c) => c.id === selected);
+        if (i >= 0) rows.scrollToIndex(i);
+        // Follow the selection, not every reorder caused by new messages.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selected]);
+
+    const focusRow = (id: string) => {
+        const i = rest.findIndex((c) => c.id === id);
+        if (i >= 0) rows.scrollToIndex(i);
+        // A row far away exists only after the scroll.
+        requestAnimationFrame(() =>
+            scroller.current?.querySelector<HTMLElement>(`[data-chat="${CSS.escape(id)}"]`)?.focus(),
+        );
+    };
+    useEffect(() => {
+        if (!landing) return;
+        if (landing.id) focusRow(landing.id);
+        else requestAnimationFrame(() => switcher.current?.focus());
+        // Once for each chat that leaves, whatever happens to the list later.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [landing]);
+
+    const move = (e: React.KeyboardEvent) => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        const id = (e.target as HTMLElement).closest<HTMLElement>("[data-chat]")?.dataset.chat;
+        const next = order[order.findIndex((c) => c.id === id) + (e.key === "ArrowDown" ? 1 : -1)];
+        if (!next) return;
+        e.preventDefault();
+        focusRow(next.id);
+    };
+
+    const requests = listFor(all, "requests", { network, label }).rest.length;
+    return (
+        <section
+            aria-label="Chats"
+            style={{ "--w": `${list}px` } as React.CSSProperties}
+            className="relative flex min-w-0 flex-1 flex-col rounded-l-xl bg-panel md:w-(--w) md:flex-none"
+        >
+            <div className="flex flex-col gap-2 px-3 pt-2 pb-2">
+                <ViewSwitcher trigger={switcher} />
+                <button
+                    type="button"
+                    onClick={() => set({ dialog: "palette" })}
+                    className="flex h-8 items-center gap-2 rounded-lg border border-line bg-page px-2.5 text-sm text-soft hover:border-edge hover:text-ink"
+                >
+                    <Search size={14} /> <span className="flex-1 text-left">Find a chat or action</span>{" "}
+                    <kbd className="key leading-4">{MOD === "⌘" ? MOD : "Ctrl "}K</kbd>
+                </button>
+            </div>
+            {/* The arrow keys move between the buttons inside. */}
+            {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions */}
+            <div
+                ref={scroller}
+                onKeyDown={move}
+                className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 [scrollbar-width:thin]"
+            >
+                <div ref={pins}>
+                    {pinned.length > 0 && (
+                        <div
+                            role="group"
+                            aria-label="Pinned"
+                            className="mb-1 flex flex-wrap justify-center gap-y-0.5 border-b border-line pb-1.5"
+                        >
+                            {pinned.map((c) => (
+                                <Pinned key={c.id} c={c} pins={pinned} order={order} />
+                            ))}
+                        </div>
+                    )}
+                </div>
+                {order.length === 0 && (
+                    <div className="px-6 py-16 text-center">
+                        <p className="font-medium">{EMPTY[view][0]}</p>
+                        <p className="mt-1 text-sm text-soft">{EMPTY[view][1]}</p>
+                        {view === "inbox" && network && requests > 0 && (
+                            <button
+                                type="button"
+                                className="side-btn mx-auto mt-3"
+                                onClick={() => set({ view: "requests" })}
+                            >
+                                Show {requests} {requests === 1 ? "request" : "requests"}
+                            </button>
+                        )}
+                    </div>
+                )}
+                <ul className="relative" style={{ height: rows.getTotalSize() }}>
+                    {rows.getVirtualItems().map((v) => {
+                        const c = rest[v.index];
+                        return (
+                            c && (
+                                <li
+                                    key={v.key}
+                                    aria-setsize={rest.length}
+                                    aria-posinset={v.index + 1}
+                                    className="absolute inset-x-0 top-0"
+                                    style={{ height: ROW, transform: `translateY(${v.start - margin}px)` }}
+                                >
+                                    <Row c={c} order={order} />
+                                </li>
+                            )
+                        );
+                    })}
+                </ul>
+            </div>
+            <p className="flex items-center gap-2 border-t border-line px-3.5 py-1.5 text-xs text-soft" role="status">
+                <span
+                    className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-[light-dark(#1f7a4d,#6fd3a0)]" : "bg-danger"}`}
+                />{" "}
+                {status.text}
+            </p>
+            <Divider />
+        </section>
+    );
+}

@@ -1,0 +1,321 @@
+import type { Drafts, Session, Stage, Verification } from "../source/source.ts";
+import { eraseAll, Vault } from "../storage/vault.ts";
+import type { Connection, Credentials } from "./session.ts";
+import { DraftStore } from "./draftStore.ts";
+import { StartingSource, type Saved } from "./saved.ts";
+import { SnapshotWriter } from "./snapshotWriter.ts";
+
+/** A page that has to start again more often than this says so instead. */
+const RESTART_EVERY = 60_000;
+const RESTARTED = "beepette-restarted";
+
+const BEEPER = "https://matrix.beeper.com";
+const ELSEWHERE =
+    "This browser holds an account from a different server. Nothing was sent or deleted. Open the version of Beepette you signed in with.";
+
+/** What tabs say to each other: one asks for the account, and the one that has it may be unable to let go. */
+const ASK = "step aside";
+const CANT = "unsaved";
+/** Saving and starting again takes the other tab no longer than this. */
+const STEP_ASIDE = 15_000;
+
+/** Locking the page waits no longer than this for what is still being saved. */
+const LOCK_WAIT = 5_000;
+
+/** Owns the page's one account. The Matrix library loads only after the saved chats are on screen. */
+export class MatrixSession implements Session {
+    private listeners = new Set<() => void>();
+    private now: Stage = { kind: "opening" };
+    private vault: Vault | undefined;
+    private connection: Connection | undefined;
+    private source: StartingSource | undefined;
+    private snapshots: SnapshotWriter | undefined;
+
+    private draftStore: DraftStore | undefined;
+
+    private readonly tabs = new BroadcastChannel("beepette");
+    private holds = false;
+    /** Gives the account to the next tab that waits for it, or stops waiting for it. */
+    private readonly left = new AbortController();
+
+    constructor(private homeserver: string) {
+        this.tabs.addEventListener("message", (e) => e.data === ASK && this.holds && void this.stepAside());
+        void this.open().catch(() =>
+            this.set({
+                kind: "broken",
+                reason: "Beepette can't open its saved data in this browser. Private windows and blocked site data can cause this.",
+            }),
+        );
+        window.addEventListener("beforeunload", (e) => {
+            if (this.isUnsaved()) e.preventDefault();
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "hidden") void this.save();
+        });
+        window.addEventListener("pagehide", (e) => e.persisted && this.setAside());
+        window.addEventListener("pageshow", (e) => e.persisted && this.comeBack());
+    }
+
+    /** Calls back whenever the app moves to another stage. Returns a way to stop that. */
+    subscribe(l: () => void): () => void {
+        this.listeners.add(l);
+        return () => void this.listeners.delete(l);
+    }
+
+    /** What the app should show now: sign-in, unlocking, or the chats. */
+    stage(): Stage {
+        return this.now;
+    }
+
+    /** Moves to another stage and tells everyone who listens. */
+    private set(stage: Stage): void {
+        this.now = stage;
+        this.listeners.forEach((l) => l());
+    }
+
+    /** Opens the saved data in this tab, or asks for the passphrase first. */
+    private async open(): Promise<void> {
+        await this.claimTab();
+        if (await Vault.isLocked()) this.set({ kind: "locked" });
+        else await this.enter(await Vault.open());
+    }
+
+    /** Goes on with the saved session, or to the sign-in page if there is none. */
+    private async enter(vault: Vault): Promise<void> {
+        this.keep(vault);
+        const [who, saved] = await Promise.all([vault.get<Credentials>("session"), vault.get<Saved>("snapshot")]);
+        if (who && !(await this.belongs(vault, who))) this.set({ kind: "broken", reason: ELSEWHERE });
+        else if (who) await this.start(vault, who, saved);
+        else this.set({ kind: "signed out" });
+    }
+
+    /** The account's key must never reach another server. Accounts saved before that was kept get theirs written down. */
+    private async belongs(vault: Vault, who: Credentials): Promise<boolean> {
+        const saved = who.homeserver as string | undefined;
+        if (saved !== undefined) return saved === this.homeserver;
+        // Versions from before then were made for Beeper's own server.
+        if (new URL(this.homeserver).origin !== BEEPER || !who.userId.endsWith(":beeper.com")) return false;
+        who.homeserver = this.homeserver;
+        await vault.put({ session: who });
+        return true;
+    }
+
+    /** Holds on to the opened storage, and starts saving drafts in it. */
+    private keep(vault: Vault): void {
+        this.vault = vault;
+        this.draftStore?.stop();
+        this.draftStore = new DraftStore(
+            vault,
+            () => this.connection?.source.outbox.settled() ?? Promise.resolve(true),
+        );
+        vault.onLost = () => this.restart();
+    }
+
+    /** Opens the saved data with the person's passphrase. */
+    async unlock(passphrase: string): Promise<void> {
+        if (this.now.kind === "locked") await this.enter(await Vault.open(passphrase));
+    }
+
+    /** Whether a passphrase protects the saved data. */
+    hasLock(): boolean {
+        return this.vault?.locks ?? false;
+    }
+
+    /** Sets, changes or removes the passphrase. Changing or removing it takes the current one. */
+    async setLock(next: string | undefined, current?: string): Promise<void> {
+        if (!this.vault) throw new Error("Beepette is still opening. Try again in a moment.");
+        await this.vault.setPassphrase(next, current);
+    }
+
+    /** Saves everything, then reloads the page so that it asks for the passphrase. */
+    async lockNow(): Promise<void> {
+        await this.saveBeforeReload();
+        // Only a fresh page is sure to hold no keys or messages in memory.
+        location.reload();
+    }
+
+    /** Two tabs sharing one set of encryption keys could damage them, so only one may run. */
+    private claimTab(): Promise<void> {
+        return new Promise((resolve) => {
+            const { signal } = this.left;
+            const hold = () => {
+                if (signal.aborted) return undefined;
+                this.holds = true;
+                resolve();
+                return new Promise<void>((release) => signal.addEventListener("abort", () => release()));
+            };
+            void navigator.locks.request("beepette", { ifAvailable: true }, (lock) => {
+                if (lock) return hold();
+                this.set({ kind: "other tab" });
+                navigator.locks.request("beepette", { signal }, hold).catch(() => undefined);
+                return undefined;
+            });
+        });
+    }
+
+    /**
+     * The person went to another page, and the browser may keep this one frozen for the Back button. It would hold on to
+     * the account all that time, so that no tab could open it.
+     */
+    private setAside(): void {
+        this.connection?.stop();
+        void this.save();
+        this.holds = false;
+        this.left.abort();
+    }
+
+    /** Another tab may have used the account meanwhile, so nothing this page still holds may be saved over it. */
+    private comeBack(): void {
+        this.draftStore?.stop();
+        this.snapshots?.stop();
+        this.vault?.close();
+        location.reload();
+    }
+
+    /** A fresh page gives up the keys, and finds the account taken by the tab that asked. */
+    private async stepAside(): Promise<void> {
+        const finished = await this.saveBeforeReload();
+        if (!finished || this.isUnsaved() || this.draftStore?.unsaved) this.tabs.postMessage(CANT);
+        else location.reload();
+    }
+
+    /** Locking must hide the account even if storage hangs. A voluntary handoff can wait. */
+    private async saveBeforeReload(): Promise<boolean> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<false>((resolve) => {
+            timer = setTimeout(() => resolve(false), LOCK_WAIT);
+        });
+        try {
+            return await Promise.race([this.save().then(() => true), timeout]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    /** Whether something the person wrote isn't safely stored yet. */
+    private isUnsaved = (): boolean => !!this.connection?.source.unsaved || !!this.draftStore?.trouble;
+
+    /** Asks the tab that has Beepette open to save and let go, then opens it here. */
+    async takeOver(): Promise<void> {
+        const end = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const answer = new Promise<never>((_, reject) => {
+            const no = (words: string) => () => reject(new Error(words));
+            const kept = no("The other tab holds something that couldn't be saved. Look there first.");
+            this.tabs.addEventListener("message", (e) => e.data === CANT && kept(), end);
+            timer = setTimeout(no("The other tab doesn't answer. Close it and this one will carry on."), STEP_ASIDE);
+        });
+        const mine = new Promise<void>((resolve) => {
+            const stop = this.subscribe(() => {
+                if (this.now.kind === "other tab") return;
+                resolve();
+            });
+            end.signal.addEventListener("abort", stop);
+        });
+        this.tabs.postMessage(ASK);
+        await Promise.race([mine, answer]).finally(() => {
+            clearTimeout(timer);
+            end.abort();
+        });
+    }
+
+    /** Shows the saved chats at once, and connects in the background. */
+    private async start(vault: Vault, who: Credentials, saved?: Saved): Promise<void> {
+        const source = (this.source = new StartingSource(saved));
+        const open = (verification: Verification) =>
+            this.set({ kind: "open", source, userId: who.userId, verification });
+        open("checking");
+        try {
+            const { Connection } = await import("./session.ts");
+            if (this.vault !== vault) return;
+            const snapshots = new SnapshotWriter(async () => {
+                if (this.connection) await vault.put({ snapshot: this.connection.source.saved() });
+            });
+            this.snapshots = snapshots;
+            this.connection = new Connection(this.homeserver, who, vault, saved, {
+                verification: (v) =>
+                    this.snapshots === snapshots && this.now.kind === "open" && this.now.verification !== v && open(v),
+                changed: snapshots.changed,
+            });
+            source.connect(this.connection.source);
+            await this.connection.start();
+        } catch {
+            source.fail("Couldn't start. Reload to try again");
+        }
+    }
+
+    /**
+     * The browser closed the storage under a running account. The encryption library can't open its own again, and
+     * keys that arrive now would be lost, so nothing more is received and the page starts afresh.
+     */
+    private restart(): void {
+        if (!this.connection) return;
+        this.connection.stop();
+        const before = Number(sessionStorage.getItem(RESTARTED));
+        if (Date.now() - before < RESTART_EVERY) {
+            this.source?.fail("Your browser closed the saved chats. Reload");
+            return;
+        }
+        sessionStorage.setItem(RESTARTED, String(Date.now()));
+        void this.save().finally(() => location.reload());
+    }
+
+    /** The drafts from last time. */
+    async drafts(): Promise<Drafts> {
+        return this.draftStore?.load() ?? {};
+    }
+
+    /** Saves the drafts a moment later. */
+    saveDrafts(drafts: Drafts): void {
+        this.draftStore?.change(drafts);
+    }
+
+    /** Writes everything that still waits to be saved. */
+    private async save(): Promise<void> {
+        await Promise.all([
+            this.snapshots?.flush(),
+            this.draftStore?.flush(),
+            this.connection?.flush().catch(() => undefined),
+        ]);
+    }
+
+    /** Signs in with a username and password. The password isn't kept. */
+    async signIn(user: string, password: string): Promise<void> {
+        if (!this.vault) throw new Error("Beepette is still opening. Try again in a moment.");
+        // A private window can lose everything while it waits. Nothing is saved yet, so a new start costs nothing.
+        await this.vault.get("session").catch(async () => this.keep(await Vault.open()));
+        const { passwordSignIn } = await import("./session.ts");
+        const who = await passwordSignIn(this.homeserver, user, password);
+        await this.vault.put({ session: who });
+        await this.start(this.vault, who);
+    }
+
+    /** Verifies this browser with the recovery key, which isn't kept. */
+    async verify(recoveryKey: string): Promise<void> {
+        if (!this.connection) throw new Error("Still connecting. Try again in a moment.");
+        await this.connection.verify(recoveryKey);
+    }
+
+    /** Signs out and erases everything that was stored in this browser. */
+    async signOut(): Promise<void> {
+        const { connection, vault } = this;
+        // Dropped first, so a late save can't bring chats back.
+        this.draftStore?.stop();
+        this.draftStore = undefined;
+        this.connection = this.vault = undefined;
+        this.snapshots?.stop();
+        this.snapshots = undefined;
+        const told = (await connection?.signOut()) ?? false;
+        vault?.close();
+        await eraseAll();
+        localStorage.removeItem("beepette-ui");
+        sessionStorage.setItem(
+            "beepette-notice",
+            told
+                ? "Signed out. This browser no longer holds your chats."
+                : "Your chats are gone from this browser, but Beeper couldn't be told. Remove the device named Beepette in Beeper's settings.",
+        );
+        // A fresh page guarantees nothing stays in memory.
+        location.reload();
+    }
+}

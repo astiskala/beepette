@@ -1,0 +1,79 @@
+name: Check
+on:
+    push:
+        branches: [main]
+    pull_request:
+permissions:
+    contents: read
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm run check
+            - run: npm run test:coverage
+            - run: npm run test:browser
+            # What the page held when a test failed. The tests only use invented chats.
+            - if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: screens-chrome
+                  path: test-results
+                  if-no-files-found: ignore
+                  retention-days: 14
+    browsers:
+        strategy:
+            fail-fast: false
+            matrix:
+                browser: [firefox, webkit]
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npx playwright install --with-deps ${{ matrix.browser }}
+            - run: npm run test:browsers -- --project=${{ matrix.browser }}
+            - run: npm run test:matrix:browsers -- --project=${{ matrix.browser }}
+            # What the page held when a test failed. The tests only use invented chats.
+            - if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: ${{ matrix.browser }}
+                  path: test-results
+                  if-no-files-found: ignore
+                  retention-days: 14
+    matrix:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm run test:matrix
+            # What the page held when a test failed. The tests only use invented chats.
+            - if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: matrix-chrome
+                  path: test-results
+                  if-no-files-found: ignore
+                  retention-days: 14

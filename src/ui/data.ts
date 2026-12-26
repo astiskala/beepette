@@ -1,0 +1,171 @@
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { buildConversations, listFor, networkIdOf, type Conversation, type Directory } from "../domain/inbox.ts";
+import { joinPages } from "../domain/timeline.ts";
+import { inShort, inWords } from "../domain/text.ts";
+import type { Chat, Label, Message, Network, Reminder } from "../domain/types.ts";
+import type { MessagePage, Source } from "../source/source.ts";
+import { listTime } from "./format.ts";
+import { useUi } from "./state.ts";
+
+export const SourceContext = createContext<Source | undefined>(undefined);
+
+/** The source that everything on the page reads from and writes to. */
+export function useSource(): Source {
+    const s = useContext(SourceContext);
+    if (!s) throw new Error("No source");
+    return s;
+}
+
+/** The newest snapshot of the source. Draws again when it changes. */
+export function useSnapshot() {
+    const s = useSource();
+    return useSyncExternalStore(
+        (l) => s.subscribe(l),
+        () => s.snapshot(),
+    );
+}
+
+const NO_LABELS: Label[] = [];
+const NO_REMINDERS: Reminder[] = [];
+
+/** The conversations as the page shows them, with what is needed to look things up. */
+export interface Inbox {
+    dir: Directory;
+    all: Conversation[];
+    byId: Map<string, Conversation>;
+    /** Chats and networks in display order. */
+    networks: Network[];
+    /** Set in Beeper. */
+    labels: Label[];
+    /** When to be reminded of a message, by its id. */
+    reminders: Map<string, number>;
+}
+
+export const InboxContext = createContext<Inbox | undefined>(undefined);
+
+/** Works out the conversations from the snapshot, only when something in it changed. */
+export function useBuildInbox(): Inbox {
+    const { networks, accounts, chats, merged, labels = NO_LABELS, reminders = NO_REMINDERS } = useSnapshot();
+    const dir = useMemo<Directory>(
+        () => ({
+            networks: new Map(networks.map((n) => [n.id, n])),
+            accounts: new Map(accounts.map((a) => [a.id, a])),
+        }),
+        [networks, accounts],
+    );
+    return useMemo(() => {
+        const all = buildConversations(chats, merged, dir, { labels, reminders });
+        const used = new Set(all.flatMap((c) => c.networkIds));
+        return {
+            dir,
+            all,
+            byId: new Map(all.map((c) => [c.id, c])),
+            networks: networks.filter((n) => used.has(n.id)),
+            labels,
+            reminders: new Map(reminders.map((r) => [r.messageId, r.at])),
+        };
+    }, [chats, merged, dir, networks, labels, reminders]);
+}
+
+/** The conversations, from anywhere on the page. */
+export function useInbox(): Inbox {
+    const i = useContext(InboxContext);
+    if (!i) throw new Error("No inbox");
+    return i;
+}
+
+/** The conversations in the list that is open now, in order. */
+export function useList() {
+    const { all, labels } = useInbox();
+    const view = useUi((s) => s.view);
+    const network = useUi((s) => s.network);
+    // One deleted in Beeper must not leave the list empty.
+    const label = useUi((s) => labels.find((l) => l.id === s.label)?.id);
+    const selected = useUi((s) => s.selected);
+    return useMemo(() => listFor(all, view, { network, label }, selected), [all, view, network, label, selected]);
+}
+
+/** Pages keep their identity until they change, so comparing them is enough to return a stable list. */
+function pageReader(s: Source, ids: string[]): () => MessagePage[] {
+    let last: MessagePage[] = [];
+    return () => {
+        const next = ids.map((id) => s.page(id));
+        if (next.length !== last.length || next.some((p, i) => p !== last[i])) last = next;
+        return last;
+    };
+}
+
+/** The loaded pages of every chat in a conversation. Draws again when one of them changes. */
+function usePages(c: Conversation): { pages: MessagePage[]; ids: string } {
+    const s = useSource();
+    const ids = c.chats
+        .map((x) => x.id)
+        .sort()
+        .join("\n");
+    const read = useMemo(() => pageReader(s, ids.split("\n")), [s, ids]);
+    return { pages: useSyncExternalStore((l) => s.subscribe(l), read), ids };
+}
+
+/** Who is writing something now. Without a connection nobody can tell when they stopped. */
+export function useTyping(c: Conversation): string[] {
+    const { pages } = usePages(c);
+    const live = useSnapshot().status.kind === "live";
+    return live ? [...new Set(pages.flatMap((p) => p.typing ?? []))] : [];
+}
+
+/** One timeline for a conversation, however many chats it holds. */
+export function useTimeline(c: Conversation): {
+    messages: Message[];
+    hasOlder: boolean;
+    loading: boolean;
+    failed: boolean;
+    blank: boolean;
+    /** Messages deleted that may not be loaded. */
+    gone: string[];
+    loadOlder: () => void;
+} {
+    const s = useSource();
+    const { pages, ids } = usePages(c);
+    return useMemo(() => {
+        const { messages, next, blank } = joinPages(pages);
+        return {
+            messages,
+            hasOlder: next.length > 0,
+            blank,
+            loading: pages.some((p) => p.loading),
+            failed: pages.some((p) => p.failed),
+            gone: pages.flatMap((p) => p.gone ?? []),
+            loadOlder: () => {
+                const list = ids.split("\n");
+                for (const id of next.flatMap((i) => list[i] ?? [])) void s.loadOlder(id);
+            },
+        };
+    }, [pages, ids, s]);
+}
+
+/** Where a conversation's messages go, all of it and in short. Each place counts once. */
+export function placesOf(c: Conversation, dir: Directory): { short: string; full: string } {
+    const all = [...new Set(c.chats.map((x) => placeName(x, dir)))];
+    return { short: inShort(all), full: inWords(all) };
+}
+
+/** The same for a member of a merged chat, with its own name when another member would read the same. */
+export function memberName(chat: Chat, c: Conversation, dir: Directory): string {
+    const place = placeName(chat, dir);
+    return c.chats.some((x) => x.id !== chat.id && placeName(x, dir) === place) ? `${place}, ${chat.name}` : place;
+}
+
+/** The same where the person picks a place to send to, with when it was last used if the name still doesn't settle it. */
+export function routeName(chat: Chat, c: Conversation, dir: Directory): string {
+    const name = memberName(chat, c, dir);
+    const same = c.chats.some((x) => x.id !== chat.id && memberName(x, c, dir) === name);
+    return same ? `${name}, last used ${listTime(chat.lastActivity)}` : name;
+}
+
+/** "WhatsApp", or "WhatsApp, Work" when the person has several accounts there. */
+export function placeName(chat: Chat, dir: Directory): string {
+    const network = dir.networks.get(networkIdOf(chat, dir.accounts) ?? "");
+    if (!network || chat.route.state !== "clear") return "Unknown network";
+    const several = [...dir.accounts.values()].filter((a) => a.networkId === network.id).length > 1;
+    return several ? `${network.name}, ${dir.accounts.get(chat.route.accountId)?.label ?? ""}` : network.name;
+}
