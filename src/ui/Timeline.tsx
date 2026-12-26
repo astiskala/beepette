@@ -1,15 +1,6 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { ArrowDown } from "lucide-react";
-import {
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-    type KeyboardEvent,
-    type MouseEvent,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { allowedFor } from "../domain/allowed.ts";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { firstNew, layoutTimeline, withoutDeleted } from "../domain/timeline.ts";
@@ -17,12 +8,15 @@ import type { Message } from "../domain/types.ts";
 import { markRead } from "./actions.ts";
 import { memberName, useInbox, useSnapshot, useSource, useTimeline } from "./data.ts";
 import { MessageItems } from "./MessageActions.tsx";
-import { hasItems, isBubble, reactFast, startReply } from "./messageTools.ts";
+import { hasItems, reactFast, startReply } from "./messageTools.ts";
 import { Row } from "./Row.tsx";
 import { focusRow, nearest } from "./rowFocus.ts";
 import { useUi } from "./state.ts";
+import { useTouch } from "./touch.ts";
+import { useMessageTouch } from "./useMessageTouch.ts";
 import { useNow } from "./useNow.ts";
 import { rowId, useTarget } from "./useTarget.ts";
+import { MenuPanel } from "./Panel.tsx";
 
 /** A reply being written shows what it answers. The words come from the chat, and go when the message does. */
 function useForgetQuote(c: Convo, messages: Message[], gone: string[]): void {
@@ -228,11 +222,21 @@ export function Timeline({ c }: { c: Convo }) {
         }
     };
 
-    const onDoubleClick = (e: MouseEvent) => {
-        const m = at(e.target);
-        if (m && e.target instanceof Element && isBubble(e.target))
-            reactFast(source, m, can(m).react, chats.get(m.chatId));
+    /** The message whose menu opens there. Links keep the browser's own menu. */
+    const menuAt = (el: EventTarget) => {
+        const m = el instanceof Element && !el.closest("a") ? at(el) : undefined;
+        return m && (hasItems(m, can(m)) || (touch && can(m).react)) ? m : undefined;
     };
+    /** What a long press or a right click landed on. */
+    const pressed = useRef<Message>(undefined);
+
+    const touch = useTouch();
+    const touches = useMessageTouch({
+        convo: c.id,
+        at,
+        canReply: (m) => can(m).reply,
+        onDouble: (m) => reactFast(source, m, can(m).react, chats.get(m.chatId)),
+    });
 
     const toLatest = () => {
         const el = box.current;
@@ -281,28 +285,31 @@ export function Timeline({ c }: { c: Convo }) {
                         </p>
                     </div>
                 )}
-                <ContextMenu.Root>
+                <ContextMenu.Root onOpenChange={(open) => open && setMenuFor(pressed.current)}>
                     <ContextMenu.Trigger
                         ref={content}
+                        // Android reports a long press as a right click. For Safari the menu counts the time itself.
+                        onTouchStart={(e) => {
+                            pressed.current = menuAt(e.target);
+                            if (!pressed.current) e.preventBaseUIHandler();
+                        }}
                         onContextMenu={(e) => {
-                            const m = at(e.target);
                             const words = getSelection()?.toString();
                             // Safari selects the word under a right click by itself, which isn't the person's choice.
                             const chosen = !!words && (pressedOn.current ?? words) === words;
                             pressedOn.current = undefined;
-                            // Links and selected words keep the browser's own menu.
-                            const own = chosen || (e.target instanceof Element && !!e.target.closest("a"));
-                            if (!m || own || !hasItems(m, can(m))) {
+                            pressed.current = chosen ? undefined : menuAt(e.target);
+                            if (!pressed.current) {
                                 e.preventBaseUIHandler();
                                 return;
                             }
                             if (words) getSelection()?.removeAllRanges();
-                            setMenuFor(m);
+                            setMenuFor(pressed.current);
                         }}
                         onPointerDownCapture={() => {
                             pressedOn.current = getSelection()?.toString() ?? "";
                         }}
-                        onDoubleClick={onDoubleClick}
+                        {...touches}
                         onPointerLeave={() => !holding && setActive(undefined)}
                         className="@container mx-auto flex min-h-full max-w-3xl flex-col justify-end"
                     >
@@ -344,26 +351,23 @@ export function Timeline({ c }: { c: Convo }) {
                                     found={target.id === id}
                                     active={active === id}
                                     holding={holding}
+                                    swipes={touch}
                                     onActive={setActive}
                                     onHold={setHolding}
                                 />
                             );
                         })}
                     </ContextMenu.Trigger>
-                    <ContextMenu.Portal>
-                        <ContextMenu.Positioner className="z-50 outline-none">
-                            <ContextMenu.Popup className="menu">
-                                {menuFor && (
-                                    <MessageItems
-                                        convo={c.id}
-                                        m={menuFor}
-                                        place={places.get(menuFor.chatId)}
-                                        can={can(menuFor)}
-                                    />
-                                )}
-                            </ContextMenu.Popup>
-                        </ContextMenu.Positioner>
-                    </ContextMenu.Portal>
+                    <MenuPanel atPointer>
+                        {menuFor && (
+                            <MessageItems
+                                convo={c.id}
+                                m={menuFor}
+                                place={places.get(menuFor.chatId)}
+                                can={can(menuFor)}
+                            />
+                        )}
+                    </MenuPanel>
                 </ContextMenu.Root>
             </div>
             {away && <Latest newest={messages.at(-1)} onClick={toLatest} />}

@@ -2,9 +2,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./ui/app.css";
 import { monitor, offlineFailed } from "./ui/health.ts";
+import { fitKeyboard } from "./ui/keyboard.ts";
 
 declare const __HOMESERVER__: string;
 monitor();
+fitKeyboard();
 const element = document.getElementById("root");
 if (!element) throw new Error("The page has no root element");
 const root = createRoot(element);

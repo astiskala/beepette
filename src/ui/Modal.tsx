@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useBack } from "./back.ts";
 
-/** A dialog on top of the page. It keeps the focus inside, and Escape closes it. */
+/** A dialog on top of the page. It keeps the focus inside, and Escape closes it, as Back does on a phone. */
 export function Modal({
     label,
     className,
@@ -13,6 +14,7 @@ export function Modal({
     children: ReactNode;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
+    useBack(true, onClose);
     useEffect(() => {
         const el = ref.current;
         el?.showModal();

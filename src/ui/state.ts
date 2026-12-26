@@ -89,6 +89,8 @@ export interface UiState {
     preparingVoice: Record<string, boolean>;
     /** The photo open at full size. */
     viewing: Message | undefined;
+    /** The message the person is picking a reaction for, out of all there are. */
+    reacting: Message | undefined;
     /** The message the person is asked about before it is deleted. */
     removing: Message | undefined;
     /** A change to a chat that the person is asked about before it is made. */
@@ -182,6 +184,7 @@ export const useUi = create<UiState>()((set) => ({
     reading: {},
     preparingVoice: {},
     viewing: undefined,
+    reacting: undefined,
     removing: undefined,
     asking: undefined,
     about: undefined,

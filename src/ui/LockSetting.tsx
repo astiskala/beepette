@@ -3,7 +3,7 @@ import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
 
 const box = "h-9 w-full rounded-lg border border-edge bg-transparent px-3";
-const quiet = "h-8 rounded-lg border border-line px-3 font-medium hover:bg-hover";
+const quiet = "h-8 touch:h-10 rounded-lg border border-line px-3 font-medium hover:bg-hover";
 
 type Step = "set" | "change" | "remove";
 const SAVE: Record<Step, string> = { set: "Turn on the lock", change: "Change", remove: "Turn off the lock" };
@@ -72,7 +72,7 @@ export function LockSetting() {
                             <button
                                 type="submit"
                                 disabled={busy}
-                                className="h-8 rounded-lg bg-accent px-3 font-medium text-on-accent disabled:opacity-60"
+                                className="h-8 touch:h-10 rounded-lg bg-accent px-3 font-medium text-on-accent disabled:opacity-60"
                             >
                                 {SAVE[step]}
                             </button>

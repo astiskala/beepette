@@ -2,6 +2,7 @@ import { useState, type DragEvent } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import { movePin } from "./actions.ts";
 import { useSnapshot, useSource } from "./data.ts";
+import { useTouch } from "./touch.ts";
 
 /** Marks a drag as one of a pin. Which pin it is stays out of it, because other pages could read it. */
 const KIND = "application/x-beepette-pin";
@@ -13,7 +14,9 @@ let dragged: string | undefined;
 export function usePinDrag(c: Conversation, pins: Conversation[]) {
     const source = useSource();
     const [over, setOver] = useState(false);
-    const can = useSnapshot().changes === "on" && pins.length > 1;
+    // By touch a drag starts with a long press, which opens the menu. That can move a pin too.
+    const touch = useTouch();
+    const can = useSnapshot().changes === "on" && pins.length > 1 && !touch;
     const takes = (e: DragEvent) => dragged !== undefined && dragged !== c.id && e.dataTransfer.types.includes(KIND);
     return {
         draggable: can,

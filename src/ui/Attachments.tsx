@@ -91,7 +91,7 @@ export function Tray({ convo, files }: { convo: string; files: Waiting[] }) {
                         {!fit.ok && fit.reason && <span className="max-w-52 text-xs text-danger">{fit.reason}</span>}
                         <button
                             type="button"
-                            className="icon-btn size-6! self-start"
+                            className="icon-btn size-6! touch:size-9! self-start"
                             aria-label={`Remove ${file.info.name}`}
                             title={`Remove ${file.info.name}`}
                             onClick={() => dropFile(convo, file)}

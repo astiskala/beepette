@@ -4,6 +4,7 @@ import { unreadTotals } from "../domain/inbox.ts";
 import { LabelBadge, NetworkBadge } from "./bits.tsx";
 import { useInbox } from "./data.ts";
 import { useUi, type Theme } from "./state.ts";
+import { usePhone } from "./touch.ts";
 import { viewsFor } from "./views.ts";
 
 const THEMES: Record<Theme, { next: Theme; icon: typeof Sun; label: string }> = {
@@ -41,7 +42,9 @@ function RailButton({
             onClick={onClick}
             className="relative grid size-10 shrink-0 place-items-center rounded-xl hover:bg-hover aria-pressed:bg-page aria-pressed:shadow-sm"
         >
-            {active && <span className="absolute -left-2 h-5 w-1 rounded-r bg-accent" />}
+            {active && (
+                <span className="absolute -left-2 h-5 w-1 rounded-r bg-accent phone:-bottom-2 phone:left-auto phone:h-1 phone:w-5 phone:rounded-t phone:rounded-b-none" />
+            )}
             {children}
             {count > 0 && (
                 <span
@@ -54,22 +57,27 @@ function RailButton({
     );
 }
 
-/** The narrow bar at the side, with the views, networks, labels and settings. */
+/** The narrow bar with the views, networks, labels and settings: at the side, or at the bottom of a phone. */
 export function Rail() {
     const { all, networks, labels } = useInbox();
     const { view, network, label, theme, letterKeys, set } = useUi();
     const everywhere = !network && !label;
     const totals = unreadTotals(all);
     const T = THEMES[theme];
+    // On a phone the menu above the list has the rest, which leaves room for the networks.
+    const phone = usePhone();
+    const views = viewsFor(all, {}, view).filter(
+        (v) => !phone || ["inbox", "unread"].includes(v.id) || v.id === view || (v.id === "requests" && v.count > 0),
+    );
     return (
         <nav
             aria-label="Lists, networks and labels"
-            className="flex w-14 shrink-0 flex-col items-center gap-1 bg-bg pt-1 pb-2"
+            className="flex w-14 shrink-0 flex-col items-center gap-1 bg-bg pt-1 pb-2 phone:h-14 phone:w-auto phone:flex-row phone:border-t phone:border-line phone:py-0 phone:pr-2"
         >
             <h1 className="sr-only">Beepette</h1>
-            <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pt-1 [scrollbar-width:none]">
-                <div role="group" aria-label="Show" className="flex flex-col gap-1">
-                    {viewsFor(all, {}, view).map((v) => (
+            <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pt-1 [scrollbar-width:none] phone:h-full phone:min-w-0 phone:flex-row phone:overflow-x-auto phone:overflow-y-hidden phone:py-0">
+                <div role="group" aria-label="Show" className="flex flex-col gap-1 phone:flex-row">
+                    {views.map((v) => (
                         <RailButton
                             key={v.id}
                             label={v.label}
@@ -84,7 +92,7 @@ export function Rail() {
                         </RailButton>
                     ))}
                 </div>
-                <span className="my-1 h-px w-6 shrink-0 bg-line" />
+                <span className="my-1 h-px w-6 shrink-0 bg-line phone:mx-1 phone:my-0 phone:h-6 phone:w-px" />
                 {networks.map((n) => (
                     <RailButton
                         key={n.id}
@@ -98,7 +106,9 @@ export function Rail() {
                         <NetworkBadge network={n} size={24} />
                     </RailButton>
                 ))}
-                {labels.length > 0 && <span className="my-1 h-px w-6 shrink-0 bg-line" />}
+                {labels.length > 0 && (
+                    <span className="my-1 h-px w-6 shrink-0 bg-line phone:mx-1 phone:my-0 phone:h-6 phone:w-px" />
+                )}
                 {labels.map((l) => (
                     <RailButton
                         key={l.id}
@@ -133,7 +143,7 @@ export function Rail() {
             </button>
             <button
                 type="button"
-                className="icon-btn"
+                className="icon-btn phone:hidden"
                 title="Shortcuts and about"
                 aria-label="Shortcuts and about"
                 onClick={() => set({ dialog: "help" })}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { QUICK, toned } from "../domain/emoji.ts";
 import { useUi } from "./state.ts";
+import { useTouch } from "./touch.ts";
 
 interface Emoji {
     unicode: string;
@@ -32,6 +33,7 @@ export function EmojiPicker({
     const [all, setAll] = useState<Emoji[]>([]);
     const [query, setQuery] = useState("");
     const tone = useUi((s) => s.skinTone);
+    const touch = useTouch();
     /** The emoji in the person's skin tone, unless the network only takes the plain one. */
     const dress = (emoji: string, skins?: Emoji["skins"]) => {
         const best = toned(
@@ -71,7 +73,7 @@ export function EmojiPicker({
     return (
         // Arrow keys move between the emoji, which are ordinary buttons.
         // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
-        <div className="w-76 p-2" onKeyDown={move}>
+        <div className="w-76 p-2 phone:w-full" onKeyDown={move}>
             <div className="mb-2 flex gap-1 border-b border-line pb-2">
                 {QUICK.filter((k) => !only || only.includes(k))
                     .map((k) => dress(k))
@@ -81,19 +83,20 @@ export function EmojiPicker({
                             type="button"
                             aria-label={`${verb} ${k}`}
                             onClick={() => onPick(k)}
-                            className="grid h-9 flex-1 place-items-center rounded-md text-xl hover:bg-hover"
+                            className="grid h-9 touch:h-11 flex-1 place-items-center rounded-md text-xl hover:bg-hover"
                         >
                             {k}
                         </button>
                     ))}
             </div>
             <input
-                autoFocus
+                // On a phone the keyboard would cover the emoji.
+                autoFocus={!touch}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Find an emoji"
                 placeholder="Find an emoji"
-                className="mb-2 h-8 w-full rounded-lg border border-edge bg-transparent px-2.5 text-sm outline-none placeholder:text-soft focus:border-soft"
+                className="mb-2 h-8 touch:h-10 w-full rounded-lg border border-edge bg-transparent px-2.5 text-sm outline-none placeholder:text-soft focus:border-soft"
             />
             <div ref={grid} className="grid max-h-56 grid-cols-8 overflow-y-auto [scrollbar-width:thin]">
                 {shown.map((e) => (

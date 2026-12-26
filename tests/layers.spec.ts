@@ -131,3 +131,31 @@ for (const [width, height] of [
         await page.keyboard.press("Escape");
         await expect(help).toHaveCount(0);
     });
+
+test("on a computer, even in a small window, nothing changes for touch", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    const before = await page.evaluate(() => history.length);
+    const row = page.locator('[data-chat="studio"]');
+    // The bar stays at the side, with everything in it.
+    const bar = page.getByRole("navigation", { name: "Lists, networks and labels" });
+    expect((await bar.boundingBox())?.width).toBe(56);
+    await expect(bar.getByRole("button", { name: "Shortcuts and about" })).toBeVisible();
+
+    await row.click({ button: "right" });
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    // Where it was clicked, not at the bottom.
+    expect((await menu.boundingBox())!.width).toBeLessThan(300);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    // A drag that ends where it began still counts as a click.
+    const box = (await row.boundingBox())!;
+    await page.mouse.move(box.x + 200, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 60, box.y + 20, { steps: 5 });
+    await expect(page.locator("[data-swipe]")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.getByRole("button", { name: "Back to chats" })).toBeVisible();
+    expect(await page.evaluate(() => history.length)).toBe(before);
+});

@@ -1,4 +1,5 @@
 import { isEqual } from "es-toolkit";
+import { CornerUpLeft } from "lucide-react";
 import { memo } from "react";
 import type { Allowed } from "../domain/allowed.ts";
 import { networkIdOf, type Directory } from "../domain/inbox.ts";
@@ -30,6 +31,8 @@ interface Props extends TimelineRow {
     found: boolean;
     active: boolean;
     holding: boolean;
+    /** Fingers are used, so it may be pulled aside. */
+    swipes: boolean;
     onActive: (id: string) => void;
     onHold: (on: boolean) => void;
 }
@@ -48,6 +51,7 @@ export const Row = memo(function Row({
     found,
     active,
     holding,
+    swipes,
     onActive,
     onHold,
     ...row
@@ -66,7 +70,7 @@ export const Row = memo(function Row({
             // A sent message replaces the queued one, and if that happens under the pointer, entering can go unnoticed.
             onPointerMove={() => !holding && onActive(id)}
             onFocus={() => !holding && onActive(id)}
-            className="data-found:rounded-lg data-found:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]"
+            className="swipes data-found:rounded-lg data-found:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]"
         >
             {fresh && (
                 <div
@@ -88,6 +92,11 @@ export const Row = memo(function Row({
                     {placeName(chat, dir)}
                     <span className="h-px flex-1 bg-line" />
                 </p>
+            )}
+            {allowed.reply && swipes && (
+                <span aria-hidden data-way="right" className="swipe-way left-0">
+                    <CornerUpLeft size={20} />
+                </span>
             )}
             <RowGuard of={m}>
                 <MessageRow

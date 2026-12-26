@@ -143,7 +143,7 @@ function Unlock({ session }: { session: Session }) {
                         type="button"
                         disabled={busy}
                         onClick={() => run(() => session.signOut())}
-                        className="mt-3 h-8 rounded-lg border border-line px-3 font-medium text-danger hover:bg-hover"
+                        className="mt-3 h-8 touch:h-10 rounded-lg border border-line px-3 font-medium text-danger hover:bg-hover"
                     >
                         Delete and sign in again
                     </button>
@@ -178,7 +178,7 @@ function Verify({ session }: { session: Session }) {
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="h-8 rounded-lg bg-accent px-3 font-medium text-on-accent"
+                className="h-8 touch:h-10 rounded-lg bg-accent px-3 font-medium text-on-accent"
             >
                 Verify
             </button>

@@ -34,7 +34,7 @@ export function SignOut({ children }: { children: ReactNode }) {
                     type="button"
                     disabled={busy}
                     onClick={() => (sure ? run(() => session.signOut()) : setSure(true))}
-                    className="h-8 rounded-lg border border-line px-3 font-medium text-danger hover:bg-hover"
+                    className="h-8 touch:h-10 rounded-lg border border-line px-3 font-medium text-danger hover:bg-hover"
                 >
                     {busy ? "Signing out" : sure ? "Sign out and delete" : "Sign out"}
                 </button>

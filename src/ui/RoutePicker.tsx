@@ -7,6 +7,7 @@ import type { Chat } from "../domain/types.ts";
 import { NetworkBadge } from "./bits.tsx";
 import { membersOf, routeName, useInbox } from "./data.ts";
 import { useUi } from "./state.ts";
+import { MenuPanel } from "./Panel.tsx";
 
 /** The badge of the network that a chat is on. */
 export const PlaceBadge = ({ chat }: { chat: Chat }) => {
@@ -28,42 +29,36 @@ export function RoutePicker({ c, target }: { c: Convo; target: Chat | undefined 
                 id="route"
                 aria-label={target ? `Send on ${label}. Change` : "Choose a network to send on"}
                 title={label}
-                className={`flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-page border border-line px-2 text-sm font-medium hover:border-edge aria-expanded:border-accent ${target ? "" : "border-danger! text-danger"}`}
+                className={`flex h-7 max-w-full touch:h-9 min-w-0 items-center gap-1.5 rounded-md bg-page border border-line px-2 text-sm font-medium hover:border-edge aria-expanded:border-accent ${target ? "" : "border-danger! text-danger"}`}
             >
                 {target && <PlaceBadge chat={target} />}
                 <span className="truncate">{label}</span>
                 <ChevronDown size={14} className="shrink-0" />
             </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Positioner side="top" align="start" sideOffset={6} className="z-50 outline-none">
-                    <Menu.Popup className="menu" finalFocus={focusNext}>
-                        <Menu.RadioGroup
-                            value={target?.id ?? ""}
-                            onValueChange={(v: string) =>
-                                useUi.setState((s) => ({ routes: { ...s.routes, [c.id]: v } }))
-                            }
+            <MenuPanel side="top" align="start" sideOffset={6} finalFocus={focusNext}>
+                <Menu.RadioGroup
+                    value={target?.id ?? ""}
+                    onValueChange={(v: string) => useUi.setState((s) => ({ routes: { ...s.routes, [c.id]: v } }))}
+                >
+                    {membersOf(c, dir).map((x) => (
+                        <Menu.RadioItem
+                            key={x.id}
+                            value={x.id}
+                            disabled={!!blockedReason(x)}
+                            closeOnClick
+                            onClick={() => (picked.current = true)}
+                            className="pick menu-item data-disabled:opacity-60"
                         >
-                            {membersOf(c, dir).map((x) => (
-                                <Menu.RadioItem
-                                    key={x.id}
-                                    value={x.id}
-                                    disabled={!!blockedReason(x)}
-                                    closeOnClick
-                                    onClick={() => (picked.current = true)}
-                                    className="pick menu-item data-disabled:opacity-60"
-                                >
-                                    <PlaceBadge chat={x} />
-                                    <span className="flex-1">{routeName(x, c, dir)}</span>
-                                    {x.id === preferred && <span className="text-xs text-soft">Default</span>}
-                                    <Menu.RadioItemIndicator>
-                                        <Check size={15} />
-                                    </Menu.RadioItemIndicator>
-                                </Menu.RadioItem>
-                            ))}
-                        </Menu.RadioGroup>
-                    </Menu.Popup>
-                </Menu.Positioner>
-            </Menu.Portal>
+                            <PlaceBadge chat={x} />
+                            <span className="flex-1">{routeName(x, c, dir)}</span>
+                            {x.id === preferred && <span className="text-xs text-soft">Default</span>}
+                            <Menu.RadioItemIndicator>
+                                <Check size={15} />
+                            </Menu.RadioItemIndicator>
+                        </Menu.RadioItem>
+                    ))}
+                </Menu.RadioGroup>
+            </MenuPanel>
         </Menu.Root>
     );
 }

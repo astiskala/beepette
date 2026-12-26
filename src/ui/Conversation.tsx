@@ -11,6 +11,7 @@ import { placeName, placesOf, useInbox, useList, useSnapshot, useSource, useTypi
 import { useLayout } from "./layout.ts";
 import { MessageInfo } from "./MessageInfo.tsx";
 import { Confirm } from "./Confirm.tsx";
+import { ReactDialog } from "./QuickReactions.tsx";
 import { RequestBar } from "./RequestBar.tsx";
 import { useUi } from "./state.ts";
 import { focusRow, nearest } from "./rowFocus.ts";
@@ -18,6 +19,7 @@ import { rowId } from "./useTarget.ts";
 import { Timeline } from "./Timeline.tsx";
 import { addFiles } from "./tray.ts";
 import { Viewer } from "./Viewer.tsx";
+import { MenuPanel } from "./Panel.tsx";
 
 /** Files dropped anywhere on the conversation go to its composer. */
 function useDrop(c: Convo) {
@@ -60,23 +62,15 @@ function ChatMenu({ c }: { c: Convo }) {
             <Menu.Trigger className="icon-btn" aria-label="More for this chat" title="More">
                 <EllipsisVertical size={18} />
             </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Positioner align="end" sideOffset={6} className="z-50 outline-none">
-                    <Menu.Popup className="menu">
-                        {chatActions(source, c, [...pinned, ...rest]).map((a) => (
-                            <Menu.Item
-                                key={a.id}
-                                className={`pick menu-item ${a.danger ? "text-danger" : ""}`}
-                                onClick={a.run}
-                            >
-                                <a.icon size={15} className={a.danger ? "" : "text-soft"} />
-                                <span className="flex-1">{a.label}</span>
-                                {a.key && letterKeys && <span className="text-xs text-soft">{a.key}</span>}
-                            </Menu.Item>
-                        ))}
-                    </Menu.Popup>
-                </Menu.Positioner>
-            </Menu.Portal>
+            <MenuPanel align="end" sideOffset={6}>
+                {chatActions(source, c, [...pinned, ...rest]).map((a) => (
+                    <Menu.Item key={a.id} className={`pick menu-item ${a.danger ? "text-danger" : ""}`} onClick={a.run}>
+                        <a.icon size={15} className={a.danger ? "" : "text-soft"} />
+                        <span className="flex-1">{a.label}</span>
+                        {a.key && letterKeys && <span className="text-xs text-soft touch:hidden">{a.key}</span>}
+                    </Menu.Item>
+                ))}
+            </MenuPanel>
         </Menu.Root>
     );
 }
@@ -146,10 +140,12 @@ function RemoveDialog({ c }: { c: Convo }) {
 function Dialogs({ c }: { c: Convo }) {
     const viewing = useUi((s) => s.viewing);
     const about = useUi((s) => s.about);
+    const reacting = useUi((s) => s.reacting);
     return (
         <>
             <RemoveDialog c={c} />
             {about && <MessageInfo m={about} />}
+            {reacting && <ReactDialog m={reacting} />}
             {viewing?.body.kind === "image" && (
                 <Viewer m={viewing} media={viewing.body} onClose={() => useUi.setState({ viewing: undefined })} />
             )}
@@ -208,7 +204,7 @@ export function Conversation({ c }: { c: Convo }) {
                     Drop files to attach them
                 </p>
             )}
-            <header className="flex h-14 shrink-0 items-center gap-3.5 border-b border-line px-4">
+            <header className="relative flex h-14 shrink-0 items-center gap-3.5 border-b border-line px-4 phone:gap-2.5 phone:px-2">
                 <button
                     type="button"
                     className="icon-btn md:hidden"
@@ -236,14 +232,15 @@ export function Conversation({ c }: { c: Convo }) {
                     </button>
                     <button
                         type="button"
-                        className="icon-btn"
+                        // On a phone the name opens them, as in other messengers, which leaves more room for it.
+                        className="icon-btn phone:absolute phone:inset-y-0 phone:right-24 phone:left-13 phone:h-auto phone:w-auto phone:bg-transparent!"
                         id="details"
                         aria-pressed={details}
                         aria-label="Details"
                         title="Details"
                         onClick={() => set({ details: !details })}
                     >
-                        <PanelRight size={18} />
+                        <PanelRight size={18} className="phone:hidden" />
                     </button>
                     <ChatMenu c={c} />
                 </span>
