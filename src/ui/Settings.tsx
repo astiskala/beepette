@@ -1,4 +1,5 @@
 import { About } from "./About.tsx";
+import { ArchiveSetting } from "./ArchiveSetting.tsx";
 import { useState } from "react";
 import { LIST } from "./layout.ts";
 import { LockSetting } from "./LockSetting.tsx";
@@ -116,6 +117,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         Use single-letter shortcuts
                     </label>
                     <ListWidth />
+                    <ArchiveSetting />
                     <LockSetting />
                     <Report />
                     <About />

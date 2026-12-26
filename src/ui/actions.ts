@@ -56,6 +56,10 @@ export function archive(source: Source, c: Conversation, next: string | undefine
     });
 }
 
+/** Archives a chat because of a rule, so nothing is said about it. Resolves with whether all of it was saved. */
+export const archiveQuietly = async (source: Source, c: Conversation): Promise<boolean> =>
+    !(await apply(source, partsOf(c, { archived: true }))).failed.length;
+
 /** Pins a chat above the list, or takes it down. */
 export const togglePin = (source: Source, c: Conversation): void =>
     change(source, c, { pinned: c.pinOrder === undefined });

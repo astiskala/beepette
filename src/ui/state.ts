@@ -54,6 +54,13 @@ export interface UiState {
     alerts: Alerts;
     listWidth: number;
     letterKeys: boolean;
+    /** After how many milliseconds chats are archived by themselves: once answered, or once quiet. Zero is never. */
+    archiveAnswered: number;
+    archiveQuiet: number;
+    /** When a chat last came back to the inbox without anything new, so that no rule takes it away again at once. */
+    returned: Record<string, number>;
+    /** What was saved with the drafts is back. The demo saves nothing, so there it never is. */
+    remembered: boolean;
     drafts: Record<string, string>;
     /** People picked while writing each draft. */
     people: Record<string, Person[]>;
@@ -92,7 +99,16 @@ export interface UiState {
 }
 
 const KEY = "beepette-ui";
-const kept = ["theme", "alerts", "listWidth", "letterKeys", "markers", "details"] as const;
+const kept = [
+    "theme",
+    "alerts",
+    "listWidth",
+    "letterKeys",
+    "markers",
+    "details",
+    "archiveAnswered",
+    "archiveQuiet",
+] as const;
 
 /** The part of the state that stays between visits. */
 const only = (s: Partial<UiState>): Partial<UiState> =>
@@ -125,6 +141,10 @@ export const useUi = create<UiState>()((set) => ({
     alerts: "off",
     listWidth: 312,
     letterKeys: true,
+    archiveAnswered: 0,
+    archiveQuiet: 0,
+    returned: {},
+    remembered: false,
     drafts: {},
     people: {},
     replies: {},

@@ -37,12 +37,12 @@ Matrix does not encrypt reactions, chat names or membership, so Beeper's server 
 
 ## Data stored in the browser
 
-| Data                                                                            | Protection                                                                     |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Session, chats, search index, drafts, unsent messages and their files, pictures | Encrypted with AES-GCM under a random data key                                 |
-| Encryption library's database                                                   | Encrypted with a key derived from the same data key. Ids of known users aren't |
-| Interface settings, such as theme and list width                                | Not encrypted                                                                  |
-| Received files                                                                  | Kept in memory only, unless you save them                                      |
+| Data                                                                                                      | Protection                                                                     |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Session, chats, search index, drafts and choices for each chat, unsent messages and their files, pictures | Encrypted with AES-GCM under a random data key                                 |
+| Encryption library's database                                                                             | Encrypted with a key derived from the same data key. Ids of known users aren't |
+| Interface settings, such as theme and list width                                                          | Not encrypted                                                                  |
+| Received files                                                                                            | Kept in memory only, unless you save them                                      |
 
 **Without a passphrase**, the key sits in the same browser profile as the data. This does little against someone who can use or copy that profile. The passphrase is off by default, because the device's own sign-in protects the browser profile for most people.
 

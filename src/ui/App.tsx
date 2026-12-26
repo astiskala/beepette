@@ -10,6 +10,7 @@ import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
 import { useAlerts } from "./useAlerts.ts";
+import { useAutoArchive } from "./autoArchive.ts";
 
 /** A file dropped where nothing takes it would replace Beepette in the tab. */
 function useNoStrayDrop(): void {
@@ -38,6 +39,7 @@ function Shell() {
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
     useAlerts(inbox);
+    useAutoArchive(inbox);
     useNoStrayDrop();
     useEffect(() => {
         if (theme === "system") delete document.documentElement.dataset.theme;
