@@ -64,7 +64,13 @@ const offline = (): Plugin => ({
                 .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
             // Cloudflare reads this file at deploy time. It has no public URL for the offline cache.
             const rules = Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`);
-            this.emitFile({ type: "asset", fileName: "_headers", source: ["/*", ...rules, ""].join("\n") });
+            // Keep the host from injecting analytics into the page. Other assets still benefit from compression.
+            const pageRule = "  Cache-Control: public, no-transform, max-age=0, must-revalidate";
+            this.emitFile({
+                type: "asset",
+                fileName: "_headers",
+                source: ["/*", ...rules, "/", pageRule, ""].join("\n"),
+            });
         },
     },
 });

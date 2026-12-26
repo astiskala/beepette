@@ -68,4 +68,4 @@ In an encrypted chat, Beeper's server learns an upload's size and time, but not 
 
 ## Hosting a copy
 
-Serve the built files over HTTPS only, and send the headers defined in `vite.config.ts`. A page can't forbid being framed by another site through its own markup, so the server has to.
+Serve the built files over HTTPS only, and send the headers defined in `vite.config.ts`. The HTML uses `Cache-Control: no-transform` to prevent the host from injecting analytics. A page can't forbid being framed by another site through its own markup, so the server has to.
