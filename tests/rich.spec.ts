@@ -20,6 +20,18 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
+test("allows only the Cloudflare beacon when the host opts in", async ({ page }) => {
+    const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+    const scripts = policy?.split("; ").find((directive) => directive.startsWith("script-src "));
+    const beacon = "https://static.cloudflareinsights.com/beacon.min.js";
+    expect(scripts?.split(" ")).toEqual([
+        "script-src",
+        "'self'",
+        "'wasm-unsafe-eval'",
+        ...(process.env.BEEPETTE_CLOUDFLARE_ANALYTICS === "1" ? [beacon, beacon + "/"] : []),
+    ]);
+});
+
 test("allows only the listed storage origins for Beeper media redirects", async ({ page }) => {
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
     const connect = policy?.split("; ").find((directive) => directive.startsWith("connect-src "));

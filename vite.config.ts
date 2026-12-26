@@ -21,6 +21,11 @@ function revision(): string | null {
     }
 }
 
+// Only the hosted build opts into Cloudflare's versioned beacon. Reports use the same origin.
+const analytics = process.env.BEEPETTE_CLOUDFLARE_ANALYTICS === "1";
+const beacon = "https://static.cloudflareinsights.com/beacon.min.js";
+const scripts = ["script-src 'self' 'wasm-unsafe-eval'", ...(analytics ? [beacon, beacon + "/"] : [])].join(" ");
+
 const BEEPER = "https://matrix.beeper.com";
 const HOMESERVER = process.env.BEEPETTE_HOMESERVER ?? BEEPER;
 const BEEPER_MEDIA = [
@@ -64,8 +69,9 @@ const offline = (): Plugin => ({
                 .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
             // Cloudflare reads this file at deploy time. It has no public URL for the offline cache.
             const rules = Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`);
-            // Keep the host from injecting analytics into the page. Other assets still benefit from compression.
-            const pageRule = "  Cache-Control: public, no-transform, max-age=0, must-revalidate";
+            // Cloudflare needs permission to insert its script into HTML only.
+            const transform = analytics ? "" : "no-transform, ";
+            const pageRule = `  Cache-Control: public, ${transform}max-age=0, must-revalidate`;
             this.emitFile({
                 type: "asset",
                 fileName: "_headers",
@@ -104,7 +110,7 @@ export default defineConfig({
                         "http-equiv": "Content-Security-Policy",
                         content: [
                             "default-src 'none'",
-                            "script-src 'self' 'wasm-unsafe-eval'",
+                            scripts,
                             "style-src 'self'",
                             "img-src 'self' blob: data:",
                             "media-src blob:",

@@ -21,9 +21,10 @@ Only the latest version on the `main` branch gets fixes.
 ## What leaves your browser
 
 - Every Matrix request passes through one allow-list, `src/matrix/guard.ts`. Anything not listed is refused. Until you verify the browser, it can't send messages or change chats.
-- The built page has a content security policy that only permits connections to its own origin, Beeper's homeserver and the storage hosts that Beeper redirects downloads to.
+- The content security policy limits fetches and beacon reports to its own origin, Beeper's homeserver and the storage hosts that Beeper redirects downloads to.
 - Links, previews and maps never load from a third party by themselves. A link opens only when you click it.
-- There is no telemetry. The encryption library's logging is switched off, because it includes chat ids.
+- On beepette.app, Cloudflare inserts its [Web Analytics script](https://developers.cloudflare.com/web-analytics/get-started/rum-beacon/) from `static.cloudflareinsights.com`. It runs with the same page access as the app and reports visits and performance to `/cdn-cgi/rum`. Beepette supplies no chat or account data to the script.
+- The encryption library's logging is switched off, because it includes chat ids.
 
 [docs/protocol.md](docs/protocol.md#permitted-requests) lists the permitted requests.
 
@@ -68,4 +69,4 @@ In an encrypted chat, Beeper's server learns an upload's size and time, but not 
 
 ## Hosting a copy
 
-Serve the built files over HTTPS only, and send the headers defined in `vite.config.ts`. The HTML uses `Cache-Control: no-transform` to prevent the host from injecting analytics. A page can't forbid being framed by another site through its own markup, so the server has to.
+Serve the built files over HTTPS only, and send the headers defined in `vite.config.ts`. By default the HTML requests `no-transform` and blocks external scripts. For Cloudflare's automatic Web Analytics, set `BEEPETTE_CLOUDFLARE_ANALYTICS=1` at build time and enable automatic injection on the proxied domain. A page can't forbid being framed by another site through its own markup, so the server has to.
