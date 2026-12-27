@@ -78,10 +78,16 @@ export function useAlerts(inbox: Inbox): void {
 
     useEffect(() => {
         const timers = waiting.current;
-        return () => {
+        const stop = () => {
             timers.forEach(clearTimeout);
             timers.clear();
             closeAll();
+        };
+        // Locking and signing out load the page again, which takes nothing down first.
+        window.addEventListener("pagehide", stop);
+        return () => {
+            window.removeEventListener("pagehide", stop);
+            stop();
         };
     }, []);
     useEffect(() => {

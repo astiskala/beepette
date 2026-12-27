@@ -100,11 +100,14 @@ it.each<[string, () => void]>([
     vi.advanceTimersByTime(5000);
     expect(shown).toEqual([]);
 });
-it("closes what it shows when the inbox closes, as when Beepette is locked", () => {
+it.each<[string, () => void]>([
+    ["the inbox closes", () => act(() => root.unmount())],
+    ["the page is left, as when Beepette is locked", () => window.dispatchEvent(new Event("pagehide"))],
+])("closes what it shows when %s", (_what, happens) => {
     arrives();
     vi.advanceTimersByTime(5000);
     expect(close).not.toHaveBeenCalled();
-    act(() => root.unmount());
+    happens();
     expect(close).toHaveBeenCalledOnce();
 });
 it("leaves the sound to the device, or asks for none", () => {

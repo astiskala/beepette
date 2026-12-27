@@ -229,7 +229,7 @@
     }
     /* A list of choices beside the name of a setting. */
     .choice {
-        @apply h-8 max-w-[66%] min-w-0 shrink-0 rounded-lg border border-edge bg-page px-2 font-normal touch:h-10;
+        @apply h-8 max-w-[60%] min-w-0 shrink-0 rounded-lg border border-edge bg-page px-2 font-normal touch:h-10;
     }
     /* A checkbox inside something larger that is pressed. */
     .tick {
