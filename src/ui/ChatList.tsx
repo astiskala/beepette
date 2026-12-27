@@ -197,7 +197,7 @@ export function ChatList() {
             style={{ "--w": `${list}px` } as React.CSSProperties}
             className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-l-xl phone:rounded-none bg-panel md:w-(--w) md:flex-none"
         >
-            <div className="flex flex-col gap-2 px-3 pt-2 pb-2">
+            <div className="flex flex-col gap-2 px-3 pt-3 pb-2 touch:pt-2">
                 {picks ? (
                     <PickHead order={order} />
                 ) : (

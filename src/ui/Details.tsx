@@ -1,6 +1,6 @@
 import { Unlink, X } from "lucide-react";
 import { useState } from "react";
-import { whatWorks } from "../domain/allowed.ts";
+import { limitsOf } from "../domain/allowed.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { networkIdOf } from "../domain/inbox.ts";
 import { blockedReason } from "../domain/route.ts";
@@ -195,7 +195,7 @@ function Content({ c, onClose, onAction }: { c: Conversation; onClose: () => voi
                         <People chat={chat} />
                         <TimerSetting chat={chat} />
                         <GroupSettings chat={chat} alone={!c.merged} {...(onAction ? { onAction } : {})} />
-                        <p className="mt-2 text-xs text-soft">{whatWorks(chat.capabilities)}</p>
+                        <p className="mt-2 text-xs text-soft empty:hidden">{limitsOf(chat.capabilities)}</p>
                         {canTakeOut && (
                             <button
                                 type="button"

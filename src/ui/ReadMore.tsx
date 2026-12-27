@@ -18,7 +18,7 @@ export function ReadMore({
     // The index no longer counts as cleared once a rebuild begins, so what was pressed is kept.
     const [rebuilding, setRebuilding] = useState(false);
     if (whole) return null;
-    const waiting = rebuilding ? "Rebuilding the index" : "Getting older messages";
+    const waiting = rebuilding ? "Rebuilding the index" : "Loading older messages";
     const press = () => {
         setRebuilding(cleared);
         run(cleared ? () => searchCare.rebuild() : further);

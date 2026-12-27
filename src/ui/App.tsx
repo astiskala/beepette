@@ -9,7 +9,7 @@ import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnaps
 import { Details } from "./Details.tsx";
 import { FirstLoad } from "./FirstLoad.tsx";
 import { MOD, useShortcuts } from "./keys.ts";
-import { useLayout } from "./layout.ts";
+import { fitsBeside, useLayout } from "./layout.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
@@ -43,6 +43,10 @@ function Shell() {
     const { pinned, rest } = useList();
     const { selected, details, thread, set } = useUi();
     const { split } = useLayout();
+    useEffect(() => {
+        // Left open the last time, they would cover the first chat that is opened.
+        if (!fitsBeside()) useUi.setState({ details: false });
+    }, []);
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
     useAlerts(inbox);

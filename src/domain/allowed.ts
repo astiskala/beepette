@@ -101,17 +101,24 @@ export function fitFile(file: Media, can: Capabilities, place: string): Fit {
     return { ok: false, reason };
 }
 
-/** What this network lets the person do, in words. */
-export function whatWorks(can: Capabilities): string {
-    const lasting = (what: string, seconds: number | undefined) =>
-        seconds === undefined ? what : `${what} for ${span(seconds)}`;
-    const list = [
-        can.reply && "reply",
-        can.react && "react",
-        can.edit && lasting("edit", can.editSeconds),
-        can.delete && lasting("delete for everyone", can.deleteSeconds),
-        can.files && "send files",
-        can.polls && "make polls",
+/** What this network doesn't let the person do or only for a while, in words. Empty if there is nothing to know. */
+export function limitsOf(can: Capabilities): string {
+    const missing = [
+        !can.reply && "replies",
+        !can.react && "reactions",
+        !can.edit && "edits",
+        !can.delete && "deleting for everyone",
+        !can.files && "files",
+        !can.polls && "polls",
     ].filter((x) => typeof x === "string");
-    return list.length ? `Besides writing, you can ${inWords(list)}.` : "This network only takes plain messages here.";
+    const timed = [
+        can.edit && can.editSeconds !== undefined && `edit for ${span(can.editSeconds)}`,
+        can.delete && can.deleteSeconds !== undefined && `delete for everyone for ${span(can.deleteSeconds)}`,
+    ].filter((x) => typeof x === "string");
+    return [
+        missing.length > 0 && `Not available here: ${inWords(missing)}.`,
+        timed.length > 0 && `You can ${inWords(timed)}.`,
+    ]
+        .filter(Boolean)
+        .join(" ");
 }

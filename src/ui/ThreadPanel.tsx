@@ -67,7 +67,7 @@ function Missing({ chatId, page }: { chatId: string; page: MessagePage }) {
                         ? "Loading older messages"
                         : page.failed
                           ? "Couldn't load older messages. Try again"
-                          : "Load older messages"}
+                          : "Show older messages"}
                 </button>
             )}
         </div>

@@ -58,6 +58,7 @@ test("says so when nothing matches", async ({ page }) => {
     await command(page, "Shift+f");
     await page.getByRole("combobox", { name: "Search messages" }).fill("zzzz");
     await expect(dialog(page)).toContainText("No message with those words");
+    await expect(dialog(page).getByText("No message with those words", { exact: true })).toBeInViewport({ ratio: 1 });
 });
 
 test("shows requests in their own list, and only there", async ({ page }) => {

@@ -53,7 +53,7 @@ export function SearchList({
             role="listbox"
             aria-busy={busy}
             aria-label="Results"
-            className="max-h-[52vh] overflow-y-auto p-1.5"
+            className="max-h-[52vh] overflow-y-auto p-1.5 empty:hidden"
         >
             {hints.map((hint, i) => (
                 <div

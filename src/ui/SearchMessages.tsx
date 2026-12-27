@@ -64,7 +64,17 @@ function reachText({ count, since, whole: all, locked, cleared }: Found, here: b
     return `Covers ${messages} this browser has read${exceptText(locked)}. Older ones may be missing.`;
 }
 
-/** The line above the results: how many there are, and what was searched. */
+/** What stands in the place of the results of a search that found nothing. */
+function nothingIn(
+    answer: Answer | undefined,
+    { query, filtered, chatless }: { query: string; filtered: boolean; chatless: boolean },
+    count: number,
+): string | undefined {
+    if (!answer?.found || count || answer.found.cleared || (!query.trim() && !filtered)) return undefined;
+    return chatless || filtered ? "No message fits" : "No message with those words";
+}
+
+/** The line under the results: how many there are, and what was searched. */
 function searchStatus(
     answer: Answer | undefined,
     { query, filtered, here, chatless }: { query: string; filtered: boolean; here: boolean; chatless: boolean },
@@ -74,8 +84,7 @@ function searchStatus(
     if (!answer.found) return answer.error;
     const reach = reachText(answer.found, here);
     if (answer.found.cleared || (!query.trim() && !filtered)) return reach;
-    if (chatless) return "No message fits.";
-    if (!count) return `${filtered ? "No message fits" : "No message with those words"}. ${reach}`;
+    if (!count) return chatless ? "" : reach;
     if (answer.found.more) return `Showing the newest ${count}. ${reach}`;
     return `${count} ${count === 1 ? "result" : "results"}. ${reach}`;
 }
@@ -170,6 +179,10 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
         if (!(await source.searchFurther(idsIn(chatIds)))) setFinished(chatIds ?? "all");
     };
     const found = answer?.found;
+    const about = { query: words, filtered: filtered > 0, here: scoped, chatless };
+    const nothing = nothingIn(answer, about, hits.length);
+    /** There is room for it in the place of the results. */
+    const bare = !!nothing && !hints.length;
     return (
         <Modal label="Search messages" onClose={onClose} className="mt-[10vh] w-[min(40rem,calc(100vw-2rem))]">
             <div className="search-bar">
@@ -258,14 +271,18 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                 onPoint={point}
                 onChoose={choose}
             />
-            <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft">
+            {bare && (
+                <p aria-hidden className="px-4 pt-6 pb-8 text-center text-sm text-soft">
+                    {nothing}
+                </p>
+            )}
+            <div
+                className={`flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft ${bare && chatless ? "sr-only" : ""}`}
+            >
                 <p className="min-w-48 flex-1" role="status">
-                    {error ||
-                        searchStatus(
-                            answer,
-                            { query: words, filtered: filtered > 0, here: scoped, chatless },
-                            hits.length,
-                        )}
+                    {/* It stands above in larger letters. Here it is only read out. */}
+                    {nothing && !error && <span className={bare ? "sr-only" : undefined}>{nothing}. </span>}
+                    {error || searchStatus(answer, about, hits.length)}
                 </p>
                 {found && (found.cleared ?? (!chatless && finished !== (chatIds ?? "all"))) && (
                     <ReadMore

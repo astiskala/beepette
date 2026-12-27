@@ -92,6 +92,16 @@ test("a long press on a chat opens its menu at the bottom, and Back closes only 
     }
 });
 
+test("details that were left open don't cover the next chat after a reload", async ({ page }) => {
+    await chat(page, "Studio move").tap();
+    await page.getByRole("button", { name: "Details", exact: true }).tap({ position: { x: 60, y: 20 } });
+    await expect(page.getByRole("dialog", { name: "Details" })).toBeVisible();
+    await page.reload();
+    await chat(page, "Studio move").tap();
+    await expect(conversation(page)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("Back closes one thing at a time, and the page's own buttons leave no steps behind", async ({ page }) => {
     await chat(page, "Studio move").tap();
     await expect(conversation(page)).toBeVisible();

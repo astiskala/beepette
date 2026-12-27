@@ -74,7 +74,7 @@ test("says when the start of a thread isn't loaded, and loads it", async ({ page
     await page.getByRole("menuitem", { name: "Open thread" }).click();
     await expect(panel(page)).toContainText("1 reply loaded");
     await expect(panel(page).getByRole("status")).toContainText("earlier replies may be missing");
-    const more = panel(page).getByRole("button", { name: "Load older messages" });
+    const more = panel(page).getByRole("button", { name: "Show older messages" });
     await more.click();
     await expect(panel(page).locator("[data-msg]")).toHaveCount(2);
     await expect(more).toHaveCount(0);
