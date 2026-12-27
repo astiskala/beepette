@@ -106,6 +106,7 @@ Rebuilding the index goes chat by chat. What is kept of a chat is dropped only o
 - Drafts and the chat list have ordered writers of their own, so an older save never overwrites a newer one. A sent draft is erased only once its message is safe in the outbox.
 - Safari closes the storage of pages in the background. The vault reopens its own, but the encryption library can't. With an account running, the page stops receiving, saves and reloads, because carrying on could lose keys.
 - Signing out first stops everything that could still write, then tells the server and erases the databases.
+- When Beeper ends the session, because the device was removed or its access expired, the page stops, writes down what the person hasn't sent (`src/matrix/leftovers.ts`), deletes every other record and reloads. Nothing is deleted until that list is saved. A page that closes halfway finishes the next time it opens. The encryption library's database stays until the person signs in again.
 - A saved account is bound to the homeserver it signed in to, so its token never goes to another one.
 
 Discarding a draft never changes which network the person picked for a merged chat. Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github.com/matrix-org/matrix-spec-proposals/pull/4483)) with a key that only the recovery key opens, and Beepette doesn't keep that.

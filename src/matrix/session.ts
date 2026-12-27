@@ -13,6 +13,7 @@ import type { Queued } from "../domain/outbox.ts";
 import type { Verification } from "../source/source.ts";
 import type { Vault } from "../storage/vault.ts";
 import { guardedFetch, newGuard } from "./guard.ts";
+import { FILE } from "./leftovers.ts";
 import type { SearchDesk } from "./messageIndex.ts";
 import { Pictures } from "./pictures.ts";
 import { smallOf } from "./queue.ts";
@@ -31,8 +32,6 @@ export interface Credentials {
 }
 
 const DEVICE_NAME = "Beepette";
-/** Names the records that hold the files of queued messages. */
-const FILE = "file:";
 /** Names the records that hold profile pictures. */
 const PICTURE = "picture:";
 /**
@@ -119,7 +118,12 @@ export class Connection {
         private readonly who: Credentials,
         private readonly vault: Vault,
         saved: Saved | undefined,
-        private readonly on: { verification: (v: Verification) => void; changed: () => void },
+        private readonly on: {
+            verification: (v: Verification) => void;
+            changed: () => void;
+            /** Beeper ended the session. Nothing more is sent or received. */
+            ended: () => void;
+        },
     ) {
         this.desk = openDesk(vault);
         this.source = new MatrixSource(
@@ -159,9 +163,12 @@ export class Connection {
                     Promise.resolve(this.key && keys[this.key.id] ? [this.key.id, this.key.bytes] : null),
             },
         });
-        this.client.on(sdk.HttpApiEvent.SessionLoggedOut, () =>
-            this.quiet("Beeper ended this session. Sign out, then sign in again"),
-        );
+        this.client.on(sdk.HttpApiEvent.SessionLoggedOut, () => {
+            // Every request that was under way says so, and so does signing out itself.
+            if (this.ended()) return;
+            this.quiet("Beeper ended this session");
+            this.on.ended();
+        });
     }
 
     /** Whether signing out has begun, after which nothing may start any more. */
@@ -294,6 +301,12 @@ export class Connection {
         await Promise.all([this.store.flush(), this.desk?.flush()]);
     }
 
+    /** Lets go of the storage, after which nothing more is saved. */
+    async close(): Promise<void> {
+        this.stopped = true;
+        await this.desk?.close().catch(none);
+    }
+
     /**
      * Signs this browser out at the server and closes the search index. Returns false if the server could not be told.
      */
@@ -304,7 +317,7 @@ export class Connection {
             () => false,
         );
         // The saved data can't be deleted while the worker holds on to it.
-        await this.desk?.close().catch(none);
+        await this.close();
         return told;
     }
 }

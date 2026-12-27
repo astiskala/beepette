@@ -61,6 +61,8 @@ To reach your copy from other devices, put it on a web server with HTTPS. [docs/
 
 To leave, open the settings and choose **Sign out**. This deletes local account data and asks Beeper to sign out the device. If Beeper can't be reached, remove the device named Beepette in Beeper's settings.
 
+To sign out a browser that you can't get to, remove that device too. The next time Beepette reaches Beeper there, it deletes the saved chats and search index, and keeps only messages you hadn't sent.
+
 ## Limitations
 
 Beepette is early software. Some network actions have only been tested against a local server. Check the [protocol tables](docs/protocol.md) for what has been tried on a real account.

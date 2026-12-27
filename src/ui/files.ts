@@ -134,15 +134,27 @@ export function useFile(
     };
 }
 
-/** Saves a file to the person's downloads. It is never opened in the page, where it could act as Beepette. */
+/** Has the browser save what is at an address. It is never opened in the page, where it could act as Beepette. */
+function offer(url: string, name: string): void {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+}
+
+/** Saves a file that isn't part of a message to the person's downloads. */
+export function saveAs(file: Blob, name: string): void {
+    const url = URL.createObjectURL(file);
+    offer(url, name);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Saves a message's file to the person's downloads. */
 async function saveFile(source: Source, m: Message, name: string): Promise<void> {
     const entry = hold(source, m, "file");
     entry.users++;
     try {
-        const a = document.createElement("a");
-        a.href = await entry.url;
-        a.download = name;
-        a.click();
+        offer(await entry.url, name);
     } finally {
         // The browser needs the address a little longer than the click.
         setTimeout(() => letGo(entry, keyOf(m, "file")), 60_000);

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import "fake-indexeddb/auto";
+import { openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Stage } from "../source/source.ts";
 import { eraseAll, Vault } from "../storage/vault.ts";
@@ -13,6 +14,8 @@ const fake = vi.hoisted(() => ({
     signIn: vi.fn(),
     verification: undefined as ((v: "done" | "needed") => void) | undefined,
     changed: undefined as (() => void) | undefined,
+    ended: undefined as (() => void) | undefined,
+    close: vi.fn(() => Promise.resolve()),
     stop: vi.fn(),
     outbox: { settled: vi.fn(() => Promise.resolve(true)), unsaved: false },
     vault: undefined as { onLost?: () => void } | undefined,
@@ -30,11 +33,21 @@ vi.mock("./session.ts", async () => {
             start = fake.start;
             signOut = fake.signOut;
             stop = fake.stop;
+            close = fake.close;
             verify = () => Promise.resolve();
             flush = fake.flush;
-            constructor(...a: [string, unknown, unknown, unknown, { verification: () => void; changed: () => void }]) {
+            constructor(
+                ...a: [
+                    string,
+                    unknown,
+                    unknown,
+                    unknown,
+                    { verification: () => void; changed: () => void; ended: () => void },
+                ]
+            ) {
                 fake.verification = a[4].verification;
                 fake.changed = a[4].changed;
+                fake.ended = a[4].ended;
                 fake.vault = a[2] as typeof fake.vault;
             }
         },
@@ -486,4 +499,93 @@ describe("when the browser drops the connection to its storage", () => {
             vi.restoreAllMocks();
         },
     );
+});
+
+describe("when Beeper ends the session", () => {
+    /** Everything in the storage by name. */
+    const names = async () => {
+        const db = await openDB("beepette");
+        const keys = await db.getAllKeys("records");
+        db.close();
+        return keys.map(String).sort();
+    };
+    const queued = { id: "q1", chatId: "!a:s", accountId: "wa", text: "On my way", at: 1, state: "unknown" };
+    const file = { kind: "file", name: "list.txt", mime: "text/plain" };
+
+    async function signedIn(): Promise<MatrixSession> {
+        await eraseAll();
+        fake.outbox.unsaved = false;
+        const session = await opened();
+        await session.signIn("me", "invented");
+        await vi.waitFor(() => expect(fake.start).toHaveBeenCalled());
+        return session;
+    }
+
+    it("keeps only what wasn't sent, and shows it instead of the chats from then on", async () => {
+        const session = await signedIn();
+        const vault = await Vault.open();
+        await vault.put({
+            outbox: [queued, { ...queued, id: "q2", text: "", file, state: "waiting" }],
+            drafts: { "!a:s": { text: "Half a tho", reply: { senderName: "Dana" } }, "!b:s": { text: " " } },
+            "sync 0": { "!a:s": "chats" },
+            "search !a:s": ["words of others"],
+        });
+        await vault.putFile("file:q2", new Blob(["boxes"]));
+        await vault.putFile("picture:mxc://s/1", new Blob(["a face"]));
+        vault.close();
+        session.atEnd(() => [{ chatId: "!a:s", text: "", file: { name: "photo.png", data: new Blob(["pixels"]) } }]);
+        reload.mockClear();
+        fake.ended?.();
+        await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+        expect(fake.close).toHaveBeenCalledOnce();
+        const kept = await names();
+        expect(kept).toEqual([expect.stringMatching(/^file:/), expect.stringMatching(/^file:/), "key", "left"]);
+        expect(kept).toContain("file:q2");
+
+        taken = false;
+        const next = await opened();
+        const stage = next.stage();
+        if (stage.kind !== "ended") throw new Error(stage.kind);
+        expect(stage.left).toEqual([
+            { chat: "Unknown chat", text: "On my way", maybeSent: true },
+            { chat: "Unknown chat", text: "", file: { id: "q2", name: "list.txt", mime: "text/plain" } },
+            { chat: "Unknown chat", text: "Half a tho" },
+            { chat: "Unknown chat", text: "", file: expect.objectContaining({ name: "photo.png" }) as unknown },
+        ]);
+        expect(JSON.stringify(stage.left)).not.toContain("Dana");
+        const files = stage.left.flatMap((l) => l.file ?? []);
+        expect(await Promise.all(files.map(async (f) => (await next.leftFile(f)).text()))).toEqual(["boxes", "pixels"]);
+        await expect(next.leftFile({ id: "other", name: "", mime: "" })).rejects.toThrow("no longer here");
+
+        await next.signOut();
+        expect(sessionStorage.getItem("beepette-notice")).toMatch(/^Signed out/);
+        expect(await indexedDB.databases()).toEqual([]);
+    });
+    it("finishes deleting if the page closed too early", async () => {
+        await signedIn();
+        const vault = await Vault.open();
+        await vault.put({ left: [], snapshot: { chats: ["words"] } });
+        vault.close();
+        taken = false;
+        expect((await opened()).stage()).toEqual({ kind: "ended", left: [] });
+        expect(await names()).toEqual(["key", "left"]);
+    });
+    it("deletes nothing while something the person wrote can't be saved, and then goes on", async () => {
+        await signedIn();
+        fake.outbox.unsaved = true;
+        reload.mockClear();
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+            fake.ended?.();
+            await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+            expect(reload).not.toHaveBeenCalled();
+            expect(await names()).toContain("session");
+            fake.outbox.unsaved = false;
+            await vi.advanceTimersByTimeAsync(1000);
+        } finally {
+            vi.useRealTimers();
+        }
+        await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+        expect(await names()).toEqual(["key", "left"]);
+    });
 });

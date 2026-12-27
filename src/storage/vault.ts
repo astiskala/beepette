@@ -148,6 +148,11 @@ export class Records {
         });
     }
 
+    /** Deletes every record but these and the key that opens them. */
+    keepOnly(names: string[]): Promise<void> {
+        return this.sweep("", new Set([KEY, ...names]));
+    }
+
     /** Closes the storage. It can't be used afterwards. */
     close(): void {
         close(this.db);

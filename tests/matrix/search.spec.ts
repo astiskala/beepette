@@ -305,6 +305,41 @@ test("still reads and sends encrypted messages after unlocking", async () => {
     await expect(log().getByText("Read after unlocking")).toBeVisible();
 });
 
+test("deletes the chats when the session is ended elsewhere, and keeps what wasn't sent", async () => {
+    await row(world.chats.merged).click();
+    const box = page.getByRole("textbox", { name: /^Message / });
+    await box.fill("Half a thought");
+    await page
+        .getByLabel("Files to attach")
+        .setInputFiles({ name: "list.txt", mimeType: "text/plain", buffer: Buffer.from("boxes") });
+    await expect(page.getByText("list.txt")).toBeVisible();
+    expect((await onDisk()).names).toEqual(expect.arrayContaining(["session", "snapshot", "sync"]));
+
+    const { devices } = await world.owner.getDevices();
+    const device = devices.find((d) => d.display_name === "Beepette")?.device_id ?? "";
+    const auth = { type: "m.login.password", identifier: { type: "m.id.user", user: world.user } };
+    // Synapse names a session in its first answer, and wants the password with it in the second.
+    const { session } = await world.owner.deleteDevice(device).then(
+        () => ({ session: undefined }),
+        (e: unknown) => (e as { data: { session?: string } }).data,
+    );
+    if (session) await world.owner.deleteDevice(device, { ...auth, password: world.password, session });
+
+    // The passphrase still protects what is left.
+    await expect(page.getByRole("heading", { name: "Beepette is locked" })).toBeVisible({ timeout: 40_000 });
+    const { names } = await onDisk();
+    expect(names).toEqual([expect.stringMatching(/^file:/), "key", "left"]);
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Unlock" }).click();
+    await expect(page.getByRole("heading", { name: "Beeper ended this session" })).toBeVisible();
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("listitem").filter({ hasText: "Half a thought" })).toBeVisible();
+    await expect(page.getByText("The otter is back")).toHaveCount(0);
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save file" }).click();
+    expect((await saved).suggestedFilename()).toBe("list.txt");
+});
+
 test("a forgotten passphrase means starting over, with nothing left behind", async () => {
     await page.reload();
     await page.getByRole("button", { name: "I forgot my passphrase" }).click();

@@ -44,6 +44,8 @@ Matrix does not encrypt reactions, chat names or membership, so Beeper's server 
 | Interface settings, such as theme and list width                                | Not encrypted                                                                  |
 | Received files                                                                  | Kept in memory only, unless you save them                                      |
 
+**Signing out** deletes all of it. **If Beeper ends the session**, for example because you removed the device named Beepette from your account, Beepette deletes the chats, pictures and search index as soon as it learns of it. It keeps what you wrote and hadn't sent, with the names of those chats, and the encryption library's database, until you sign in again. A browser that is closed or offline can't learn of it, so its data stays until Beepette next connects there.
+
 **Without a passphrase**, the key sits in the same browser profile as the data. This does little against someone who can use or copy that profile. The passphrase is off by default, because the device's own sign-in protects the browser profile for most people.
 
 **With a passphrase**, the data key is encrypted with a key derived from it (PBKDF2-SHA-256, 600,000 rounds). Limits to know about:
