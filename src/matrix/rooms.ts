@@ -240,6 +240,10 @@ export function mutedRooms(client: MatrixClient): Set<string> {
 const accountLabel = (login: string, i: number): string =>
     /^\+?\d{7,15}$/.test(login) ? `+${login.replace("+", "")}` : `account ${i + 1}`;
 
+/** The id that `directory` gives the account behind a place. */
+export const accountIn = ({ accountId, login }: Partial<Place>, accounts: Account[]): string =>
+    accounts.find((a) => a.id === `${accountId}/${login}`)?.id ?? accountId ?? "";
+
 /** Splits a network into accounts, but only when the person has several there. */
 function accountsOn(network: Network, logins: Set<string>, shared: boolean): Account[] {
     if (logins.size < 2) return [{ id: network.id, networkId: network.id, label: network.name }];

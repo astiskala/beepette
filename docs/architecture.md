@@ -55,6 +55,13 @@ Messages, edits, files and polls go through `src/domain/outbox.ts`:
 4. After a reload, nothing goes out by itself.
 5. A message stopped by a lost connection before its request left goes out once the connection is back.
 
+The Outbox view only reads: `src/matrix/unsent.ts` lists what is queued, in every chat, and what Beeper has but the network turned down or hasn't confirmed. Its buttons are those of the chat. A few limits keep it truthful:
+
+- Only a queued message can be tried again. One that Beeper has would become a second message.
+- A network's silence counts as "held" only after a minute, for a message sent from this browser, in a chat whose network confirmed another. Many networks never report, and messages from a network's own app get no report.
+- A message the network turned down is listed until the person writes in that chat again, or for a week.
+- The list isn't saved with the chat list, because the queue has its own storage and a second copy could show a message that has been settled.
+
 The SDK's own retries are off, so that the outbox alone decides. The request guard lets a message through only for the chat and id that the outbox announced, and checks again as it leaves whether the network, account and encryption are still what they were.
 
 A file is uploaded once, and its address saved with the message. One that was uploaded unencrypted never goes into a chat that has since become encrypted.

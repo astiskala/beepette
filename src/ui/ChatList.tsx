@@ -13,6 +13,7 @@ import { FilterMenu } from "./FilterMenu.tsx";
 import { filterName } from "./filters.ts";
 import { ComingRows, FirstLoad } from "./FirstLoad.tsx";
 import { LIST, useLayout } from "./layout.ts";
+import { Outbox } from "./Outbox.tsx";
 import { useUi } from "./state.ts";
 import { SwipeWays } from "./ChatSwipe.tsx";
 import { useChatSwipe } from "./useChatSwipe.ts";
@@ -28,6 +29,7 @@ const EMPTY: Record<View, [string, string]> = {
     snoozed: ["Nothing snoozed", "Chats you snooze in Beeper wait here until their time is up."],
     requests: ["No requests", "People you haven't written with yet show here."],
     archive: ["Nothing archived", "Archived chats show here until something new arrives."],
+    outbox: ["Nothing is waiting", "Messages that haven't arrived show here."],
 };
 /** The height of a row in pixels. */
 const ROW = 60;
@@ -179,7 +181,8 @@ function Nothing() {
     const { all } = useInbox();
     const { view, network, label, filter, set } = useUi();
     const requests = listFor(all, "requests", { network, label }).rest.length;
-    const name = filterName(filter);
+    // The filter is for chats.
+    const name = view === "outbox" ? "" : filterName(filter);
     const [title, text] = name ? ["No chats match", `The filter is on: ${name}.`] : EMPTY[view];
     const way: [string, () => void] | false = name
         ? ["Clear the filter", () => set({ filter: {} })]
@@ -294,7 +297,7 @@ export function ChatList() {
             <div className="flex flex-col gap-2 px-3 pt-2 pb-2">
                 <div className="flex min-w-0 items-center gap-2">
                     <ViewSwitcher trigger={switcher} />
-                    <FilterMenu />
+                    {view !== "outbox" && <FilterMenu />}
                 </div>
                 <button
                     type="button"
@@ -305,60 +308,64 @@ export function ChatList() {
                     <kbd className="key leading-4 touch:hidden">{MOD === "⌘" ? MOD : "Ctrl "}K</kbd>
                 </button>
             </div>
-            {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
-                The arrow keys move between the buttons inside. */}
-            <div
-                ref={scroller}
-                onKeyDown={move}
-                className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 [scrollbar-width:thin]"
-            >
-                <div ref={pins}>
-                    {pinned.length > 0 && (
-                        <div
-                            role="group"
-                            aria-label="Pinned"
-                            className="mb-1 flex flex-wrap justify-center gap-y-0.5 border-b border-line pb-1.5"
-                        >
-                            {pinned.map((c) => (
-                                <Pinned key={c.id} c={c} pins={pinned} order={order} />
-                            ))}
-                        </div>
-                    )}
-                </div>
-                {first && (
-                    <>
-                        {/* Otherwise the empty half beside the list says it. */}
-                        {!split && (
-                            <div className="px-6 pt-8 pb-6">
-                                <FirstLoad />
+            {view === "outbox" ? (
+                <Outbox otherwise={switcher} empty={<Nothing />} />
+            ) : (
+                /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
+                The arrow keys move between the buttons inside. */
+                <div
+                    ref={scroller}
+                    onKeyDown={move}
+                    className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 [scrollbar-width:thin]"
+                >
+                    <div ref={pins}>
+                        {pinned.length > 0 && (
+                            <div
+                                role="group"
+                                aria-label="Pinned"
+                                className="mb-1 flex flex-wrap justify-center gap-y-0.5 border-b border-line pb-1.5"
+                            >
+                                {pinned.map((c) => (
+                                    <Pinned key={c.id} c={c} pins={pinned} order={order} />
+                                ))}
                             </div>
                         )}
-                        <ComingRows />
-                    </>
-                )}
-                {!first && order.length === 0 && <Nothing />}
-                <ul className="relative" {...handlers} style={{ height: rows.getTotalSize() }}>
-                    {rows.getVirtualItems().map((v) => {
-                        const c = rest[v.index];
-                        return (
-                            c && (
-                                <li
-                                    key={v.key}
-                                    aria-setsize={rest.length}
-                                    aria-posinset={v.index + 1}
-                                    className="absolute inset-x-0 top-0"
-                                    style={{ height: ROW, transform: `translateY(${v.start - margin}px)` }}
-                                >
-                                    <div className="swipes [--moving:var(--panel)]" data-swipes={c.id}>
-                                        {swipes && <SwipeWays c={c} />}
-                                        <Row c={c} order={order} />
-                                    </div>
-                                </li>
-                            )
-                        );
-                    })}
-                </ul>
-            </div>
+                    </div>
+                    {first && (
+                        <>
+                            {/* Otherwise the empty half beside the list says it. */}
+                            {!split && (
+                                <div className="px-6 pt-8 pb-6">
+                                    <FirstLoad />
+                                </div>
+                            )}
+                            <ComingRows />
+                        </>
+                    )}
+                    {!first && order.length === 0 && <Nothing />}
+                    <ul className="relative" {...handlers} style={{ height: rows.getTotalSize() }}>
+                        {rows.getVirtualItems().map((v) => {
+                            const c = rest[v.index];
+                            return (
+                                c && (
+                                    <li
+                                        key={v.key}
+                                        aria-setsize={rest.length}
+                                        aria-posinset={v.index + 1}
+                                        className="absolute inset-x-0 top-0"
+                                        style={{ height: ROW, transform: `translateY(${v.start - margin}px)` }}
+                                    >
+                                        <div className="swipes [--moving:var(--panel)]" data-swipes={c.id}>
+                                            {swipes && <SwipeWays c={c} />}
+                                            <Row c={c} order={order} />
+                                        </div>
+                                    </li>
+                                )
+                            );
+                        })}
+                    </ul>
+                </div>
+            )}
             <p className="flex items-center gap-2 border-t border-line px-3.5 py-1.5 text-xs text-soft" role="status">
                 <span
                     className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-[light-dark(#1f7a4d,#6fd3a0)]" : status.kind === "connecting" ? "bg-accent" : "bg-danger"}`}

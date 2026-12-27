@@ -2,12 +2,17 @@
  * @file What the outbox keeps of a message, where its files wait, and how it shows in the chat until it has been sent.
  */
 
-import type { Queued } from "../domain/outbox.ts";
+import type { Room } from "matrix-js-sdk";
+import type { Outbox, Queued } from "../domain/outbox.ts";
 import type { Draft } from "../source/source.ts";
 import { peopleIn } from "../domain/mentions.ts";
 import { bodyText, lastingCopy } from "../domain/preview.ts";
 import type { Body, Message, Small } from "../domain/types.ts";
+import { deletedIn } from "./latest.ts";
 import type { Place } from "./rooms.ts";
+
+/** Begins the id of every message sent from here. */
+export const OURS = "beepette-";
 
 /** The ids of the people a message mentions. */
 const told = ({ body }: Message): string[] => peopleIn(body.kind === "text" ? (body.rich ?? []) : []).map((p) => p.id);
@@ -154,7 +159,7 @@ function queuedBody({ file, poll, spot, text, rich }: Queued): Body {
 }
 
 /** A queued message in the form that the chat shows. */
-const queuedMessage = (q: Queued, me: string): Message => ({
+export const queuedMessage = (q: Queued, me: string): Message => ({
     id: `queued-${q.id}`,
     chatId: q.chatId,
     senderId: me,
@@ -187,4 +192,18 @@ export function withQueued(messages: Message[], queued: readonly Queued[], me: s
     });
     // An edit whose message isn't loaded still holds up the chat, so it is shown by itself.
     return [...shown, ...queued.filter((q) => !placed.has(q)).map((q) => queuedMessage(q, me))];
+}
+
+/**
+ * Settles the queued messages of a chat that have turned up in it, since those were sent whatever the request said, and
+ * drops the words of deleted ones that they quote.
+ */
+export function settleQueue(outbox: Outbox, room: Room, me: string): void {
+    if (!outbox.in(room.roomId).length) return;
+    outbox.unquote(room.roomId, deletedIn(room), "Message deleted");
+    const here = new Set(outbox.in(room.roomId).map((q) => q.id));
+    for (const e of room.getLiveTimeline().getEvents()) {
+        const id = e.status === null && e.getSender() === me && (e.getTxnId() ?? e.getUnsigned().transaction_id);
+        if (id && here.has(id)) outbox.confirm(id);
+    }
 }

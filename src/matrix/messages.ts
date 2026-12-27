@@ -238,9 +238,16 @@ function nameOf(room: Room, userId: string, content: Json): string {
 const children = (room: Room, id: string, rel: string, type: string): MatrixEvent[] =>
     room.relations.getChildEventsForEvent(id, rel, type)?.getRelations() ?? [];
 
+/** What a bridge sends to say what became of a message. */
+const REPORT = "com.beeper.message_send_status";
+
+/** Whether an event is a report on this message. Anyone can send one, so `deliveryIn` decides what counts. */
+export const isReportOn = (e: MatrixEvent, id: string | undefined): boolean =>
+    e.getType() === REPORT && e.getRelation()?.event_id === id;
+
 /** How far one of the person's messages got, as the bridge reports it. */
 export function deliveryIn(room: Room, id: string): Pick<Message, "delivery" | "problem"> {
-    const reports = children(room, id, "m.reference", "com.beeper.message_send_status");
+    const reports = children(room, id, "m.reference", REPORT);
     // Only the bridge knows. Anyone in the chat can send an event that looks like its report.
     const bots = reports.length ? bridgeBots(room) : [];
     const statuses = reports.filter((e) => bots.includes(e.getSender() ?? ""));

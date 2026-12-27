@@ -21,6 +21,10 @@ const live = () => expect(page.getByText("Up to date")).toBeVisible({ timeout: 3
 /** Opens a chat on its own by its place inside the merged chat, or by its row. */
 async function choose(network: "WhatsApp" | "Signal"): Promise<void> {
     await row(world.chats.merged).click();
+    await chooseHere(network);
+}
+/** Chooses the network in the chat that is open. */
+async function chooseHere(network: "WhatsApp" | "Signal"): Promise<void> {
     await page.locator("#route").click();
     await page.getByRole("menuitemradio", { name: network }).click();
 }
@@ -28,6 +32,14 @@ async function write(text: string): Promise<void> {
     await composer().fill(text);
     await composer().press("Control+Enter");
 }
+/** A message as the outbox lists it. */
+const waiting = (text: string) =>
+    page.getByRole("list", { name: "Messages that haven't arrived" }).getByRole("listitem").filter({ hasText: text });
+const show = (view: "Inbox" | "Outbox") =>
+    page
+        .getByRole("navigation")
+        .getByRole("button", { name: new RegExp(`^${view}`) })
+        .click();
 const texts = (chatId: string) => received(world, chatId).map((m) => m.text);
 const arrived = (chatId: string, text: string) =>
     until(`"${text}" to arrive`, () => received(world, chatId).find((m) => m.text === text));
@@ -330,6 +342,76 @@ test("messages written offline go out in order once the connection is back", asy
     await page.context().setOffline(false);
     await arrived(world.chats.whatsapp, "Offline 3");
     expect(texts(world.chats.whatsapp).slice(-3)).toEqual(["Offline 1", "Offline 2", "Offline 3"]);
+});
+
+test("the outbox shows what waits offline, and lets go of it once it is sent", async () => {
+    await choose("Signal");
+    await page.context().setOffline(true);
+    await write("Listed offline");
+    await show("Outbox");
+    await expect(waiting("Listed offline")).toContainText("Waiting to send");
+    // In a merged chat it says which network, whatever the chat would use next.
+    await expect(waiting("Listed offline")).toContainText("Signal");
+    await page.context().setOffline(false);
+    await arrived(world.chats.signal, "Listed offline");
+    await expect(waiting("Listed offline")).toHaveCount(0);
+    await show("Inbox");
+});
+
+test("the outbox recovers messages after a reload, to the same chat and with the same id", async () => {
+    await choose("WhatsApp");
+    proxy.faults = ["lose request"];
+    await write("Listed as unsure");
+    await write("Listed behind it");
+    await show("Outbox");
+    await expect(waiting("Listed as unsure")).toContainText("May not be sent");
+    await expect(waiting("Listed behind it")).toContainText("Behind an earlier message");
+    const tries = proxy.sends.length;
+    const id = proxy.sends.at(-1)?.id;
+
+    await page.reload();
+    await live();
+    await show("Outbox");
+    await expect(waiting("Listed as unsure")).toContainText("May not be sent");
+    await expect(waiting("Listed behind it")).toContainText("Beepette closed before it was sent.");
+    await page.waitForTimeout(1500);
+    expect(proxy.sends).toHaveLength(tries);
+    proxy.lost.clear();
+
+    // Tried again out of turn, it still waits for the one before it.
+    await waiting("Listed behind it")
+        .getByRole("button", { name: /^Try again/ })
+        .click();
+    await expect(waiting("Listed behind it")).toContainText("Behind an earlier message");
+    expect(proxy.sends).toHaveLength(tries);
+    await waiting("Listed as unsure")
+        .getByRole("button", { name: /^Try again/ })
+        .click();
+    await arrived(world.chats.whatsapp, "Listed behind it");
+    expect(texts(world.chats.whatsapp).slice(-2)).toEqual(["Listed as unsure", "Listed behind it"]);
+    expect(proxy.sends[tries]?.id).toBe(id);
+    expect(proxy.sends.slice(tries).map((s) => s.chatId)).toEqual([world.chats.whatsapp, world.chats.whatsapp]);
+    await expect(waiting("Listed as unsure")).toHaveCount(0);
+    await expect(waiting("Listed behind it")).toHaveCount(0);
+    await show("Inbox");
+});
+
+test("the outbox lists what the network turned down, until the person writes there again", async () => {
+    await choose("Signal");
+    await write("Turned down");
+    const got = await arrived(world.chats.signal, "Turned down");
+    await report(world, world.chats.signal, got.id, { status: "FAIL_PERMANENT", message: "Signal is not connected" });
+    await show("Outbox");
+    await expect(waiting("Turned down")).toContainText("Signal is not connected");
+    // Beeper has it already, so it can't be sent again from here.
+    await expect(waiting("Turned down").getByRole("button", { name: /^(Try again|Delete)/ })).toHaveCount(0);
+    await waiting("Turned down").getByRole("button").click();
+    await expect(composer()).toBeVisible();
+    await chooseHere("Signal");
+    await write("Written again");
+    await arrived(world.chats.signal, "Written again");
+    await expect(waiting("Turned down")).toHaveCount(0);
+    await show("Inbox");
 });
 
 test("200 messages over a bad connection: none lost, repeated, reordered or misrouted", async () => {

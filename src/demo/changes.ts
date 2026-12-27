@@ -1,8 +1,9 @@
 /** @file Changes to the invented chats. Each takes what is shown and gives what to show next. */
 
 import { rearranged } from "../domain/pins.ts";
-import type { Poll } from "../domain/types.ts";
+import type { Chat, Poll } from "../domain/types.ts";
 import type { Draft, Snapshot } from "../source/source.ts";
+import { people } from "./invented.ts";
 
 /** Puts these pinned chats in this order. */
 export function arranged(snap: Snapshot, ids: string[]): Snapshot {
@@ -29,6 +30,14 @@ export function withMember(snap: Snapshot, id: string, personId: string, inside:
     return { ...snap, chats };
 }
 
+/** A new chat with one member of a group. */
+export const direct = (id: string, { route, capabilities }: Chat, person: Chat["participants"][number]): Chat => ({
+    ...{ id, name: person.name, route, capabilities, group: false, participants: people(person.name), preview: "" },
+    ...(person.picture ? { picture: person.picture } : {}),
+    ...{ archived: false, lowPriority: false, muted: false, unread: 0, markedUnread: false, mentions: 0 },
+    ...{ lastActivity: Date.now(), lastMessage: "none" },
+});
+
 /** A new poll that nobody has voted in yet. */
 export const asked = (question: string, { options, most }: NonNullable<Draft["poll"]>): Poll => ({
     kind: "poll",
@@ -37,3 +46,13 @@ export const asked = (question: string, { options, most }: NonNullable<Draft["po
     most,
     voters: 0,
 });
+
+/** A poll with the person's vote counted, in place of an earlier one. */
+export function voted(poll: Poll, answers: string[]): Poll {
+    const options = poll.options.map((o) => {
+        const mine = answers.includes(o.id);
+        return { ...o, mine, count: o.count + Number(mine) - Number(o.mine) };
+    });
+    const before = poll.options.some((o) => o.mine);
+    return { ...poll, options, voters: poll.voters + Number(answers.length > 0) - Number(before) };
+}

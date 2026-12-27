@@ -967,3 +967,59 @@ describe("the newest message", () => {
         expect(source.snapshot().unsent).toBe(1);
     });
 });
+
+describe("the outbox", () => {
+    const listed = () => source.snapshot().outbox?.map((u) => [u.message.queuedId, u.stage, u.accountId]);
+    const failed = { chatId: CHAT, accountId: "whatsapp", text: "x", at: 1 };
+
+    it("lists a message with no answer, never repeats it by itself, and lets go of it once it is settled", async () => {
+        await testRoom(client, [...chatStates(), text(FRIEND, "hi")]);
+        start();
+        const answer = answers["/send/"]!;
+        answers["/send/"] = () => {
+            // The guard isn't between this client and the network, so this notes in its place that the request left.
+            for (const entry of guard.sending.values()) entry.left = true;
+            return Promise.reject(new TypeError("Failed to fetch"));
+        };
+        source.send(CHAT, { text: "lost" });
+        source.send(CHAT, { text: "next" });
+        await vi.waitFor(() => expect(listed()?.map(([, stage]) => stage)).toEqual(["unknown", "blocked"]));
+        const id = String(listed()?.[0]?.[0]);
+        expect(listed()?.[0]?.[2]).toBe(source.snapshot().accounts[0]?.id);
+        answers["/send/"] = answer;
+        source.setStatus({ kind: "offline", text: "Offline" });
+        source.setStatus({ kind: "live", text: "Up to date" });
+        await new Promise((r) => setTimeout(r, 100));
+        expect(sent("/send/")).toHaveLength(1);
+        source.retry(CHAT, id);
+        await vi.waitFor(() => expect(sent("/send/").map((r) => r.body.body)).toEqual(["lost", "lost", "next"]));
+        // The same id is used again, so that the server can drop a repeat.
+        expect(sent("/send/")[1]?.path).toBe(sent("/send/")[0]?.path);
+        await vi.waitFor(() => expect(listed()).toBeUndefined());
+    });
+    it("says so at once when the connection goes and comes back", async () => {
+        await testRoom(client, [...chatStates(), text(FRIEND, "hi")]);
+        start();
+        source.setStatus({ kind: "offline", text: "Offline" });
+        source.send(CHAT, { text: "later" });
+        await vi.waitFor(() => expect(listed()?.map(([, stage]) => stage)).toEqual(["waiting"]));
+        source.setStatus({ kind: "live", text: "Up to date" });
+        await vi.waitFor(() => expect(sent("/send/")).toHaveLength(1));
+        await vi.waitFor(() => expect(listed()).toBeUndefined());
+    });
+    it("isn't kept with the saved chat list, where it could outlive what it shows", async () => {
+        await testRoom(client, [...chatStates(), text(FRIEND, "hi")]);
+        start();
+        source.outbox.restore([{ ...failed, id: "q", state: "failed", text: "held words" }]);
+        source.setStatus({ kind: "offline", text: "Offline" });
+        await vi.waitFor(() => expect(listed()).toHaveLength(1));
+        expect(source.saved().snapshot.outbox).toBeUndefined();
+    });
+    it("still lists a message whose chat is gone", async () => {
+        await testRoom(client, [...chatStates(), text(FRIEND, "hi")]);
+        start();
+        source.outbox.restore([{ ...failed, id: "q", chatId: "!gone:beeper.local", state: "failed" }]);
+        source.setStatus({ kind: "offline", text: "Offline" });
+        await vi.waitFor(() => expect(listed()?.map(([id]) => id)).toEqual(["q"]));
+    });
+});

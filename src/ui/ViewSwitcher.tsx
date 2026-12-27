@@ -2,7 +2,7 @@ import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronsUpDown } from "lucide-react";
 import type { Ref } from "react";
 import type { View } from "../domain/inbox.ts";
-import { useInbox } from "./data.ts";
+import { useInbox, useOutbox } from "./data.ts";
 import { useUi } from "./state.ts";
 import { viewsFor } from "./views.ts";
 import { MenuPanel } from "./Panel.tsx";
@@ -12,7 +12,8 @@ export function ViewSwitcher({ trigger }: { trigger: Ref<HTMLButtonElement> }) {
     const { all, dir, labels } = useInbox();
     const { view, network, label, letterKeys, set } = useUi();
     const named = labels.find((l) => l.id === label);
-    const items = viewsFor(all, { network, label: named?.id }, view);
+    const scope = { network, label: named?.id };
+    const items = viewsFor(all, scope, view, useOutbox(scope).length);
     const now = items.find((v) => v.id === view)?.label ?? "";
     const where = named?.name ?? (network && dir.networks.get(network)?.name);
     return (

@@ -18,7 +18,7 @@ export const MOD = MAC ? "⌘" : "Ctrl";
 export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["Mod", "K"], label: "Find a chat or action" },
     { keys: ["Mod", "Shift", "F"], label: "Search messages" },
-    { keys: ["1", "–", "6"], label: "Inbox, Unread, Low priority, Snoozed, Requests, Archive" },
+    { keys: ["1", "–", "7"], label: "Inbox, Unread, Low priority, Snoozed, Requests, Archive, Outbox" },
     { keys: ["J"], label: "Next chat" },
     { keys: ["K"], label: "Previous chat" },
     { keys: ["E"], label: "Archive or move to inbox", changes: true },

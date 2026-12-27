@@ -4,6 +4,7 @@
  */
 
 import type { Media, Message, Rich, Small, Spot } from "./types.ts";
+import type { Stage } from "./unsent.ts";
 
 /** One message the person asked to send. The chat, account and id are set once and never change. */
 export interface Queued {
@@ -38,6 +39,16 @@ export interface Queued {
     readonly at: number;
     state: "waiting" | "sending" | "failed" | "unknown";
     problem?: string;
+}
+
+/** How far each message of one chat's queue is, in order. One that can't leave before another is settled is blocked. */
+export function progressOf(queue: readonly Queued[]): { item: Queued; stage: Stage }[] {
+    let stuck = false;
+    return queue.map((item) => {
+        const stage = stuck && item.state === "waiting" ? "blocked" : item.state;
+        stuck ||= item.state === "failed" || item.state === "unknown";
+        return { item, stage };
+    });
 }
 
 /** What became of an attempt to send a message. */
@@ -155,6 +166,11 @@ export class Outbox {
         void Promise.all([this.save(), this.io.secure(item)]).catch(() => {
             if (item.state === "waiting" && this.items.includes(item)) this.mark(item, "failed", UNSAVED);
         });
+    }
+
+    /** Whether messages can leave now. */
+    get isOnline(): boolean {
+        return this.online;
     }
 
     /** Holds every queue while there is no connection, and carries on once there is one. */

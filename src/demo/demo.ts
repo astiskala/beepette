@@ -9,12 +9,14 @@ import * as changes from "./changes.ts";
 import { invent, type Add } from "./chats.ts";
 import { olderChats } from "./older.ts";
 import { searchIn } from "./search.ts";
+import { DemoOutbox } from "./unsent.ts";
 
 /** A source with invented people and chats, to try the app without an account. Nothing leaves the browser. */
 export class DemoSource implements Source {
     private readonly listeners = new Set<() => void>();
     private snap: Snapshot;
     private readonly all = new Map<string, Message[]>();
+    private readonly outbox = new DemoOutbox();
     private readonly shown = new Map<string, number>();
     private readonly pages = new Map<string, MessagePage>();
     private next = 0;
@@ -70,6 +72,7 @@ export class DemoSource implements Source {
 
         invent(add, now);
         chats.push(...olderChats(now, archivedCount));
+        for (const c of chats) this.outbox.read(c, this.all.get(c.id));
         this.snap = {
             networks: NETWORKS,
             accounts: ACCOUNTS,
@@ -78,11 +81,13 @@ export class DemoSource implements Source {
             ...marks(now),
             changes: "on",
             status: { kind: "live", text: "Demo with invented chats" },
+            outbox: this.outbox.list(),
         };
     }
 
     /** Tells everyone who listens that something changed. */
     private emit(): void {
+        this.snap = { ...this.snap, outbox: this.outbox.list() };
         this.listeners.forEach((l) => l());
     }
 
@@ -157,15 +162,7 @@ export class DemoSource implements Source {
         if (old) return Promise.resolve(old.id);
         const id = `direct-${this.next++}`;
         this.all.set(id, []);
-        const { name, picture } = person;
-        const { route, capabilities } = from;
-        const chat: Chat = {
-            ...{ id, name, route, capabilities, group: false, participants: people(name), preview: "" },
-            ...(picture ? { picture } : {}),
-            ...{ archived: false, lowPriority: false, muted: false, unread: 0, markedUnread: false, mentions: 0 },
-            ...{ lastActivity: Date.now(), lastMessage: "none" },
-        };
-        this.snap = { ...this.snap, chats: [chat, ...this.snap.chats] };
+        this.snap = { ...this.snap, chats: [changes.direct(id, from, person), ...this.snap.chats] };
         this.emit();
         return Promise.resolve(id);
     }
@@ -312,14 +309,7 @@ export class DemoSource implements Source {
     vote(id: string, messageId: string, answers: string[]): Promise<void> {
         const m = this.find(id, messageId);
         if (m?.body.kind !== "poll") return Promise.resolve();
-        const { options, voters } = m.body;
-        const next = options.map((o) => {
-            const mine = answers.includes(o.id);
-            return { ...o, mine, count: o.count + Number(mine) - Number(o.mine) };
-        });
-        const before = options.some((o) => o.mine);
-        const body = { ...m.body, options: next, voters: voters + Number(answers.length > 0) - Number(before) };
-        this.put({ ...m, body });
+        this.put({ ...m, body: changes.voted(m.body, answers) });
         this.emit();
         return Promise.resolve();
     }
@@ -380,8 +370,24 @@ export class DemoSource implements Source {
     private put(m: Message): void {
         const list = this.all.get(m.chatId) ?? [];
         const known = list.some((x) => x.id === m.id);
-        this.all.set(m.chatId, known ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]);
-        this.pages.delete(m.chatId);
+        this.keep(m.chatId, known ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]);
+    }
+
+    /** Replaces the messages of a chat. */
+    private keep(id: string, messages: Message[]): void {
+        this.all.set(id, messages);
+        this.pages.delete(id);
+        this.outbox.read(
+            this.snap.chats.find((c) => c.id === id),
+            messages,
+        );
+    }
+
+    /** Shows a change to a chat's messages, and sends the next one if those before it are settled. */
+    private goOn(id: string): void {
+        this.emit();
+        const next = this.outbox.next(id);
+        if (next) this.retry(id, next);
     }
 
     /** Lets a sent message pretend to arrive, step by step. A newer attempt ends an older one. */
@@ -395,7 +401,7 @@ export class DemoSource implements Source {
                     const now = this.find(sent.chatId, sent.id);
                     if (!now || now.body.kind === "deleted" || this.attempts.get(sent.id) !== attempt) return;
                     this.put({ ...now, delivery });
-                    this.emit();
+                    this.goOn(sent.chatId);
                 },
                 500 + i * 900,
             ),
@@ -413,8 +419,7 @@ export class DemoSource implements Source {
 
     /** Drops a message that wasn't sent. */
     discard(id: string, queuedId: string): void {
-        this.all.set(id, this.all.get(id)?.filter((m) => m.queuedId !== queuedId) ?? []);
-        this.pages.delete(id);
-        this.emit();
+        this.keep(id, this.all.get(id)?.filter((m) => m.queuedId !== queuedId) ?? []);
+        this.goOn(id);
     }
 }

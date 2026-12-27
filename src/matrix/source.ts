@@ -5,13 +5,13 @@
 
 import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
-import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
+import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
 import { Outbox, type Queued } from "../domain/outbox.ts";
 import type { Message } from "../domain/types.ts";
 import type { Changes, Draft, Found, MessagePage, Part, Snapshot, Source, Within } from "../source/source.ts";
 import { newGuard, type GuardState } from "./guard.ts";
 import { withoutExpired, type Saved } from "./saved.ts";
-import { deletedIn, Expiry, LatestMessages } from "./latest.ts";
+import { Expiry, LatestMessages } from "./latest.ts";
 import { load } from "./media.ts";
 import { labelsOf, Reminders } from "./marks.ts";
 import { Merging } from "./merging.ts";
@@ -20,7 +20,7 @@ import type { SearchDesk } from "./messageIndex.ts";
 import { isMessage } from "./messages.ts";
 import { Pictures } from "./pictures.ts";
 import { Overlays } from "./overlays.ts";
-import { NOWHERE, queue, QueuedFiles, type QueueStore } from "./queue.ts";
+import { NOWHERE, OURS, queue, QueuedFiles, settleQueue, type QueueStore } from "./queue.ts";
 import * as policy from "./policy.ts";
 import * as rooms from "./rooms.ts";
 import { ChatChanges, UNVERIFIED } from "./chatChanges.ts";
@@ -29,6 +29,7 @@ import { PinOrder } from "./pins.ts";
 import { ChatReader, type Known } from "./reading.ts";
 import { Searching } from "./searching.ts";
 import { TypingNotices } from "./typing.ts";
+import { UnsentList } from "./unsent.ts";
 import { watch } from "./watch.ts";
 import * as writer from "./writer.ts";
 
@@ -58,6 +59,7 @@ export class MatrixSource implements Source {
     private readonly files: QueuedFiles;
     private readonly merging: Merging;
     readonly outbox: Outbox;
+    private readonly unsent: UnsentList;
 
     constructor(
         stored: Saved | undefined,
@@ -131,6 +133,7 @@ export class MatrixSource implements Source {
         });
         const { latest, lookups, expiry, overlays, outbox, settled } = this;
         this.reader = new ChatReader({ latest, lookups, expiry, overlays, outbox, settled });
+        this.unsent = new UnsentList(outbox, expiry, settled);
         this.pages = new Pages({
             client: () => this.client,
             isGroup: (id) => this.chats.get(id)?.chat.group ?? false,
@@ -161,7 +164,9 @@ export class MatrixSource implements Source {
     /** What to keep for the next visit, without words that have disappeared. */
     saved(): Saved {
         const blank = Object.fromEntries(this.lookups.blank);
-        return withoutExpired({ snapshot: this.snap, latest: this.latest.saved(), blank }, Date.now());
+        // The queue is saved by itself. A second copy could show a message that has been settled since.
+        const snapshot = { ...this.snap, outbox: undefined };
+        return withoutExpired({ snapshot, latest: this.latest.saved(), blank }, Date.now());
     }
 
     /** Ends sending and changing for good, and shows why. What waits stays saved. */
@@ -195,6 +200,8 @@ export class MatrixSource implements Source {
      */
     private updateOnline(): void {
         this.outbox.setOnline(this.status.kind === "live" && navigator.onLine);
+        // What was about to leave now waits, or the other way round, and the outbox has to say so.
+        for (const id of this.outbox.chats()) this.touch(id);
     }
 
     /** Shows whether this browser may write, and tells the guard. */
@@ -263,7 +270,8 @@ export class MatrixSource implements Source {
             const room = client.getRoom(id);
             if (room && rooms.isConversationRoom(room, me)) {
                 try {
-                    this.settleQueue(room);
+                    settleQueue(this.outbox, room, me);
+                    this.unsent.read(client, room);
                     this.chats.set(id, this.reader.read(client, room, muted.has(id), pins));
                 } catch {
                     // One chat with something malformed in it stays as it was, rather than stopping all of them.
@@ -271,19 +279,22 @@ export class MatrixSource implements Source {
                 this.searching.read(id);
             } else {
                 this.chats.delete(id);
+                this.unsent.forget(id);
                 this.searching.forget(id);
             }
         }
         this.dirty.clear();
         const limit = rooms.mergeLimitOf(client);
+        const directory = rooms.directory([...this.chats.values()]);
         this.snap = {
             ...this.snap,
-            ...rooms.directory([...this.chats.values()]),
+            ...directory,
             merged: rooms.mergedChats(client),
             labels: labelsOf(client),
             reminders: this.reminders?.read() ?? [],
             remindersMissing: this.reminders?.missing() ?? false,
             unsent: this.outbox.size || undefined,
+            outbox: this.unsent.list(me, directory),
             first: undefined,
             maxMerged: Number.isFinite(limit) ? limit : undefined,
         };
@@ -292,21 +303,6 @@ export class MatrixSource implements Source {
         this.emit();
         this.onChange();
         this.lookups.ask([...this.chats.values()].map((c) => c.chat));
-    }
-
-    /**
-     * Settles the queued messages of a chat that have turned up in it, since those were sent whatever the request said,
-     * and drops the words of deleted ones that they quote.
-     */
-    private settleQueue(room: Room): void {
-        if (!this.outbox.in(room.roomId).length) return;
-        this.outbox.unquote(room.roomId, deletedIn(room), "Message deleted");
-        const here = new Set(this.outbox.in(room.roomId).map((q) => q.id));
-        for (const e of room.getLiveTimeline().getEvents()) {
-            const id =
-                e.status === null && e.getSender() === this.me() && (e.getTxnId() ?? e.getUnsigned().transaction_id);
-            if (id && here.has(id)) this.outbox.confirm(id);
-        }
     }
 
     /**
@@ -336,7 +332,7 @@ export class MatrixSource implements Source {
     send(chatId: string, draft: Draft): void {
         const place = policy.placeFor(this.client?.getRoom(chatId), this.chats.get(chatId), draft);
         const last = this.pages.get(chatId).messages.at(-1)?.at ?? 0;
-        const id = `beepette-${crypto.randomUUID()}`;
+        const id = `${OURS}${crypto.randomUUID()}`;
         if (draft.file) this.files.addAll(id, draft.file);
         // A slow clock must not put a new message above older ones.
         this.outbox.add(queue(id, chatId, place, Math.max(Date.now(), last + 1), draft));

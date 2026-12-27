@@ -4,6 +4,7 @@
  */
 
 import type { Entry } from "../domain/search.ts";
+import type { Unsent } from "../domain/unsent.ts";
 import type {
     Account,
     Chat,
@@ -64,6 +65,8 @@ export interface Snapshot {
     maxMerged?: number | undefined;
     /** How many messages wait here, or couldn't be sent. */
     unsent?: number | undefined;
+    /** The messages that haven't arrived, as the outbox lists them. One that only just left isn't among them yet. */
+    outbox?: Unsent[] | undefined;
     changes: Changes;
     /** The account's chats have never reached this browser, so an empty list says nothing about them. */
     first?: true | undefined;
