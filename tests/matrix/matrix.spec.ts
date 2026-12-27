@@ -704,8 +704,9 @@ test("a message that arrives further down moves nothing, and there is a way to i
 test("notifies about new messages only while another window is in front", async () => {
     await page.evaluate(() => {
         const shown: string[] = [];
-        const fake = function (title: string, options: NotificationOptions) {
+        const fake = function (this: Partial<Notification>, title: string, options: NotificationOptions) {
             shown.push(`${title}: ${options.body ?? ""}`);
+            this.close = () => undefined;
         };
         const granted = { permission: "granted", requestPermission: () => Promise.resolve("granted") };
         Object.assign(window, { Notification: Object.assign(fake, granted), shown });
