@@ -112,7 +112,7 @@ export interface Activity extends Collected {
     whole: boolean;
     /** How many messages can't be read yet, so weren't looked through. */
     locked: number;
-    /** How many chats still have to be read again, because earlier versions didn't keep what this needs. */
+    /** How many chats still have to be read again, for a rebuild or because earlier versions didn't keep what this needs. */
     pending: number;
     /** The person cleared the index, so there was nothing to look through. */
     cleared?: boolean;

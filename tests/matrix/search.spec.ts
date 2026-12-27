@@ -381,7 +381,13 @@ test("clears the index and nothing else, until it is rebuilt", async () => {
     await expect(box).toHaveValue("An unfinished thought");
     await search("heron");
     await expect(dialog()).toContainText("index of this browser was cleared");
+    proxy.history = "wait";
     await dialog().getByRole("button", { name: "Rebuild the index" }).click();
+    await expect(dialog().getByRole("button", { name: "Rebuilding the index" })).toBeDisabled();
+    // The index counts as woken now, and the button still says what is going on.
+    await expect(dialog()).not.toContainText("was cleared");
+    await expect(dialog().getByRole("button", { name: "Rebuilding the index" })).toBeVisible();
+    proxy.history = undefined;
     await expect(dialog().getByRole("button", { name: "Look further back" })).toBeVisible({ timeout: 20_000 });
     await finds("heron", 1);
     await finds("walrus", 0);

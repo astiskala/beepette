@@ -103,8 +103,8 @@ const Reading = ({ done, total, onStop }: { done: number; total: number; onStop:
 const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () => void; onCancel: () => void }) => (
     <div className="mt-3" role="group" aria-label="Clear the search index">
         <p>
-            Search will find nothing until you rebuild the index, which starts with recent messages only. Your chats,
-            drafts and unsent messages stay.
+            This empties search and Activity in this browser. New messages won't appear in either until you rebuild the
+            index, which starts with recent messages only. Your chats, drafts, unsent messages and encryption keys stay.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={`${quiet} text-danger`} onClick={onClear}>
@@ -119,9 +119,9 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
 
 /** What to know about the index in the state it is in. */
 function noteOn({ cleared, unfinished }: Coverage): string {
-    if (unfinished) return "A rebuild was interrupted. Until it is done, search may find less.";
-    if (cleared) return "The index was cleared. Search finds nothing until you rebuild it.";
-    return "Rebuild it if search misses messages. Until that is done, search may find less.";
+    if (unfinished) return "A rebuild was interrupted. Until it is done, search and Activity may miss messages.";
+    if (cleared) return "The index was cleared. Search and Activity stay empty until you rebuild it.";
+    return "Rebuild it if search or Activity misses messages. Until that is done, both may miss more.";
 }
 
 /** Shows what search covers in this browser, and rebuilds or clears its index. */
