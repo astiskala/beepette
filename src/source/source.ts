@@ -51,6 +51,20 @@ export interface Draft {
     file?: { info: Media; data: Blob; small?: Small & { data: Blob } };
 }
 
+/** How the connection to Beeper is doing. */
+export interface Status {
+    kind: "live" | "connecting" | "offline";
+    text: string;
+    /** This browser can't save. */
+    trouble?: true;
+    /** While connecting: Beeper answers, and messages are on their way. */
+    syncing?: true;
+    /** While offline: it doesn't try again by itself. */
+    stuck?: true;
+    /** While there is no live connection: when there last was one on this page. */
+    last?: number;
+}
+
 /** Everything the list needs at one moment. It is replaced as a whole, never changed in place. */
 export interface Snapshot {
     networks: Network[];
@@ -71,8 +85,7 @@ export interface Snapshot {
     changes: Changes;
     /** The account's chats have never reached this browser, so an empty list says nothing about them. */
     first?: true | undefined;
-    /** `trouble` marks a live connection with a problem the person should know about. */
-    status: { kind: "live" | "connecting" | "offline"; text: string; trouble?: true };
+    status: Status;
 }
 
 /** The messages of one chat that are loaded so far. */

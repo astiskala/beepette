@@ -34,8 +34,8 @@ export class Searching implements SearchCare {
     /** Starts to fill the index, once the client has its chats. */
     attach(client: MatrixClient): void {
         if (!this.desk) return;
-        this.indexer = new Indexer(this.desk, client, () => this.listeners.forEach((l) => l()));
-        this.filling = new Filling(this.indexer);
+        this.indexer = new Indexer(this.desk, client, this.told);
+        this.filling = new Filling(this.indexer, this.told);
         void this.indexer.start().then(
             () => this.fill(),
             () => undefined,
@@ -47,6 +47,9 @@ export class Searching implements SearchCare {
         this.listeners.add(listener);
         return () => void this.listeners.delete(listener);
     }
+
+    /** Says that something about the index is different. */
+    private readonly told = () => this.listeners.forEach((l) => l());
 
     /** Collects the messages that mention the person or answer theirs. */
     async activity(query: ActivityQuery): Promise<Activity> {

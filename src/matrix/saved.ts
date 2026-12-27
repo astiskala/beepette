@@ -96,7 +96,7 @@ export class StartingSource implements Source {
 
     /** Shows why connecting failed, and keeps the saved chats on screen. */
     fail(text: string): void {
-        this.snap = { ...this.snapshot(), changes: "starting", status: { kind: "offline", text } };
+        this.snap = { ...this.snapshot(), changes: "starting", status: { kind: "offline", text, stuck: true } };
         this.live = undefined;
         this.emit();
     }

@@ -10,6 +10,7 @@ import { writers, type Add } from "./adding.ts";
 import { invent } from "./chats.ts";
 import { olderChats } from "./older.ts";
 import { DemoSearch } from "./search.ts";
+import { pretend } from "./states.ts";
 import { DemoOutbox } from "./unsent.ts";
 
 /** A source with invented people and chats, to try the app without an account. Nothing leaves the browser. */
@@ -27,6 +28,7 @@ export class DemoSource implements Source {
     constructor(
         private readonly now = Date.now(),
         archivedCount = 1000,
+        state?: string,
     ) {
         const chats: Chat[] = [];
         const add: Add = (id, name, accountId, minutesAgo, lines, extra = {}) => {
@@ -80,8 +82,7 @@ export class DemoSource implements Source {
             chats,
             merged: [{ id: "merged-nadia", name: "Nadia Haddad", chatIds: ["nadia-wa", "nadia-si"] }],
             ...marks(now),
-            changes: "on",
-            status: { kind: "live", text: "Demo with invented chats" },
+            ...pretend(state),
             outbox: this.outbox.list(),
         };
     }

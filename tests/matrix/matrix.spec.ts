@@ -13,6 +13,12 @@ let reopened: string;
 let archived: string;
 const problems: string[] = [];
 
+/** The line of one area in Connection health. */
+const health = (area: string) =>
+    page
+        .getByRole("dialog", { name: "Connection health" })
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("heading", { name: area }) });
 const row = (id: string) => page.locator(`[data-chat="${id}"]`);
 const log = () => page.getByRole("log");
 const composer = () => page.getByRole("textbox", { name: /^Message / });
@@ -123,7 +129,11 @@ test("changes nothing until the browser is verified", async () => {
     expect([...proxy.writes.keys()].filter((w) => !/login|keys\/|filter/.test(w))).toEqual([]);
     expect(proxy.sends).toEqual([]);
 
-    await page.getByRole("button", { name: "Verify" }).click();
+    // Once the reminder is hidden, this is still within reach.
+    await page.getByRole("button", { name: "Hide until next time" }).click();
+    await page.getByRole("button", { name: "Up to date" }).click();
+    await expect(health("Encryption")).toContainText("This browser isn't verified");
+    await health("Encryption").getByRole("button", { name: "Verify this browser" }).click();
     await page.getByLabel("Recovery key").fill(world.recoveryKey);
     await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
     await expect(composer()).toBeVisible({ timeout: 30_000 });
@@ -353,7 +363,14 @@ test("the outbox shows what waits offline, and lets go of it once it is sent", a
     await expect(waiting("Listed offline")).toContainText("Waiting to send");
     // In a merged chat it says which network, whatever the chat would use next.
     await expect(waiting("Listed offline")).toContainText("Signal");
+    await page.getByRole("button", { name: "Offline. Trying again" }).click({ timeout: 40_000 });
+    await expect(health("Connection to Beeper")).toContainText("This device is offline");
+    await expect(health("Outbox")).toContainText("1 message on the way");
     await page.context().setOffline(false);
+    await expect(health("Connection to Beeper")).toContainText("Up to date", { timeout: 30_000 });
+    await expect(health("Outbox")).toContainText("Nothing is waiting");
+    await expect(health("Encryption")).toContainText("This browser is verified");
+    await page.keyboard.press("Escape");
     await arrived(world.chats.signal, "Listed offline");
     await expect(waiting("Listed offline")).toHaveCount(0);
     await show("Inbox");

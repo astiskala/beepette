@@ -4,6 +4,7 @@
  */
 
 import { fault } from "../source/health.ts";
+import { isEqual } from "es-toolkit";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
 import { Outbox, type Queued } from "../domain/outbox.ts";
@@ -32,9 +33,8 @@ import { TypingNotices } from "./typing.ts";
 import { UnsentList } from "./unsent.ts";
 import { watch } from "./watch.ts";
 import * as writer from "./writer.ts";
+import { statusWith } from "./status.ts";
 
-/** Shown while the connection works but nothing can be saved. */
-export const CANT_SAVE = "Up to date, but this browser can't save. Its storage may be full";
 const STARTING = { kind: "connecting", text: "Opening your chats" } as const;
 
 /** A Matrix account as the interface sees it. It starts from the saved snapshot and catches up when the client is ready. */
@@ -43,6 +43,8 @@ export class MatrixSource implements Source {
     private client: MatrixClient | undefined;
     private snap: Snapshot;
     private status: Snapshot["status"] = STARTING;
+    /** When Beeper last answered. */
+    private lastLive: number | undefined;
     private readonly latest: LatestMessages;
     private readonly expiry = new Expiry((id) => this.touch(id));
     private readonly chats = new Map<string, Known>();
@@ -185,12 +187,10 @@ export class MatrixSource implements Source {
             this.searchCare.fill();
             this.lookups.retry(this.snap.chats);
         }
-        const text = status.kind === "live" && this.outbox.unsaved ? CANT_SAVE : status.text;
-        if (status.kind === this.snap.status.kind && text === this.snap.status.text) return;
-        this.snap = {
-            ...this.snap,
-            status: { kind: status.kind, text, ...(text === CANT_SAVE ? { trouble: true } : {}) },
-        };
+        if (status.kind === "live") this.lastLive = Date.now();
+        const shown = statusWith(status, this.outbox.unsaved, this.lastLive);
+        if (isEqual(shown, this.snap.status)) return;
+        this.snap = { ...this.snap, status: shown };
         this.emit();
     }
 

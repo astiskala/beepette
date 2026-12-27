@@ -88,6 +88,7 @@ export class DemoSearch implements SearchCare {
         while (this.progress === progress && progress.done < progress.total) {
             await new Promise((r) => setTimeout(r, PER_CHAT));
             progress.done++;
+            this.changed();
         }
         if (this.progress === progress) this.progress = undefined;
         this.changed();
@@ -96,6 +97,7 @@ export class DemoSearch implements SearchCare {
     /** Ends what looks like reading. */
     stop(): Promise<void> {
         this.progress = undefined;
+        this.changed();
         return Promise.resolve();
     }
 

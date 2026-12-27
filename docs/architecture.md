@@ -70,6 +70,10 @@ Reactions, votes and deletions are sent directly. They are safe to repeat, so a 
 
 Forwarding fills the other chat's composer instead of sending. Every rule for ordinary messages then applies, and nothing goes to another chat unseen. A disappearing message can't be forwarded.
 
+## Connection health
+
+`src/domain/health.ts` turns what the app already knows into one condition for each area. It asks Beeper nothing, and an area that nothing is known about is shown as unknown rather than working. That always includes the network accounts: no format that Beepette may use says whether one is still connected, and neither a working connection to Beeper nor a message that isn't confirmed proves it. None of the actions it offers sends, resets or deletes anything.
+
 ## Changing chats
 
 Changes show at once and are written in order. If one fails, the screen returns to what Beeper holds. A change made of several requests isn't rolled back when a later one fails; the person is told that only part of it was saved. A change that Beeper accepted but that hasn't come back in a sync is reported as that, neither done nor failed.

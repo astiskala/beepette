@@ -240,6 +240,7 @@ describe("opening the app", () => {
         expect(openStage(session).source.snapshot().status).toEqual({
             kind: "offline",
             text: "Couldn't start. Reload to try again",
+            stuck: true,
         });
     });
 });
