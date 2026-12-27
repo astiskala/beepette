@@ -16,6 +16,7 @@ import { Settings } from "./Settings.tsx";
 import { FILTERS } from "./filters.ts";
 import { viewsFor } from "./views.ts";
 import { useUi } from "./state.ts";
+import { startPicking, usePicking } from "./picking.ts";
 import { useTouch } from "./touch.ts";
 
 /** Closes the open dialog. */
@@ -95,6 +96,9 @@ function Palette() {
                 hint: "",
                 run: () => set({ theme: t }),
             })),
+            ...(changes === "on" && view !== "outbox"
+                ? [{ id: "select", label: "Select chats", hint: letterKeys ? "X" : "", run: startPicking }]
+                : []),
             { id: "settings", label: "Settings", hint: `${MOD} ,`, run: () => set({ dialog: "settings" }) },
             { id: "help", label: "Show shortcuts", hint: letterKeys ? "?" : "", run: () => set({ dialog: "help" }) },
         ];
@@ -109,7 +113,7 @@ function Palette() {
         const q = words.toLocaleLowerCase();
         const matching = actions.filter((a) => a.label.toLocaleLowerCase().includes(q));
         return q ? [...chats, ...matching, search] : [...chats.slice(0, 8), search, ...matching];
-    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, touch]);
+    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, touch, view]);
 
     const active = Math.min(index, items.length - 1);
     useEffect(() => {
@@ -280,6 +284,7 @@ function Help() {
 function Toast() {
     const { toast, selected, set } = useUi();
     const { list } = useLayout();
+    const picks = usePicking((s) => !!s.ids || !!s.busy);
     const [held, setHeld] = useState(false);
     // What failed stays until the person has dealt with it.
     const stays = !!toast?.again;
@@ -298,7 +303,7 @@ function Toast() {
         <div
             role="status"
             style={{ "--w": `${list}px` } as CSSProperties}
-            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:bottom-9 md:left-14 md:w-(--w) ${selected ? "top-16" : "bottom-9 phone:bottom-24"}`}
+            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:left-14 md:w-(--w) ${picks ? "md:bottom-32" : "md:bottom-9"} ${selected ? "top-16" : picks ? "bottom-32 phone:bottom-52" : "bottom-9 phone:bottom-24"}`}
         >
             {toast && (
                 /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
