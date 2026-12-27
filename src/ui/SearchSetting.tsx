@@ -142,7 +142,7 @@ export function SearchSetting() {
     const problem = task.error || (now ? "" : error);
     const wanted = useUi((s) => s.settingsAt === "search");
     return (
-        <section data-first={wanted || undefined} tabIndex={-1} className="mt-5 text-sm" aria-label="Search">
+        <section data-first={wanted || undefined} tabIndex={-1} className="mt-3 text-sm" aria-label="Search">
             <h3 className="mb-1.5 px-1 text-xs font-semibold text-soft">Search</h3>
             <div {...focus} className="rounded-xl border border-line px-3 py-2.5">
                 {now ? <Facts of={now} /> : !error && <p className="text-soft">Counting messages</p>}

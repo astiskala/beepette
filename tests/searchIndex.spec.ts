@@ -6,6 +6,7 @@ const care = (page: Page) => page.getByRole("region", { name: "Search", exact: t
 const press = (page: Page, name: string) => care(page).getByRole("button", { name, exact: true }).click();
 const openSettings = async (page: Page) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByText("Troubleshooting", { exact: true }).click();
     await expect(care(page)).toContainText("Space used");
 };
 /** What stands beside a name in the list of facts. */

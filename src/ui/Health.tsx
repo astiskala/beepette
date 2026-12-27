@@ -17,7 +17,6 @@ const AREAS: Record<Area, string> = {
     storage: "Storage in this browser",
     search: "Search and Activity",
     outbox: "Outbox",
-    networks: "Network accounts",
 };
 
 /** How each condition looks, what it is called, and what it means when it is the worst of all. */
@@ -69,8 +68,6 @@ function factsOf(area: Area, { status, online, space, index }: Known, stages: St
                 const n = stages.filter((x) => x === s).length;
                 return n ? [[STANDINGS[s], whole.format(n)]] : [];
             });
-        case "networks":
-            return [];
     }
 }
 

@@ -109,6 +109,7 @@ test("works from the keyboard", async ({ page }) => {
 test("says when the index was cleared, and fills up again", async ({ page }) => {
     await activity(page).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByText("Troubleshooting", { exact: true }).click();
     await page.getByRole("button", { name: "Clear index" }).click();
     await page.getByRole("button", { name: "Clear the index" }).click();
     await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
@@ -228,6 +229,7 @@ test.describe("threads", () => {
         await others(page).check();
         await expect(item(page, HOSTING)).toContainText("2 replies");
         await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByText("Troubleshooting", { exact: true }).click();
         await page.getByRole("button", { name: "Clear index" }).click();
         await page.getByRole("button", { name: "Clear the index" }).click();
         await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();

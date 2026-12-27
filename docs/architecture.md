@@ -74,7 +74,7 @@ Forwarding fills the other chat's composer instead of sending. Every rule for or
 
 ## Connection health
 
-`src/domain/health.ts` turns what the app already knows into one condition for each area. It asks Beeper nothing, and an area that nothing is known about is shown as unknown rather than working. That always includes the network accounts: no format that Beepette may use says whether one is still connected, and neither a working connection to Beeper nor a message that isn't confirmed proves it. None of the actions it offers sends, resets or deletes anything.
+`src/domain/health.ts` turns what the app already knows into one condition for each area. It asks Beeper nothing, and an area that nothing is known about is shown as unknown rather than working. It has no area for the network accounts, because no format that Beepette may use says whether one is still connected. None of the actions it offers sends, resets or deletes anything.
 
 ## Changing chats
 

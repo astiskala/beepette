@@ -24,12 +24,11 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-test("shows how each part is doing, and never vouches for the networks", async ({ page }) => {
+test("shows how each part is doing, and leads to the outbox", async ({ page }) => {
     await open(page);
     await expect(health(page).getByRole("status")).toHaveText("Something needs your attention");
     for (const name of ["Connection to Beeper", "Encryption", "Storage in this browser", "Search and Activity"])
         await expect(condition(page, name)).toHaveAccessibleName("Working");
-    await expect(condition(page, "Network accounts")).toHaveAccessibleName("Unknown");
     await expect(condition(page, "Outbox")).toHaveAccessibleName("Needs attention");
     await expect(area(page, "Outbox")).toContainText("1 message not sent, 1 message may not be sent");
     await area(page, "Search and Activity").getByText("Details").click();
@@ -84,6 +83,9 @@ test("is found by name and from a chat's warning, and leads to the search index 
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const settings = page.getByRole("dialog", { name: "Settings" });
+    // Only for when something is wrong, so it stays out of the way.
+    await expect(settings.getByRole("region", { name: "Search", exact: true })).toHaveCount(0);
+    await settings.getByText("Troubleshooting", { exact: true }).click();
     await settings.getByRole("button", { name: "Clear index" }).click();
     await settings.getByRole("button", { name: "Clear the index" }).click();
     await settings.getByRole("button", { name: "Connection health" }).click();

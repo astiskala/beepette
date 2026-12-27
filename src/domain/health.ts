@@ -18,7 +18,7 @@ import type { Stage } from "./unsent.ts";
 export type Condition = "healthy" | "connecting" | "syncing" | "degraded" | "disconnected" | "attention" | "unknown";
 
 /** What Beepette depends on. */
-export type Area = "connection" | "encryption" | "storage" | "search" | "outbox" | "networks";
+export type Area = "connection" | "encryption" | "storage" | "search" | "outbox";
 
 /** What the person can do about it. None of these sends, deletes or resets anything by itself. */
 export type Remedy = "reload" | "verify" | "outbox" | "index";
@@ -170,20 +170,13 @@ export const healthOf = (known: Known): Check[] => [
     { area: "storage", ...storageOf(known) },
     { area: "search", ...searchOf(known.index) },
     { area: "outbox", ...outboxOf(known.unsent) },
-    // No format or request that Beepette may use tells this, and a working connection to Beeper doesn't prove it.
-    {
-        area: "networks",
-        condition: "unknown",
-        says: "Not known here",
-        note: "Beepette can't see whether your accounts are still connected to their networks. Beeper shows that.",
-    },
 ];
 
 /** The worst comes first. */
 const ORDER: Condition[] = ["attention", "disconnected", "degraded", "connecting", "syncing", "unknown", "healthy"];
 
-/** How everything is doing together. The networks are never known, so they would hide all the rest. */
+/** How everything is doing together. */
 export function overall(checks: Check[]): Condition {
-    const all = new Set(checks.filter((c) => c.area !== "networks").map((c) => c.condition));
+    const all = new Set(checks.map((c) => c.condition));
     return ORDER.find((c) => all.has(c)) ?? "unknown";
 }
