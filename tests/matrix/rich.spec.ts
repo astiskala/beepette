@@ -262,7 +262,8 @@ test("a file whose upload was cut off can be sent again, even after a reload", a
     await expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
     proxy.failUploads = 0;
     await page.locator(`[data-chat="${world.chats.merged}"]`).click();
-    await bubble("late.txt").getByRole("button", { name: "Try again" }).click();
+    // By keyboard, because the chat can still move as it opens, and then a click lands beside the button.
+    await bubble("late.txt").getByRole("button", { name: "Try again" }).press("Enter");
     // Checked apart, to tell a file that never left from one that the friend can't read.
     await expect(bubble("late.txt").getByRole("button", { name: "Try again" })).toHaveCount(0);
     await expect(bubble("late.txt").getByRole("img", { name: /^(Sending|Waiting to send)$/ })).toHaveCount(0);
