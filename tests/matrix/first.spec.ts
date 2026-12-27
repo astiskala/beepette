@@ -1,8 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy } from "./proxy.ts";
 import { createWorld } from "./world.ts";
+
+/** How large the saved chat list is. It is encrypted, but still grows with what it holds. */
+const savedSize = (page: Page) =>
+    page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+            const opening = indexedDB.open("beepette");
+            opening.onsuccess = () => resolve(opening.result);
+        });
+        const asked = db.transaction("records").objectStore("records").get("snapshot") as IDBRequest<
+            { data: ArrayBuffer } | undefined
+        >;
+        await new Promise((resolve) => (asked.onsuccess = resolve));
+        db.close();
+        return asked.result?.data.byteLength ?? 0;
+    });
 
 test("says that the first chats are on their way, and never that there are none", async ({ page }) => {
     const proxy = startProxy(SYNAPSE, PROXY_PORT);
@@ -30,11 +45,14 @@ test("says that the first chats are on their way, and never that there are none"
         await expect(waiting).toHaveCount(1);
         await expect(waiting).toBeVisible();
 
+        const empty = await savedSize(page);
         proxy.deaf = false;
         await expect(page.locator(`[data-chat="${world.chats.merged}"]`)).toBeVisible({ timeout: 30_000 });
         await expect(waiting).toHaveCount(0);
 
-        // From then on the saved chats show at once.
+        // From then on the saved chats show at once. They are saved a few seconds after they arrive, and a browser
+        // may not finish a save that only starts as the page goes away.
+        await expect.poll(() => savedSize(page), { timeout: 15_000 }).toBeGreaterThan(empty + 500);
         proxy.deaf = true;
         await page.reload();
         await expect(page.locator(`[data-chat="${world.chats.merged}"]`)).toBeVisible();
