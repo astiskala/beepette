@@ -9,7 +9,7 @@ import { addTo, attempt, merge, mergeActions, split, takeOut } from "./merging.t
 import { clock, dayName, fileSize, listTime, minutes, reminderText } from "./format.ts";
 import { kept, restored, watchDrafts } from "./drafts.ts";
 import { memberName, routeName } from "./data.ts";
-import { copyable, hasItems, needsStatus, react, reactFast, startEdit, startReply } from "./messageTools.ts";
+import { copyable, hasItems, infoLabel, needsStatus, react, reactFast, startEdit, startReply } from "./messageTools.ts";
 import { omit, useUi } from "./state.ts";
 import { addFiles, dropFile } from "./tray.ts";
 
@@ -210,12 +210,24 @@ describe("working with a message", () => {
         await vi.waitFor(() => expect(ui().toast?.text).toBe("Couldn't add 👍. Not here."));
     });
     it("copies words, captions and nothing else", () => {
-        const no = { reply: false, react: false, edit: false, remove: false, vote: false };
         const photo = message({ body: { kind: "image", name: "a", mime: "image/png", caption: "us" } });
         const gone = message({ body: { kind: "deleted" } });
         expect([message(), photo, gone].map(copyable)).toEqual(["hi", "us", undefined]);
-        expect([message(), photo, gone].map((m) => hasItems(m, no, false))).toEqual([true, true, false]);
-        expect(hasItems(gone, no, true)).toBe(true);
+    });
+
+    it("has a menu for what there is to copy, open or explain", () => {
+        const no = { reply: false, react: false, edit: false, remove: false, vote: false };
+        const call = message({ body: { kind: "call", video: false } });
+        expect(hasItems(message(), no, false)).toBe(true);
+        expect(hasItems(call, no, false)).toBe(false);
+        expect(hasItems(call, no, true)).toBe(true);
+        expect(infoLabel(call)).toBeUndefined();
+        for (const m of [
+            message({ body: { kind: "deleted" } }),
+            message({ body: { kind: "locked", reason: "No key" } }),
+            message({ mine: true, delivery: "sent" }),
+        ])
+            expect([hasItems(m, no, false), infoLabel(m)]).toEqual([true, "About this message"]);
     });
 });
 

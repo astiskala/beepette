@@ -55,6 +55,8 @@ Messages, edits, files and polls go through `src/domain/outbox.ts`:
 4. After a reload, nothing goes out by itself.
 5. A message stopped by a lost connection before its request left goes out once the connection is back.
 
+`src/domain/standing.ts` holds what each state is called, what it means and which steps are safe. The chat, the message window, the Outbox and Connection health all take their words from it, so a new state or cause belongs there. It names a cause only if the queue or the network's bridge reported one.
+
 The Outbox view only reads: `src/matrix/unsent.ts` lists what is queued, in every chat, and what Beeper has but the network turned down or hasn't confirmed. Its buttons are those of the chat. A few limits keep it truthful:
 
 - Only a queued message can be tried again. One that Beeper has would become a second message.

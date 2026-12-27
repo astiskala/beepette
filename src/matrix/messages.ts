@@ -3,7 +3,6 @@
  * votes, and how far each got. Anyone can put anything in an event, so every field is checked.
  */
 
-import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { EventStatus, EventTimeline } from "matrix-js-sdk";
 import type { MatrixEvent, Room } from "matrix-js-sdk";
 import { moment, callIn, deliveryOf, disappearing, num, obj, placeIn, str, type Json } from "../beeper/formats.ts";
@@ -14,26 +13,13 @@ import type { About } from "../domain/findable.ts";
 import { bare } from "../domain/emoji.ts";
 import { tally } from "../domain/polls.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
+import { whyLocked } from "./locked.ts";
 import { repliedTo, threadIn } from "./relations.ts";
 import { pictureOfMember, startedAt } from "./rooms.ts";
 import { isPlain, plainText } from "../domain/rich.ts";
 import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain/types.ts";
 import { richFrom } from "./html.ts";
 import { bridgesOf } from "./rooms.ts";
-
-const WAITING = "The key for this message hasn't reached this browser yet.";
-/** Why a message can't be read, in words for the person. */
-const REASONS: Partial<Record<DecryptionFailureCode, string>> = {
-    [DecryptionFailureCode.HISTORICAL_MESSAGE_NO_KEY_BACKUP]:
-        "Verify this browser with your recovery key to read older messages.",
-    [DecryptionFailureCode.HISTORICAL_MESSAGE_BACKUP_UNCONFIGURED]:
-        "Verify this browser with your recovery key to read older messages.",
-    [DecryptionFailureCode.HISTORICAL_MESSAGE_WORKING_BACKUP]: "Your key backup doesn't have the key for this message.",
-    [DecryptionFailureCode.HISTORICAL_MESSAGE_USER_NOT_JOINED]: "This was sent before you joined.",
-    [DecryptionFailureCode.MEGOLM_KEY_WITHHELD]: "The sender chose not to share the key with this browser.",
-    [DecryptionFailureCode.MEGOLM_KEY_WITHHELD_FOR_UNVERIFIED_DEVICE]:
-        "The sender only shares keys with verified devices. Verify this browser.",
-};
 
 /** Whether an event is an edit of another one. */
 const isEdit = (e: MatrixEvent) => e.getRelation()?.rel_type === "m.replace";
@@ -222,7 +208,7 @@ function eventBody(e: MatrixEvent): Body {
     if (e.isDecryptionFailure())
         return {
             kind: "locked",
-            reason: REASONS[e.decryptionFailureReason ?? DecryptionFailureCode.UNKNOWN_ERROR] ?? WAITING,
+            reason: whyLocked(e),
         };
     if (e.getType() === "m.room.encrypted") return { kind: "locked", reason: "Unlocking this message." };
     return bodyOf(e.getType(), contentOf(e));

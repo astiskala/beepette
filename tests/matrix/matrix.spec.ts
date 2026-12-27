@@ -227,14 +227,14 @@ test("a lost request is never repeated without asking, even after a reload", asy
     const ids = () => [...new Set(proxy.sends.map((s) => s.id))];
     const before = ids().length;
     await write("Request lost");
-    await expect(bubble("Request lost")).toContainText("Can't tell if this was sent");
+    await expect(bubble("Request lost")).toContainText("May not be sent");
     await write("Held back");
-    await expect(bubble("Held back").getByLabel("Waiting to send")).toBeVisible();
+    await expect(bubble("Held back")).toContainText("Behind an earlier message");
 
     await page.reload();
     await live();
     await row(world.chats.merged).click();
-    await expect(bubble("Request lost")).toContainText("Can't tell if this was sent");
+    await expect(bubble("Request lost")).toContainText("May not be sent");
     await expect(bubble("Held back")).toContainText("Beepette closed before it was sent");
     expect(ids()).toHaveLength(before + 1);
     const tries = proxy.sends.length;
@@ -272,11 +272,11 @@ test("a message that did arrive before a reload is recognised", async () => {
     proxy.faults = ["lose every answer"];
     await write("Arrived unseen");
     await arrived(world.chats.whatsapp, "Arrived unseen");
-    await expect(bubble("Arrived unseen")).toContainText("Can't tell if this was sent");
+    await expect(bubble("Arrived unseen")).toContainText("May not be sent");
     const tries = proxy.sends.length;
     await page.reload();
     await row(world.chats.merged).click();
-    await expect(bubble("Arrived unseen")).toContainText("Can't tell if this was sent");
+    await expect(bubble("Arrived unseen")).toContainText("May not be sent");
     proxy.deaf = false;
     await live();
     await row(world.chats.merged).click();
@@ -349,7 +349,7 @@ test("messages written offline go out in order once the connection is back", asy
     await choose("WhatsApp");
     await page.context().setOffline(true);
     for (const n of [1, 2, 3]) await write(`Offline ${n}`);
-    await expect(bubble("Offline 3").getByLabel("Waiting to send")).toBeVisible();
+    await expect(bubble("Offline 3")).toContainText("Waiting");
     await page.context().setOffline(false);
     await arrived(world.chats.whatsapp, "Offline 3");
     expect(texts(world.chats.whatsapp).slice(-3)).toEqual(["Offline 1", "Offline 2", "Offline 3"]);
@@ -754,6 +754,25 @@ test("backs up the keys of sent messages, so a new device can read them", async 
     await expect
         .poll(async () => (await fetch(`${SYNAPSE}${path}`, { headers })).status, { timeout: 30_000 })
         .toBe(200);
+});
+
+test("the window about a waiting message follows it once it is sent, and it is sent once", async () => {
+    await row(world.chats.merged).click();
+    await choose("WhatsApp");
+    await page.context().setOffline(true);
+    await write("Explained offline");
+    await bubble("Explained offline").getByRole("button", { name: /^Why/ }).click({ timeout: 40_000 });
+    const info = page.getByRole("dialog", { name: "About this message" });
+    await expect(info).toContainText("It goes out once Beeper can be reached.", { timeout: 40_000 });
+    await expect(info).toContainText("WhatsApp");
+    await expect(info.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await page.context().setOffline(false);
+    await expect(info).toContainText("It has left this browser.", { timeout: 30_000 });
+    // Nothing that could send or drop it is left.
+    await expect(info.getByRole("button")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await arrived(world.chats.whatsapp, "Explained offline");
+    expect(texts(world.chats.whatsapp).filter((t) => t === "Explained offline")).toHaveLength(1);
 });
 
 test("makes only the changes it is meant to, and signs out cleanly", async () => {

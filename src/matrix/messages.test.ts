@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { Room } from "matrix-js-sdk";
-import { describe, expect, it } from "vitest";
+import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
+import { describe, expect, it, vi } from "vitest";
 import type { Json } from "../beeper/formats.ts";
 import { isMessage, myReaction, newestReaction, toMessage } from "./messages.ts";
 import { BOT, bridged, FRIEND, ME, member, people, raw, STRANGER, testClient, testRoom, text } from "./testing.ts";
@@ -164,6 +165,21 @@ describe("what a message holds", () => {
     it("shows a message it can't unlock yet as locked", async () => {
         const [m] = messages(await room([raw("m.room.encrypted", FRIEND, { ciphertext: "x" })]));
         expect(m?.body).toEqual({ kind: "locked", reason: "Unlocking this message." });
+    });
+    it("blames a missing key only when that is why it can't be unlocked", async () => {
+        const chat = await room([raw("m.room.encrypted", FRIEND, { ciphertext: "x" })]);
+        const e = chat.getLiveTimeline().getEvents().at(-1)!;
+        vi.spyOn(e, "isDecryptionFailure").mockReturnValue(true);
+        const why = vi.spyOn(e, "decryptionFailureReason", "get");
+        const reasonFor = (code: DecryptionFailureCode | null) => {
+            why.mockReturnValue(code);
+            return toMessage(chat, e, ME).body;
+        };
+        const missing = { kind: "locked", reason: "The key for this message hasn't reached this browser yet." };
+        expect(reasonFor(DecryptionFailureCode.MEGOLM_UNKNOWN_INBOUND_SESSION_ID)).toEqual(missing);
+        const unexplained = { kind: "locked", reason: "This browser couldn't unlock it." };
+        for (const code of [DecryptionFailureCode.UNKNOWN_ERROR, DecryptionFailureCode.UNKNOWN_SENDER_DEVICE, null])
+            expect(reasonFor(code)).toEqual(unexplained);
     });
 });
 

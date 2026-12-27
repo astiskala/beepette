@@ -1,30 +1,18 @@
-import {
-    AlarmClock,
-    Check,
-    CheckCheck,
-    CircleCheck,
-    Clock,
-    Eye,
-    KeyRound,
-    MapPin,
-    Phone,
-    Timer,
-    TriangleAlert,
-    Video,
-} from "lucide-react";
+import { KeyRound, MapPin, Phone, Video } from "lucide-react";
 import type { ReactNode } from "react";
 import { takesReaction, type Allowed } from "../domain/allowed.ts";
 import { bodyText } from "../domain/preview.ts";
 import { isContact, linksIn } from "../domain/shared.ts";
+import { isBad } from "../domain/standing.ts";
 import { inShort } from "../domain/text.ts";
 import type { Thread } from "../domain/threads.ts";
 import type { TimelineRow } from "../domain/timeline.ts";
-import type { Body, Delivery, Media, Message, Reaction } from "../domain/types.ts";
+import type { Body, Media, Message, Reaction } from "../domain/types.ts";
 import { goTo } from "./actions.ts";
 import { Face } from "./bits.tsx";
 import { Contacts } from "./Contacts.tsx";
 import { useSnapshot, useSource } from "./data.ts";
-import { clock, exact, reminderText, mapOf } from "./format.ts";
+import { mapOf } from "./format.ts";
 import { LinkCards } from "./LinkCard.tsx";
 import { Clip, FileCard, Picture, Sound, Sticker } from "./MediaView.tsx";
 import { needsStatus, react } from "./messageTools.ts";
@@ -32,22 +20,8 @@ import { PersonMenu } from "./PersonMenu.tsx";
 import { PollView } from "./Poll.tsx";
 import { Words } from "./RichText.tsx";
 import { UnsentButtons } from "./UnsentButtons.tsx";
+import { Status } from "./Status.tsx";
 import { ThreadLink } from "./ThreadLink.tsx";
-
-/** How each state of a message on its way out looks. A bad one needs the person's attention. */
-const DELIVERY: Record<Delivery, { icon: typeof Check; label: string; bad?: boolean }> = {
-    waiting: { icon: Clock, label: "Waiting to send" },
-    sending: { icon: Clock, label: "Sending" },
-    accepted: { icon: CircleCheck, label: "Sent to Beeper, not confirmed by the network" },
-    sent: { icon: Check, label: "Sent" },
-    delivered: { icon: CheckCheck, label: "Delivered" },
-    failed: { icon: TriangleAlert, label: "Not sent", bad: true },
-    unknown: {
-        icon: TriangleAlert,
-        label: "Can't tell if this was sent. Check in Beeper before trying again",
-        bad: true,
-    },
-};
 
 /** Shows a file in the way that fits its kind. */
 function MediaBody({ m, media }: { m: Message; media: Media }) {
@@ -189,60 +163,6 @@ function Reactions({ m, list, can }: { m: Message; list: Reaction[]; can: boolea
     );
 }
 
-/** Says what went wrong with a message, an edit or a deletion. */
-function badWords(m: Message, label: string): string {
-    if (m.body.kind === "deleted") return "Not deleted";
-    if (!m.edited) return label;
-    return m.delivery === "failed" ? "Edit not sent" : "Can't tell if this edit was sent. Check in Beeper";
-}
-
-/** How far a message got. That it was read says more than that it arrived. */
-function deliveryIn(m: Message, group: boolean): (typeof DELIVERY)[Delivery] | undefined {
-    const d = m.delivery && DELIVERY[m.delivery];
-    if (d?.bad || !m.seen?.length) return d;
-    return { icon: Eye, label: group ? `Seen by ${inShort(m.seen)}` : "Seen" };
-}
-
-/** The time of a message, how far it got, and its reminder. */
-function Status({ m, group, remindAt }: { m: Message; group: boolean; remindAt: number | undefined }) {
-    const d = deliveryIn(m, group);
-    return (
-        <span
-            className={`mt-0.5 flex max-w-full flex-wrap items-center gap-1 px-3 text-xs ${d?.bad ? "font-medium text-danger" : "text-soft"}`}
-        >
-            <time dateTime={new Date(m.at).toISOString()} title={exact(m.at)} className="shrink-0 tabular-nums">
-                {clock(m.at)}
-            </time>
-            {remindAt !== undefined && (
-                <span className="flex items-center gap-1" title={exact(remindAt)}>
-                    <AlarmClock size={13} aria-hidden /> <span>{reminderText(remindAt)}</span>
-                </span>
-            )}
-            {m.edited && <span>Edited</span>}
-            {m.outdated && <span>Edited, but the new version can't be read yet</span>}
-            {m.disappears && (
-                <span title={m.disappears.at ? `Disappears ${exact(m.disappears.at)}` : "Disappearing message"}>
-                    <Timer size={13} role="img" aria-label="Disappearing message" />
-                </span>
-            )}
-            {d?.bad ? (
-                <>
-                    <d.icon size={13} className="shrink-0" /> {badWords(m, d.label)}
-                    {m.problem && `. ${m.problem}`}
-                </>
-            ) : (
-                d && (
-                    <span title={d.label} className="flex items-center gap-1">
-                        <d.icon size={13} role="img" aria-label={d.label} />
-                        {/* Sending has the same clock, but goes on by itself. */}
-                        {m.delivery === "waiting" && <span aria-hidden>Waiting</span>}
-                    </span>
-                )
-            )}
-        </span>
-    );
-}
-
 /** The sender's picture beside the last message of a run, which opens their menu. */
 const SenderFace = ({ row }: { row: TimelineRow }) => (
     <span className="col-start-1 row-start-2 mr-2 w-7 self-end">
@@ -300,7 +220,7 @@ function bubbleOf({ body, mine, replyTo }: Message): string {
  */
 function Bubble({ row, showSender, can, remindAt, thread, toolbar }: RowProps) {
     const m = row.message;
-    const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;
+    const bad = isBad(m.delivery);
     return (
         <div
             className={`swipe-moves grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-(--between-runs)" : "mt-(--between)"}`}
@@ -329,7 +249,7 @@ function Bubble({ row, showSender, can, remindAt, thread, toolbar }: RowProps) {
                 {(row.endsRun || needsStatus(m, bad) || !!remindAt) && (
                     <Status m={m} group={showSender} remindAt={remindAt} />
                 )}
-                {m.queuedId !== undefined && bad && <UnsentButtons m={m} id={m.queuedId} retry />}
+                {m.queuedId !== undefined && bad && <UnsentButtons m={m} id={m.queuedId} />}
             </div>
             {toolbar}
         </div>
