@@ -87,19 +87,21 @@ describe("activity", () => {
         expect(activity(all, { most: 1 })).toMatchObject({ ids: ["4"], counts: { all: 4 } });
         expect(activity([])).toMatchObject({ ids: [], count: 0 });
     });
-    it("marks what is among the unread messages of a chat", () => {
+    it("calls new only what is known to be unread, in each chat by itself", () => {
         const all = [
-            entry("old", { names: "surely" }),
+            entry("read", { names: "surely" }),
             entry("new", { names: "surely" }),
-            mine("own"),
+            entry("new", { names: "surely", chatId: "b" }),
             entry("newest"),
         ];
-        const found = activity(all, { unread: { a: 2 } });
-        expect(found.items.map((i) => [i.entry.id, i.fresh])).toEqual([
-            ["new", true],
-            ["old", false],
-        ]);
-        expect(found.fresh).toEqual({ a: 1 });
+        const fresh = (unread: ActivityQuery["unread"]) => {
+            const found = activity(all, { unread });
+            return [found.items.filter((i) => i.fresh).map((i) => [i.entry.chatId, i.entry.id]), found.fresh];
+        };
+        expect(fresh({ a: ["new", "newest"] })).toEqual([[["a", "new"]], { a: 1 }]);
+        // The index doesn't hold the message that is unread.
+        expect(fresh({ a: ["locked"] })).toEqual([[], {}]);
+        expect(fresh({})).toEqual([[], {}]);
     });
     it("leaves out what was deleted or has disappeared", () => {
         const index = new SearchIndex();

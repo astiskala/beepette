@@ -6,10 +6,11 @@
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { obj, str } from "../beeper/formats.ts";
-import type { ActivityQuery, Collected } from "../domain/activity.ts";
+import type { ActivityRequest, Collected } from "../domain/activity.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import { aboutMe, disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Goal, type Results, type SearchDesk } from "./messageIndex.ts";
+import { UnreadMessages } from "./unread.ts";
 
 /** How many older messages to ask for at a time. */
 const PAGE = 50;
@@ -54,6 +55,7 @@ export class Indexer {
     cleared = false;
     private seen = new WeakMap<MatrixEvent, string>();
     private readonly queue = new Set<string>();
+    private readonly unread = new UnreadMessages();
     private working = false;
     private next = noChange();
     private sending = false;
@@ -246,6 +248,7 @@ export class Indexer {
     /** The server skipped messages, so nothing older follows on from what is loaded now. */
     reset(chatId: string): void {
         this.restarted.add(chatId);
+        this.unread.forget(chatId);
         this.locked.delete(chatId);
         this.setDepth(chatId, null);
     }
@@ -385,12 +388,12 @@ export class Indexer {
     }
 
     /** Collects Activity from the index, and says how much of the chats it covers. */
-    async activity(query: ActivityQuery): Promise<Collected & { whole: boolean; locked: number; pending: number }> {
-        const found = await this.desk.activity(query);
-        const depths = query.chatIds.map((id) => this.depth.get(id));
+    async activity(request: ActivityRequest): Promise<Collected & { whole: boolean; locked: number; pending: number }> {
+        const found = await this.desk.activity({ ...request, unread: this.unread.of(this.client, request.unread) });
+        const depths = request.chatIds.map((id) => this.depth.get(id));
         const pending = depths.filter((d) => d && (!d.related || d.goal)).length;
         const whole = depths.length > 0 && !pending && depths.every((d) => d?.from === null);
-        return { ...found, whole, pending, locked: this.lockedCount(query.chatIds) };
+        return { ...found, whole, pending, locked: this.lockedCount(request.chatIds) };
     }
 
     /** Whether a chat has older messages that weren't read yet. */
@@ -452,6 +455,7 @@ export class Indexer {
             // Its key can still arrive, from the backup or another device.
             if (e.isDecryptionFailure()) e.on(sdk.MatrixEventEvent.Decrypted, () => this.take(room, e));
         }
+        this.unread.passed(room, events, page);
         const depth = this.depth.get(chatId);
         if (depth?.from !== page.from) return;
         this.setDepth(chatId, {
