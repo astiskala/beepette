@@ -3,6 +3,7 @@
  * to draw around them.
  */
 
+import { startOf } from "./searchFilter.ts";
 import type { Message } from "./types.ts";
 
 /** A message, and where it belongs between those of other chats. */
@@ -54,11 +55,8 @@ export interface Day {
 
 /** The day that a date field names, such as "2026-03-01". Nothing if there is no such day. */
 export function dayFrom(field: string): Day | undefined {
-    const start = new Date(`${field}T00:00`);
-    const from = start.getTime();
-    // Counted in days, since some are an hour longer or shorter.
-    const to = start.setDate(start.getDate() + 1);
-    return Number.isNaN(from) ? undefined : { from, to };
+    const [from, to] = [startOf(field), startOf(field, 1)];
+    return from === undefined || to === undefined ? undefined : { from, to };
 }
 
 /** How a date field names the day of a moment. */

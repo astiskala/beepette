@@ -282,8 +282,8 @@ export class DemoSource implements Source {
     }
 
     /** Searches the invented messages. */
-    search(query: string, chatIds?: string[]): Promise<Found> {
-        return Promise.resolve(searchIn([...this.all.values()].flat(), query, chatIds));
+    search(...args: Parameters<Source["search"]>): Promise<Found> {
+        return Promise.resolve(searchIn([...this.all.values()].flat(), ...args));
     }
 
     /** Finds no more to read. The demo searches the messages it has made up so far. */

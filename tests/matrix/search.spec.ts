@@ -2,7 +2,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { command } from "../browsers.ts";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy, type Proxy } from "./proxy.ts";
-import { backedUp, createWorld, received, say, until, type World, uploadPicture, isBroken } from "./world.ts";
+import { backedUp, createWorld, received, say, until, type World, uploadPicture, sendFile, isBroken } from "./world.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -15,7 +15,7 @@ const PASSPHRASE = "four invented plain words";
 const row = (id: string) => page.locator(`[data-chat="${id}"]`);
 const log = () => page.getByRole("log");
 const dialog = () => page.getByRole("dialog", { name: "Search messages" });
-const hits = () => dialog().getByRole("option");
+const hits = () => page.getByRole("listbox", { name: "Results" }).getByRole("option");
 const live = () => expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
 const search = async (words: string) => {
     if (!(await dialog().isVisible())) await command(page, "Shift+f");
@@ -135,6 +135,32 @@ test("goes to a day, says what stops it, and can be stopped", async () => {
     await expect(log().locator("[data-found]")).toContainText("Hello there");
     await expect(log().locator("[data-found]")).toBeInViewport();
     await expect(log().getByText(/^Filler \d+$/)).toHaveText(Array.from({ length: 70 }, (_, i) => `Filler ${i}`));
+});
+
+test("finds a photo without words by its kind and network, until it is deleted", async () => {
+    await closeSearch();
+    const { signal } = world.chats;
+    const image = { msgtype: "m.image", body: "sea.png", filename: "sea.png" };
+    const id = await sendFile(world.friend, signal, Buffer.from("not really a picture"), {
+        ...image,
+        info: { mimetype: "image/png", w: 2, h: 2, size: 20 },
+    });
+    await command(page, "Shift+f");
+    await dialog().getByRole("button", { name: "Filters" }).click();
+    await dialog().getByRole("button", { name: "Photos" }).click();
+    const network = dialog().getByRole("combobox", { name: "Network" });
+    /** Asks again until the index has caught up. */
+    const on = (name: string, count: number) =>
+        expect(async () => {
+            await network.selectOption("Any network");
+            await network.selectOption(name);
+            await expect(dialog()).toContainText(count ? `${count} result` : "No message fits", { timeout: 500 });
+        }).toPass({ timeout: 20_000 });
+    await on("Signal", 1);
+    await expect(hits()).toContainText("Photo");
+    await on("WhatsApp", 0);
+    await world.friend.redactEvent(signal, id);
+    await on("Signal", 0);
 });
 
 test("shows people's pictures, and keeps them for the next start", async () => {

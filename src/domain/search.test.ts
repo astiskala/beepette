@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SearchIndex, snippet, type Entry } from "./search.ts";
+import type { Entry, Narrow } from "./findable.ts";
+import { SearchIndex, snippet } from "./search.ts";
 
 let n = 0;
 const entry = (text: string, o: Partial<Entry> = {}): Entry => ({
@@ -16,7 +17,7 @@ const filled = (...entries: Entry[]) => {
     return index;
 };
 const texts = (index: SearchIndex, query: string, chats?: string[]) =>
-    index.find(query, chats && new Set(chats)).hits.map((h) => h.text);
+    index.find(query, chats && { chats: new Set(chats) }).hits.map((h) => h.text);
 
 describe("searching messages", () => {
     it("finds messages with every word, in any order, newest first", () => {
@@ -32,7 +33,7 @@ describe("searching messages", () => {
     });
     it("can look in some chats only", () => {
         const index = filled(entry("one", { chatId: "a" }), entry("one", { chatId: "b" }));
-        expect(index.find("one", new Set(["b"])).hits.map((h) => h.chatId)).toEqual(["b"]);
+        expect(index.find("one", { chats: new Set(["b"]) }).hits.map((h) => h.chatId)).toEqual(["b"]);
     });
     it("follows edits and deletions", () => {
         const index = filled(entry("old", { id: "1" }));
@@ -62,8 +63,8 @@ describe("searching messages", () => {
     });
     it("drops a disappearing message once its time is up", () => {
         const index = filled(entry("secret", { until: 100 }));
-        expect(index.find("secret", undefined, 99).hits).toHaveLength(1);
-        expect(index.find("secret", undefined, 100).hits).toHaveLength(0);
+        expect(index.find("secret", { now: 99 }).hits).toHaveLength(1);
+        expect(index.find("secret", { now: 100 }).hits).toHaveLength(0);
         expect([index.expire(100), index.reach().count]).toEqual([["c"], 0]);
     });
     it("never lets saved messages replace newer ones or bring back deleted ones", () => {
@@ -91,6 +92,49 @@ describe("searching messages", () => {
             index.find(query);
             expect(performance.now() - start).toBeLessThan(200);
         }
+        const start = performance.now();
+        index.find("nowhere", { narrow: { sender: "silva", mine: false, from: 1, before: 1e6 } });
+        expect(performance.now() - start).toBeLessThan(200);
+    });
+});
+
+describe("narrowing a search", () => {
+    const find = (index: SearchIndex, narrow: Narrow, query = "") =>
+        index.find(query, { narrow }).hits.map((h) => h.id);
+    const index = filled(
+        entry("the van", { id: "words", at: 10 }),
+        entry("", { id: "photo", at: 20, kind: "image", mine: true, sender: "You" }),
+        entry("van at https://van.example/a", { id: "link", at: 30, sender: "Zoë Ana", link: true }),
+        entry("van.pdf", { id: "file", at: 40, kind: "file", sender: "Leif" }),
+        entry("", { id: "gone", at: 45, kind: "voice", until: 50 }),
+    );
+    it("finds files without words, and nothing at all without words or a filter", () => {
+        expect([find(index, { kinds: ["image"] }), find(index, {}), texts(index, "van")]).toEqual([
+            ["photo"],
+            [],
+            ["van.pdf", "van at https://van.example/a", "the van"],
+        ]);
+    });
+    it("takes any of the kinds, together with everything else", () => {
+        expect(find(index, { kinds: ["image", "link", "file"] })).toEqual(["file", "link", "photo"]);
+        expect(find(index, { kinds: ["link", "file"], sender: "leif" }, "van")).toEqual(["file"]);
+        expect(find(index, { kinds: ["voice"] })).toEqual([]);
+    });
+    it("goes by who sent it, by any part of the name", () => {
+        expect(find(index, { mine: true })).toEqual(["photo"]);
+        expect(find(index, { mine: false }, "van")).toEqual(["file", "link", "words"]);
+        expect(find(index, { sender: "ana zoe" })).toEqual(["link"]);
+    });
+    it("counts the first moment and not the last", () => {
+        expect(find(index, { from: 20, before: 40 })).toEqual(["link", "photo"]);
+    });
+    it("follows an edit that adds or drops a link, and keeps what kind of file it is", () => {
+        const edited = filled(entry("plain", { id: "1", by: "a", kind: "image" }));
+        const edit = { chatId: "c", id: "1", by: "a", text: "https://a.example/b", at: 2, edit: "e" };
+        edited.edit(edit);
+        expect(find(edited, { kinds: ["link"] })).toEqual(["1"]);
+        edited.edit({ ...edit, text: "gone", at: 3, edit: "f" });
+        expect([find(edited, { kinds: ["link"] }), find(edited, { kinds: ["image"] })]).toEqual([[], ["1"]]);
     });
 });
 

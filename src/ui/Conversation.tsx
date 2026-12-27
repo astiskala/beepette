@@ -88,7 +88,9 @@ function BackToResults({ c }: { c: Convo }) {
                 onClick={() => useUi.setState({ dialog: "search", search: results })}
             >
                 <ArrowLeft size={15} className="shrink-0" />
-                <span className="truncate">Back to results for “{results.query}”</span>
+                <span className="truncate">
+                    {results.query.trim() ? `Back to results for “${results.query}”` : "Back to results"}
+                </span>
             </button>
             <button
                 type="button"

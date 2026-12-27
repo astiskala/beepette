@@ -7,6 +7,7 @@ import { create } from "zustand";
 import type { Tone } from "../domain/emoji.ts";
 import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
+import type { SearchFilter } from "../domain/searchFilter.ts";
 import type { Day } from "../domain/timeline.ts";
 import type { Media, Message, Person, Small } from "../domain/types.ts";
 
@@ -30,6 +31,7 @@ export interface Attached {
 interface Search {
     query: string;
     here: boolean;
+    filter?: SearchFilter;
     /** The result chosen last time. */
     at?: { id: string; index: number };
 }

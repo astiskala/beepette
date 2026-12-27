@@ -1,4 +1,5 @@
 import type { MatrixClient } from "matrix-js-sdk";
+import type { Narrow } from "../domain/findable.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Found } from "../source/source.ts";
 import { Indexer } from "./indexer.ts";
@@ -6,8 +7,8 @@ import type { SearchDesk } from "./messageIndex.ts";
 
 /** The chats search reads a page of by itself, and again when the person asks for more in all chats. */
 const RECENT = { days: 90, chats: 100 };
-/** Pages to read when the person asks for more in one chat. */
-const FURTHER = 4;
+/** Pages to read when the person asks for more in a few chats. In more chats than that it is one page each. */
+const FURTHER = { pages: 4, chats: 10 };
 
 /** What search needs from the source. */
 interface Host {
@@ -51,6 +52,13 @@ export class Searching {
             .map((c) => c.id);
     }
 
+    /** Those of these chats that were used last, as many as search reads at a time. */
+    private latest(chatIds: string[]): string[] {
+        if (chatIds.length <= RECENT.chats) return chatIds;
+        const when = new Map(this.host.chats().map((c) => [c.id, c.lastActivity]));
+        return chatIds.toSorted((a, b) => (when.get(b) ?? 0) - (when.get(a) ?? 0)).slice(0, RECENT.chats);
+    }
+
     /** Notes that a chat has something new to index. */
     read(chatId: string): void {
         this.indexer?.read(chatId);
@@ -73,14 +81,15 @@ export class Searching {
     }
 
     /** Searches messages, and leaves out chats that aren't in the list. */
-    async find(query: string, chatIds?: string[]): Promise<Found> {
-        const found = await this.ready().find(query, chatIds);
+    async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Found> {
+        const found = await this.ready().find(query, chatIds, narrow);
         const here = new Set(this.host.chats().map((c) => c.id));
         return { ...found, hits: found.hits.filter((h) => here.has(h.chatId)) };
     }
 
-    /** Reads older messages into the index. Returns whether there are more. */
+    /** Reads older messages into the index, in the latest of these chats if there are many. Returns whether there are more. */
     async further(chatIds?: string[]): Promise<boolean> {
-        return chatIds ? this.ready().further(chatIds, FURTHER) : this.ready().further(this.recent(), 1);
+        const ids = chatIds ? this.latest(chatIds) : this.recent();
+        return this.ready().further(ids, chatIds && ids.length <= FURTHER.chats ? FURTHER.pages : 1);
     }
 }
