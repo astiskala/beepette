@@ -108,11 +108,11 @@ jobs:
               with:
                   node-version-file: .nvmrc
             - run: npm ci --ignore-scripts
-            - run: npm ci --prefix .github/deploy --ignore-scripts
+            - run: npm ci --prefix deploy --ignore-scripts
             # Signatures and provenance that the registry holds for every installed package.
             - run: npm audit signatures
-            - run: npm audit signatures --prefix .github/deploy
-            - run: .github/deploy/node_modules/.bin/wrangler deploy --dry-run --config monitor/wrangler.toml
+            - run: npm audit signatures --prefix deploy
+            - run: deploy/node_modules/.bin/wrangler deploy --dry-run --config monitor/wrangler.toml
     publish:
         permissions:
             contents: write
@@ -123,7 +123,7 @@ jobs:
         timeout-minutes: 10
         concurrency: publish
         env:
-            WRANGLER: .github/deploy/node_modules/.bin/wrangler
+            WRANGLER: deploy/node_modules/.bin/wrangler
             WRANGLER_SEND_METRICS: "false"
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,7 +135,7 @@ jobs:
                   node-version-file: .nvmrc
                   cache: npm
             - run: npm ci
-            - run: npm ci --prefix .github/deploy --ignore-scripts
+            - run: npm ci --prefix deploy --ignore-scripts
             - name: Version the production build
               run: |
                   version=$(node .github/release.ts)
