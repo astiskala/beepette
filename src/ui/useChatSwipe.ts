@@ -1,6 +1,7 @@
 import type { Conversation } from "../domain/inbox.ts";
 import { swipeActions } from "./chatActions.ts";
 import { useSnapshot, useSource } from "./data.ts";
+import { usePicking } from "./picking.ts";
 import { useTouch } from "./touch.ts";
 import { useSwipe } from "./useSwipe.ts";
 
@@ -8,7 +9,8 @@ import { useSwipe } from "./useSwipe.ts";
 export function useChatSwipe(order: Conversation[]) {
     const source = useSource();
     const touch = useTouch();
-    const swipes = useSnapshot().changes === "on" && touch;
+    const picks = usePicking((s) => !!s.ids || !!s.busy);
+    const swipes = useSnapshot().changes === "on" && touch && !picks;
     const handlers = useSwipe((target) => {
         const el = target.closest<HTMLElement>("[data-swipes]");
         const c = order.find((x) => x.id === el?.dataset.swipes);

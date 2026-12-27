@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy, type Fault, type Proxy } from "./proxy.ts";
 import { createWorld, received, report, roomData, say, until, type World, isBroken } from "./world.ts";
@@ -503,6 +503,45 @@ test("archive, pin, low priority, read and unread reach the account", async () =
     await expect(row(id)).toHaveCount(0);
     await say(world.friend, id, "Back again");
     await expect(row(id)).toContainText("Back again");
+});
+
+test("a change to several chats reaches the account, and names the one that it couldn't be made to", async () => {
+    const { merged: good, basic: bad, whatsapp, signal } = world.chats;
+    const muted = (id: string) => roomData(world, id, "com.beeper.mute").muted_until === -1;
+    const done = (id: string) => JSON.stringify(roomData(world, id, "com.beeper.inbox.done"));
+    // An earlier test leaves a marker behind.
+    const old = new Map([whatsapp, signal, bad].map((id) => [id, done(id)]));
+    const isArchived = (id: string) => done(id).includes("at_order") && done(id) !== old.get(id);
+    const refuse = (route: Route) =>
+        route.request().method() === "PUT" ? route.fulfill({ status: 403, json: {} }) : route.fallback();
+    const address = (url: URL) => decodeURIComponent(url.pathname).includes(`${bad}/inbox_state`);
+    await page.getByRole("button", { name: /^Inbox/ }).click();
+    const before = proxy.sends.length;
+    for (const id of [good, bad]) await row(id).click({ modifiers: ["ControlOrMeta"] });
+    await page.keyboard.press("m");
+    await until("both to be muted", () => [whatsapp, signal, bad].every(muted));
+    await expect(page.getByText("Muted 2 chats")).toBeVisible();
+
+    await page.route(address, refuse);
+    for (const id of [good, bad]) await row(id).click({ modifiers: ["ControlOrMeta"] });
+    await page.keyboard.press("e");
+    await until("one to be archived", () => isArchived(whatsapp) && isArchived(signal));
+    await expect(page.getByText(/^Archived .*, but couldn't finish with /)).toBeVisible();
+    await expect(row(good)).toHaveCount(0);
+    await expect(row(bad)).toBeChecked();
+    expect(isArchived(bad)).toBe(false);
+    await page.unroute(address, refuse);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await until("the other to be archived", () => isArchived(bad));
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row(bad)).toBeVisible();
+    expect(proxy.sends).toHaveLength(before);
+
+    await say(world.friend, whatsapp, "Back in the list");
+    await expect(row(good)).toContainText("Back in the list");
+    for (const id of [good, bad]) await row(id).click({ modifiers: ["ControlOrMeta"] });
+    await page.keyboard.press("m");
+    await until("both to be unmuted", () => ![whatsapp, signal, bad].some(muted));
 });
 
 test("archiving marks a chat as read only if the person wants that", async () => {

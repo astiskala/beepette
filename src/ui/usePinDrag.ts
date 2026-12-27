@@ -10,13 +10,13 @@ const KIND = "application/x-beepette-pin";
 /** The pin being dragged. Only one can be at a time. */
 let dragged: string | undefined;
 
-/** Lets a pinned chat be dragged to the place of another. Gives the attributes for its button. */
-export function usePinDrag(c: Conversation, pins: Conversation[]) {
+/** Lets a pinned chat be dragged to the place of another. Gives the attributes for its button. `held` keeps it in place. */
+export function usePinDrag(c: Conversation, pins: Conversation[], held: boolean) {
     const source = useSource();
     const [over, setOver] = useState(false);
     // By touch a drag starts with a long press, which opens the menu. That can move a pin too.
     const touch = useTouch();
-    const can = useSnapshot().changes === "on" && pins.length > 1 && !touch;
+    const can = useSnapshot().changes === "on" && pins.length > 1 && !touch && !held;
     const takes = (e: DragEvent) => dragged !== undefined && dragged !== c.id && e.dataTransfer.types.includes(KIND);
     return {
         draggable: can,
