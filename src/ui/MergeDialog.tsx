@@ -75,7 +75,7 @@ function Picker({ c }: { c: Conversation }) {
                         placeholder="Find a chat"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        className="mt-3 h-9 shrink-0 rounded-lg border border-edge bg-transparent px-3 text-sm placeholder:text-soft"
+                        className="field mt-3 shrink-0"
                     />
                     <div role="group" aria-label="Chats" className="mt-2 min-h-24 flex-1 overflow-y-auto text-sm">
                         {options.map((o) => (
@@ -93,11 +93,7 @@ function Picker({ c }: { c: Conversation }) {
                     {!c.merged && (
                         <label className="mt-3 flex items-center gap-3 text-sm font-medium">
                             Name
-                            <input
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                className="h-9 min-w-0 flex-1 rounded-lg border border-edge bg-transparent px-3 font-normal"
-                            />
+                            <input value={name} onChange={(e) => setName(e.target.value)} className="field" />
                         </label>
                     )}
                 </>
@@ -107,16 +103,12 @@ function Picker({ c }: { c: Conversation }) {
                     {error}
                 </p>
             )}
-            <div className="mt-4 flex justify-end gap-2 text-sm font-medium">
-                <button type="button" className="rounded-lg px-3 py-1.5 hover:bg-hover" onClick={close}>
+            <div className="dialog-buttons">
+                <button type="button" className="btn" onClick={close}>
                     {full ? "Close" : "Cancel"}
                 </button>
                 {!full && (
-                    <button
-                        type="submit"
-                        disabled={busy || !picked.length}
-                        className="rounded-lg bg-accent px-3 py-1.5 text-on-accent disabled:opacity-60"
-                    >
+                    <button type="submit" disabled={busy || !picked.length} className="btn btn-main">
                         {c.merged ? "Add" : "Merge"}
                     </button>
                 )}

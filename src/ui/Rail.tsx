@@ -10,7 +10,7 @@ import type { ViewItem } from "./views.ts";
 
 /** How the theme button looks for each theme, and which theme it goes to next. */
 const THEMES: Record<Theme, { next: Theme; icon: typeof Sun; label: string }> = {
-    system: { next: "light", icon: Monitor, label: "Theme: same as your computer" },
+    system: { next: "light", icon: Monitor, label: "Theme: same as device" },
     light: { next: "dark", icon: Sun, label: "Theme: light" },
     dark: { next: "system", icon: Moon, label: "Theme: dark" },
 };
@@ -139,7 +139,7 @@ export function Rail() {
             </div>
             <button
                 type="button"
-                className="icon-btn"
+                className="icon-btn phone:hidden"
                 title={T.label}
                 aria-label={T.label}
                 onClick={() => set({ theme: T.next })}
@@ -158,8 +158,8 @@ export function Rail() {
             <button
                 type="button"
                 className="icon-btn phone:hidden"
-                title="Shortcuts and about"
-                aria-label="Shortcuts and about"
+                title="Shortcuts"
+                aria-label="Shortcuts"
                 onClick={() => set({ dialog: "help" })}
             >
                 <Keyboard size={17} />

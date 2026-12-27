@@ -132,8 +132,8 @@ function LocationDialog({ chat, place, onSent, onClose }: LocationProps & { onCl
                         {problem}
                     </p>
                 )}
-                <div className="flex justify-end gap-2 pt-1">
-                    <button type="button" data-first className="side-btn" onClick={onClose}>
+                <div className="dialog-buttons">
+                    <button type="button" data-first className="btn" onClick={onClose}>
                         Cancel
                     </button>
                     {problem && !found && (
@@ -145,7 +145,7 @@ function LocationDialog({ chat, place, onSent, onClose }: LocationProps & { onCl
                         type="button"
                         disabled={!found}
                         onClick={() => found && send(found.spot)}
-                        className="rounded-lg bg-accent px-3 py-1.5 font-medium text-on-accent disabled:bg-hover disabled:text-soft"
+                        className="btn btn-main"
                     >
                         Send location
                     </button>

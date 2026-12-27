@@ -101,9 +101,14 @@ test("a chat's own menu does what the row's menu does, and letters show only whi
     await more.press("Enter");
     await page.getByRole("menuitem", { name: "Mute", exact: true }).press("Enter");
     await expect(row(page, "studio").getByLabel("Muted")).toBeVisible();
-    await page.getByRole("button", { name: "Shortcuts and about" }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Show shortcuts" }).click();
     await expect(page.getByText("Next chat")).toHaveCount(0);
     await expect(page.getByText("Single-letter shortcuts are off in the settings.")).toBeVisible();
+    // Nor is there a title above nothing.
+    const help = page.getByRole("dialog", { name: "Shortcuts" });
+    await expect(help.getByRole("heading", { name: "Open chat" })).toHaveCount(0);
+    await expect(help.getByRole("heading", { name: "Writing" })).toBeVisible();
 });
 
 test("offers the way back to the newest message from far up", async ({ page }) => {

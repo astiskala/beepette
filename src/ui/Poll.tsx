@@ -84,9 +84,6 @@ export function PollView({ m, poll, can }: { m: Message; poll: Poll; can: boolea
     );
 }
 
-const field =
-    "h-9 w-full min-w-0 shrink rounded-lg border border-edge bg-transparent px-3 text-sm placeholder:text-soft";
-
 /** The chat that a poll goes to, and what to do once it is on its way. */
 interface DialogProps {
     chat: Chat;
@@ -142,7 +139,7 @@ export function PollDialog({ chat, place, onSent, onClose }: DialogProps) {
                     placeholder="Question"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    className={`${field} mt-2 shrink-0!`}
+                    className="field mt-2 shrink-0"
                 />
                 {options.map((o, i) => (
                     <div key={o.id} className="flex items-center gap-1">
@@ -158,7 +155,7 @@ export function PollDialog({ chat, place, onSent, onClose }: DialogProps) {
                             value={o.text}
                             maxLength={rules.maxLength}
                             onChange={(e) => change(o.id, e.target.value)}
-                            className={field}
+                            className="field"
                         />
                         {options.length > 2 && (
                             <button
@@ -175,7 +172,7 @@ export function PollDialog({ chat, place, onSent, onClose }: DialogProps) {
                 {options.length < (rules.maxOptions ?? Infinity) && (
                     <button
                         type="button"
-                        className="flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-sm font-medium hover:bg-hover"
+                        className="btn -ml-1 self-start px-2!"
                         onClick={() => {
                             added.current = true;
                             setOptions([...options, { id: Math.max(...options.map((o) => o.id)) + 1, text: "" }]);
@@ -198,11 +195,11 @@ export function PollDialog({ chat, place, onSent, onClose }: DialogProps) {
                         {problem}
                     </p>
                 )}
-                <div className="mt-2 flex justify-end gap-2 text-sm font-medium">
-                    <button type="button" className="rounded-lg px-3 py-1.5 hover:bg-hover" onClick={onClose}>
+                <div className="dialog-buttons mt-2!">
+                    <button type="button" className="btn" onClick={onClose}>
                         Cancel
                     </button>
-                    <button type="submit" className="rounded-lg bg-accent px-3 py-1.5 text-on-accent">
+                    <button type="submit" className="btn btn-main">
                         Send poll
                     </button>
                 </div>

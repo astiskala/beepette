@@ -1,5 +1,5 @@
 import { ArrowUp, Check, CornerUpLeft, Pencil, TriangleAlert, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
 import type { Message } from "../domain/types.ts";
@@ -11,6 +11,7 @@ import { useSource } from "./data.ts";
 import { MentionList } from "./Mentions.tsx";
 import { hints, invitation } from "./outgoing.ts";
 import { PlaceBadge, RoutePicker } from "./RoutePicker.tsx";
+import { SessionContext } from "./session.ts";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
 import { addFiles } from "./tray.ts";
@@ -19,7 +20,7 @@ import { useMentions } from "./useMentions.ts";
 import { VoiceButton } from "./VoiceButton.tsx";
 
 /** Stands in for the composer while this browser may not send. */
-const Notice = ({ children }: { children: string }) => (
+const Notice = ({ children }: { children: ReactNode }) => (
     <p className="border-t border-line px-6 py-2.5 text-center text-sm text-soft">{children}</p>
 );
 
@@ -134,6 +135,7 @@ export function Composer({ c }: { c: Convo }) {
     const { text, edit, reply, bound, route, target, changes, label, files, excess, clearEdit, clearReply } = draft;
     const via = c.merged && target ? label : undefined;
     const textSize = useUi((s) => s.textSize);
+    const session = useContext(SessionContext);
     const input = useRef<HTMLTextAreaElement>(null);
     const mentions = useMentions(input, target, text, draft.people, draft.addPerson);
 
@@ -144,7 +146,21 @@ export function Composer({ c }: { c: Convo }) {
         el.style.height = `${el.scrollHeight}px`;
     }, [text, textSize]);
 
-    if (changes === "unverified") return <Notice>Verify this browser with your recovery key to send messages.</Notice>;
+    if (changes === "unverified")
+        return (
+            <Notice>
+                Verify this browser with your recovery key to send messages.
+                {session && (
+                    <button
+                        type="button"
+                        className="ml-2 font-medium text-ink underline underline-offset-2 touch:-my-2 touch:min-h-10"
+                        onClick={() => useUi.getState().set({ dialog: "verify" })}
+                    >
+                        Verify now
+                    </button>
+                )}
+            </Notice>
+        );
     if (changes === "ended") return <Notice>This session has ended, so nothing can be sent from here.</Notice>;
     if (!route.ok && !route.canChoose && !bound) {
         return (

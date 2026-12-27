@@ -9,7 +9,6 @@ import { useTask } from "./useTask.ts";
 /** How long to wait before asking again what the index holds, in milliseconds. */
 const EVERY = { busy: 500, idle: 5000 };
 const whole = new Intl.NumberFormat();
-const quiet = "h-8 touch:h-10 rounded-lg border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
 
 /** What the index holds, kept up to date while the settings are open, and a way to ask at once. */
 function useCoverage(working: boolean): { now?: Coverage; error: string; ask: () => Promise<void> } {
@@ -93,7 +92,7 @@ const Reading = ({ done, total, onStop }: { done: number; total: number; onStop:
             <p>
                 Reading messages: {whole.format(done)} of {whole.format(total)} {total === 1 ? "chat" : "chats"}
             </p>
-            <button type="button" data-next className={quiet} onClick={onStop}>
+            <button type="button" data-next className="side-btn" onClick={onStop}>
                 Stop
             </button>
         </div>
@@ -108,10 +107,10 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
             index, which starts with recent messages only. Your chats, drafts, unsent messages and encryption keys stay.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className={`${quiet} text-danger`} onClick={onClear}>
+            <button type="button" disabled={busy} className="side-btn text-danger" onClick={onClear}>
                 {busy ? "Clearing" : "Clear the index"}
             </button>
-            <button type="button" data-next className={quiet} onClick={onCancel}>
+            <button type="button" data-next className="side-btn" onClick={onCancel}>
                 Cancel
             </button>
         </div>
@@ -165,13 +164,13 @@ export function SearchSetting() {
                                     data-next
                                     disabled={!live}
                                     title={live ? undefined : "Needs a connection"}
-                                    className={quiet}
+                                    className="side-btn"
                                     onClick={() => act(() => searchCare.rebuild())}
                                 >
                                     {now.unfinished ? "Continue the rebuild" : "Rebuild index"}
                                 </button>
                                 {!now.cleared && (
-                                    <button type="button" className={quiet} onClick={() => setAsking(true)}>
+                                    <button type="button" className="side-btn" onClick={() => setAsking(true)}>
                                         Clear index
                                     </button>
                                 )}

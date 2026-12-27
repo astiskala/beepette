@@ -20,7 +20,7 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
             >
                 <h2 className="text-title font-semibold">Verify this browser</h2>
                 <p className="text-sm text-soft">
-                    Enter your Beeper recovery key to trust this browser. Beepette doesn’t save the key.
+                    Enter your Beeper recovery key to trust this browser. Beepette doesn't save the key.
                 </p>
                 <label className="block">
                     <span className="mb-1 block text-sm font-medium">Recovery key</span>
@@ -31,7 +31,7 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
                         autoFocus
                         autoComplete="off"
                         spellCheck={false}
-                        className="h-10 w-full rounded-lg border border-edge bg-page px-3 text-[15px] outline-none focus:border-accent"
+                        className="field"
                     />
                 </label>
                 {error && (
@@ -39,16 +39,12 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
                         {error}
                     </p>
                 )}
-                <div className="flex gap-2">
-                    <button
-                        type="submit"
-                        disabled={busy}
-                        className="h-10 rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-60"
-                    >
-                        {busy ? "Verifying" : "Verify"}
-                    </button>
-                    <button type="button" onClick={onClose} className="h-10 rounded-lg px-4 font-medium hover:bg-hover">
+                <div className="dialog-buttons">
+                    <button type="button" onClick={onClose} className="btn">
                         Cancel
+                    </button>
+                    <button type="submit" disabled={busy} className="btn btn-main">
+                        {busy ? "Verifying" : "Verify"}
                     </button>
                 </div>
             </form>

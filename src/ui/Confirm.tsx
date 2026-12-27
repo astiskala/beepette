@@ -36,14 +36,14 @@ export function Confirm({
                         {error}
                     </p>
                 )}
-                <div className="mt-4 flex justify-end gap-2 text-sm font-medium">
-                    <button type="button" className="rounded-lg px-3 py-1.5 hover:bg-hover" onClick={onClose}>
+                <div className="dialog-buttons">
+                    <button type="button" className="btn" onClick={onClose}>
                         Cancel
                     </button>
                     <button
                         type="button"
                         disabled={busy || disabled}
-                        className={`rounded-lg px-3 py-1.5 disabled:opacity-60 ${danger ? "bg-danger text-page" : "bg-accent text-on-accent"}`}
+                        className={`btn ${danger ? "btn-danger" : "btn-main"}`}
                         onClick={() => run(onConfirm)}
                     >
                         {action}

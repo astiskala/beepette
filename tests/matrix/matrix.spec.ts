@@ -129,8 +129,10 @@ test("changes nothing until the browser is verified", async () => {
     expect([...proxy.writes.keys()].filter((w) => !/login|keys\/|filter/.test(w))).toEqual([]);
     expect(proxy.sends).toEqual([]);
 
-    // Once the reminder is hidden, this is still within reach.
+    // Once the reminder is hidden, this is still within reach, also from the chat.
     await page.getByRole("button", { name: "Hide until next time" }).click();
+    await page.getByRole("button", { name: "Verify now" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("button", { name: "Up to date" }).click();
     await expect(health("Encryption")).toContainText("This browser isn't verified");
     await health("Encryption").getByRole("button", { name: "Verify this browser" }).click();

@@ -5,8 +5,6 @@ import { useSnapshot, useSource } from "./data.ts";
 import { useUi } from "./state.ts";
 import { useTask } from "./useTask.ts";
 
-const FIELD = "mt-1 w-full rounded-md border border-edge bg-page px-2 py-1 font-normal";
-
 /** Changes a group's name and description, whichever the person may change. */
 function Edit({ chat, rules, onDone }: { chat: Chat; rules: GroupRules; onDone: () => void }) {
     const source = useSource();
@@ -34,13 +32,18 @@ function Edit({ chat, rules, onDone }: { chat: Chat; rules: GroupRules; onDone: 
             {rules.name && (
                 <label className="block">
                     Group name
-                    <input className={FIELD} value={name} onChange={(e) => setName(e.target.value)} />
+                    <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} />
                 </label>
             )}
             {rules.about && (
                 <label className="block">
                     Description
-                    <textarea rows={3} className={FIELD} value={about} onChange={(e) => setAbout(e.target.value)} />
+                    <textarea
+                        rows={3}
+                        className="field mt-1"
+                        value={about}
+                        onChange={(e) => setAbout(e.target.value)}
+                    />
                 </label>
             )}
             <p className="text-xs font-normal text-soft">Everyone in the group sees the change.</p>
@@ -49,12 +52,12 @@ function Edit({ chat, rules, onDone }: { chat: Chat; rules: GroupRules; onDone: 
                     {error}
                 </p>
             )}
-            <div className="flex gap-2">
-                <button type="submit" className="side-btn disabled:opacity-60" disabled={!ready}>
-                    {busy ? "Saving" : "Save"}
-                </button>
-                <button type="button" className="side-btn border-transparent!" onClick={onDone}>
+            <div className="dialog-buttons">
+                <button type="button" className="btn" onClick={onDone}>
                     Cancel
+                </button>
+                <button type="submit" className="btn btn-main" disabled={!ready}>
+                    {busy ? "Saving" : "Save"}
                 </button>
             </div>
         </form>

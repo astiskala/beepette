@@ -5,9 +5,6 @@ import { saveAs } from "./files.ts";
 import { Screen } from "./Screen.tsx";
 import { useTask } from "./useTask.ts";
 
-const small =
-    "flex h-8 touch:h-10 items-center gap-1.5 rounded-lg border border-line bg-page px-3 text-sm font-medium hover:bg-hover disabled:opacity-60";
-
 /** One thing the person wrote and didn't send, with ways to keep it. */
 function Item({ session, item }: { session: Session; item: Leftover }) {
     const { busy, error, run } = useTask();
@@ -23,7 +20,7 @@ function Item({ session, item }: { session: Session; item: Leftover }) {
                 {text && (
                     <button
                         type="button"
-                        className={small}
+                        className="side-btn"
                         disabled={busy}
                         onClick={() =>
                             run(async () => {
@@ -39,7 +36,7 @@ function Item({ session, item }: { session: Session; item: Leftover }) {
                 {file && (
                     <button
                         type="button"
-                        className={small}
+                        className="side-btn"
                         disabled={busy}
                         onClick={() => run(async () => saveAs(await session.leftFile(file), file.name))}
                     >
@@ -88,7 +85,7 @@ export function Ended({ session, left }: { session: Session; left: Leftover[] })
                 type="button"
                 disabled={busy}
                 onClick={() => run(() => session.signOut())}
-                className="mt-5 h-10 w-full rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-60"
+                className="btn btn-main mt-5 h-10 w-full"
             >
                 {left.length ? "Delete these and sign in again" : "Sign in again"}
             </button>

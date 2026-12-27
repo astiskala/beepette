@@ -1,10 +1,17 @@
 import type { Message } from "../domain/types.ts";
 import { layoutTimeline } from "../domain/timeline.ts";
+import { LIST } from "./layout.ts";
 import { USUAL } from "./look.ts";
 import { MessageRow } from "./Message.tsx";
-import { Choice, Group } from "./SettingParts.tsx";
-import { useUi, type Contrast, type Density, type Motion, type TextSize } from "./state.ts";
+import { Choice, Group, Line } from "./SettingParts.tsx";
+import { useUi, type Contrast, type Density, type Motion, type TextSize, type Theme } from "./state.ts";
+import { usePhone } from "./touch.ts";
 
+const THEMES: [Theme, string][] = [
+    ["system", "Same as device"],
+    ["light", "Light"],
+    ["dark", "Dark"],
+];
 const SIZES: [TextSize, string][] = [
     ["small", "Small"],
     ["usual", "Default"],
@@ -24,6 +31,33 @@ const CONTRASTS: [Contrast, string][] = [
     ["system", "Same as device"],
     ["more", "Higher"],
 ];
+
+/** The widths offered for the chat list, in pixels. */
+const WIDTHS: [number, string][] = [
+    [LIST.min, "Narrow"],
+    [LIST.usual, "Default"],
+    [400, "Wide"],
+];
+
+/** The choice of the chat list's width, for people who can't drag the line beside it. */
+function ListWidth() {
+    const wanted = useUi((s) => s.listWidth);
+    const set = useUi((s) => s.set);
+    return (
+        <Line label="Chat list width">
+            {() => (
+                <select value={wanted} onChange={(e) => set({ listWidth: Number(e.target.value) })} className="choice">
+                    {!WIDTHS.some(([w]) => w === wanted) && <option value={wanted}>As dragged</option>}
+                    {WIDTHS.map(([width, label]) => (
+                        <option key={width} value={width}>
+                            {label}
+                        </option>
+                    ))}
+                </select>
+            )}
+        </Line>
+    );
+}
 
 const AT = new Date(2026, 0, 5, 9, 30).getTime();
 /** An invented message for the preview. */
@@ -59,12 +93,15 @@ const Example = () => (
 
 /** How large, how close together, how lively and how strong everything looks in this browser. */
 export function DisplaySetting() {
-    const { textSize, density, motion, contrast, set } = useUi();
+    const { theme, textSize, density, motion, contrast, set } = useUi();
+    const phone = usePhone();
     return (
         <Group title="Display">
+            <Choice label="Theme" value={theme} from={THEMES} onChoose={(v) => set({ theme: v })} />
             <Choice label="Message text size" value={textSize} from={SIZES} onChoose={(v) => set({ textSize: v })} />
             <Choice label="Spacing" value={density} from={DENSITIES} onChoose={(v) => set({ density: v })} />
             <Example />
+            {!phone && <ListWidth />}
             <Choice label="Contrast" value={contrast} from={CONTRASTS} onChoose={(v) => set({ contrast: v })} />
             <Choice label="Motion" value={motion} from={MOTIONS} onChoose={(v) => set({ motion: v })} />
             <div className="px-3 py-2.5">

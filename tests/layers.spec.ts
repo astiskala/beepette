@@ -121,7 +121,7 @@ for (const [width, height] of [
         await page.setViewportSize({ width, height });
         await page.keyboard.press("?");
         await expect(help.getByText("Find a chat or action")).toBeInViewport({ ratio: 1 });
-        await expect(help.getByRole("heading")).toBeInViewport({ ratio: 1 });
+        await expect(help.getByRole("heading", { name: "Shortcuts" })).toBeInViewport({ ratio: 1 });
         await expect(help.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
         await page.keyboard.press("End");
         await expect(help.getByText("Show shortcuts")).toBeInViewport({ ratio: 1 });
@@ -141,7 +141,7 @@ test("on a computer, even in a small window, nothing changes for touch", async (
     // The bar stays at the side, with everything in it.
     const bar = page.getByRole("navigation", { name: "Lists, networks and labels" });
     expect((await bar.boundingBox())?.width).toBe(56);
-    await expect(bar.getByRole("button", { name: "Shortcuts and about" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Shortcuts" })).toBeVisible();
 
     await row.click({ button: "right" });
     const menu = page.getByRole("menu");

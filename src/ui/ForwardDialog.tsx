@@ -30,7 +30,7 @@ function Picker({ m }: { m: Message }) {
                 placeholder="Find a chat"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="mt-3 h-9 shrink-0 rounded-lg border border-edge bg-transparent px-3 text-sm placeholder:text-soft"
+                className="field mt-3 shrink-0"
             />
             <div role="group" aria-label="Chats" className="mt-2 min-h-24 flex-1 overflow-y-auto text-sm">
                 {options.map((c) => (
@@ -53,8 +53,8 @@ function Picker({ m }: { m: Message }) {
                 ))}
                 {options.length === 0 && <p className="py-6 text-center text-soft">No chat with that name.</p>}
             </div>
-            <div className="mt-4 flex justify-end text-sm font-medium">
-                <button type="button" className="rounded-lg px-3 py-1.5 hover:bg-hover" onClick={close}>
+            <div className="dialog-buttons">
+                <button type="button" className="btn" onClick={close}>
                     Cancel
                 </button>
             </div>

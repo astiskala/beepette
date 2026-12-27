@@ -1,5 +1,6 @@
-/** @file What the settings are made of: groups, lines and switches. */
+/** @file What the settings are made of: groups, lines, switches and parts that fold away. */
 
+import { ChevronRight } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { useUi, type UiState } from "./state.ts";
 
@@ -9,6 +10,26 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
         <h3 className="mb-1.5 px-1 text-xs font-semibold text-soft">{title}</h3>
         <div className="divide-y divide-line rounded-xl border border-line">{children}</div>
     </section>
+);
+
+/** The line that opens and closes what is folded away, with an arrow that says whether it is open. */
+export const Fold = ({ className = "", children }: { className?: string; children: ReactNode }) => (
+    <summary className={`fold ${className}`}>
+        <ChevronRight size={15} aria-hidden />
+        {children}
+    </summary>
+);
+
+/** A line that leads to another dialog. */
+export const Way = ({ label, onClick }: { label: string; onClick: () => void }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-11 w-full items-center justify-between gap-4 rounded-xl px-3 text-left text-sm font-medium hover:bg-hover touch:text-[0.9375rem]"
+    >
+        {label}
+        <ChevronRight size={16} className="shrink-0 text-soft" />
+    </button>
 );
 
 /** One setting: its name and what it means on the left, and the control on the right. */
@@ -24,7 +45,7 @@ export function Line({
     const id = useId();
     return (
         <div className="px-3 py-2.5 text-sm">
-            <label className="flex min-h-6 items-center justify-between gap-4 font-medium">
+            <label className="flex min-h-6 items-center justify-between gap-4 font-medium touch:text-[0.9375rem]">
                 <span className="min-w-0">{label}</span>
                 {children(note && id)}
             </label>

@@ -19,31 +19,70 @@ export const MAC = typeof navigator !== "undefined" && /\bMac/.test(navigator.us
 /** The name of the key that goes with a letter for a command on this computer. */
 export const MOD = MAC ? "⌘" : "Ctrl";
 
-/** The shortcuts as the help lists them. Those with `changes` only work once this browser may change things. */
-export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
-    { keys: ["Mod", "K"], label: "Find a chat or action" },
-    { keys: ["Mod", "Shift", "F"], label: "Search messages" },
-    { keys: ["1", "–", "7"], label: "Inbox, Activity, Requests, Low priority, Snoozed, Archive, Outbox" },
-    { keys: [UNREAD_KEY], label: "Show only unread chats, or all again" },
-    { keys: ["J"], label: "Next chat" },
-    { keys: ["K"], label: "Previous chat" },
-    { keys: ["X"], label: "Select chats", changes: true },
-    { keys: ["Shift", "↑", "↓"], label: "Select more chats, from the chat list", changes: true },
-    { keys: ["E"], label: "Archive or move to inbox", changes: true },
-    { keys: ["P"], label: "Pin or unpin", changes: true },
-    { keys: ["U"], label: "Mark as read or unread", changes: true },
-    { keys: ["M"], label: "Mute or unmute", changes: true },
-    { keys: ["R"], label: "Write a message, or reply to the one in focus", changes: true },
-    { keys: ["Mod", "Enter"], label: "Send", changes: true },
-    { keys: ["↑"], label: "Edit your last message, from an empty box", changes: true },
-    { keys: ["↑", "↓"], label: "Move between messages, from the message list" },
-    { keys: ["T"], label: "Open the thread of the message in focus" },
-    { keys: ["Mod", "B"], label: "Bold. I is italic and E is code", changes: true },
-    { keys: ["Mod", "Shift", "N"], label: "Change where a merged chat sends", changes: true },
-    { keys: ["Mod", ","], label: "Settings" },
-    { keys: ["G"], label: "Go to a date in the open chat" },
-    { keys: ["D"], label: "Show or hide details" },
-    { keys: ["?"], label: "Show shortcuts" },
+/** One shortcut in the help. It has `changes` if it only works once this browser may change things. */
+interface Shortcut {
+    keys: string[];
+    label: string;
+    changes?: true;
+}
+
+/** The shortcuts as the help lists them, by what they are for. */
+export const SHORTCUTS: { title: string; of: Shortcut[] }[] = [
+    {
+        title: "Find",
+        of: [
+            { keys: ["Mod", "K"], label: "Find a chat or action" },
+            { keys: ["Mod", "Shift", "F"], label: "Search messages" },
+        ],
+    },
+    {
+        title: "Chat list",
+        of: [
+            { keys: ["1", "–", "7"], label: "Go to a list, from Inbox to Outbox" },
+            { keys: [UNREAD_KEY], label: "Show only unread chats, or all again" },
+            { keys: ["J"], label: "Next chat" },
+            { keys: ["K"], label: "Previous chat" },
+            { keys: ["X"], label: "Select chats", changes: true },
+            { keys: ["Shift", "↑", "↓"], label: "Select more chats, from the chat list", changes: true },
+        ],
+    },
+    {
+        title: "Open chat",
+        of: [
+            { keys: ["E"], label: "Archive or move to inbox", changes: true },
+            { keys: ["P"], label: "Pin or unpin", changes: true },
+            { keys: ["U"], label: "Mark as read or unread", changes: true },
+            { keys: ["M"], label: "Mute or unmute", changes: true },
+            { keys: ["D"], label: "Show or hide details" },
+            { keys: ["G"], label: "Go to a date" },
+        ],
+    },
+    {
+        title: "Messages",
+        of: [
+            { keys: ["↑", "↓"], label: "Move between messages, from the message list" },
+            { keys: ["R"], label: "Write a message, or reply to the one in focus", changes: true },
+            { keys: ["T"], label: "Open the thread of the message in focus" },
+        ],
+    },
+    {
+        title: "Writing",
+        of: [
+            { keys: ["Mod", "Enter"], label: "Send", changes: true },
+            { keys: ["↑"], label: "Edit your last message, from an empty box", changes: true },
+            { keys: ["Mod", "B"], label: "Bold", changes: true },
+            { keys: ["Mod", "I"], label: "Italic", changes: true },
+            { keys: ["Mod", "E"], label: "Code", changes: true },
+            { keys: ["Mod", "Shift", "N"], label: "Change where a merged chat sends", changes: true },
+        ],
+    },
+    {
+        title: "Beepette",
+        of: [
+            { keys: ["Mod", ","], label: "Settings" },
+            { keys: ["?"], label: "Show shortcuts" },
+        ],
+    },
 ];
 
 /** Whether someone is typing there, so that letters aren't taken for shortcuts. */

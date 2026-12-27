@@ -35,14 +35,14 @@ export function DateDialog({ c }: { c: Conversation }) {
                         max={today}
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-edge bg-page px-2.5 touch:h-11 touch:text-base"
+                        className="field"
                     />
                 </label>
-                <div className="mt-4 flex justify-end gap-2 text-sm font-medium">
-                    <button type="button" className="rounded-lg px-3 py-1.5 hover:bg-hover" onClick={close}>
+                <div className="dialog-buttons">
+                    <button type="button" className="btn" onClick={close}>
                         Cancel
                     </button>
-                    <button type="submit" className="rounded-lg bg-accent px-3 py-1.5 text-on-accent">
+                    <button type="submit" className="btn btn-main">
                         Go
                     </button>
                 </div>

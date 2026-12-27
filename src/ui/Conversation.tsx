@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { ArrowLeft, EllipsisVertical, PanelRight, Search, WifiOff, X } from "lucide-react";
+import { ArrowLeft, EllipsisVertical, PanelRight, Search, TriangleAlert, WifiOff, X } from "lucide-react";
 import { useState, type DragEvent } from "react";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
@@ -69,7 +69,7 @@ function ChatMenu({ c }: { c: Convo }) {
                     <Menu.Item key={a.id} className={`pick menu-item ${a.danger ? "text-danger" : ""}`} onClick={a.run}>
                         <a.icon size={15} className={a.danger ? "" : "text-soft"} />
                         <span className="flex-1">{a.label}</span>
-                        {a.key && letterKeys && <span className="text-xs text-soft touch:hidden">{a.key}</span>}
+                        {a.key && letterKeys && <kbd className="key touch:hidden">{a.key}</kbd>}
                     </Menu.Item>
                 ))}
             </MenuPanel>
@@ -166,13 +166,14 @@ function Connection() {
     const bad = status.kind === "offline" || !!status.trouble;
     // The composer already says that a session has ended.
     const show = changes !== "ended" && (bad || (status.kind === "connecting" && !split));
+    const Icon = status.kind === "offline" ? WifiOff : TriangleAlert;
     const waits = status.kind === "offline" && changes === "on";
     return (
         // Beside the list, the list announces it.
         <div role={split ? undefined : "status"} className="shrink-0 px-4 sm:px-6">
             {show && (
                 <p className="mx-auto flex max-w-3xl items-start gap-2 py-1.5 text-xs text-soft">
-                    {bad && <WifiOff size={13} className="mt-px shrink-0 text-danger" />}
+                    {bad && <Icon size={13} className="mt-px shrink-0 text-danger" />}
                     <span>
                         {status.text}
                         {waits && ". What you send now waits until Beeper can be reached."}

@@ -1,17 +1,17 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState } from "react";
 import { SourceContext } from "./data.ts";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
 
-/** The last row of the settings, with whatever closes them. Asks twice, because it deletes local data. */
-export function SignOut({ children }: { children: ReactNode }) {
+/** The last row of the settings, for someone who is signed in. Asks twice, because it deletes local data. */
+export function SignOut() {
     const session = useContext(SessionContext);
     const { busy, error, run } = useTask();
     const unsent = useContext(SourceContext)?.snapshot().unsent ?? 0;
     const [sure, setSure] = useState(false);
-    if (!session) return <div className="mt-4 flex justify-end border-t border-line pt-3">{children}</div>;
+    if (!session) return null;
     return (
-        <div className="mt-4 border-t border-line pt-3 text-sm">
+        <div className="shrink-0 border-t border-line px-5 py-3 text-sm max-[490px]:px-4">
             {sure && (
                 <p className="mb-2">
                     This signs out this browser and deletes the chats saved in it, along with any message still waiting
@@ -29,17 +29,25 @@ export function SignOut({ children }: { children: ReactNode }) {
                     {error}
                 </p>
             )}
-            <div className="flex items-center justify-between gap-2">
-                <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => (sure ? run(() => session.signOut()) : setSure(true))}
-                    className="h-8 touch:h-10 rounded-lg border border-line px-3 font-medium text-danger hover:bg-hover"
-                >
-                    {busy ? "Signing out" : sure ? "Sign out and delete" : "Sign out"}
+            {sure ? (
+                <div className="dialog-buttons mt-0!">
+                    <button type="button" autoFocus disabled={busy} className="btn" onClick={() => setSure(false)}>
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        disabled={busy}
+                        className="btn btn-danger"
+                        onClick={() => run(() => session.signOut())}
+                    >
+                        {busy ? "Signing out" : "Sign out and delete"}
+                    </button>
+                </div>
+            ) : (
+                <button type="button" className="side-btn text-danger" onClick={() => setSure(true)}>
+                    Sign out
                 </button>
-                {children}
-            </div>
+            )}
         </div>
     );
 }

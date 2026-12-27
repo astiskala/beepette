@@ -1,15 +1,30 @@
-import { CircleX, ListFilter, Search, MessagesSquare, X } from "lucide-react";
+import {
+    CircleX,
+    HeartPulse,
+    Keyboard,
+    ListChecks,
+    ListFilter,
+    MessagesSquare,
+    Monitor,
+    Moon,
+    Search,
+    Settings as Cog,
+    Sun,
+    X,
+    type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { listsMessages, searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import { placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
-import { MOD, SHORTCUTS } from "./keys.ts";
+import { MOD } from "./keys.ts";
 import { useLayout } from "./layout.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
 import { GroupDialogs } from "./GroupDialogs.tsx";
 import { Health } from "./Health.tsx";
+import { Help } from "./Help.tsx";
 import { VerifyDialog } from "./VerifyDialog.tsx";
 import { MergeDialog } from "./MergeDialog.tsx";
 import { Modal } from "./Modal.tsx";
@@ -19,7 +34,6 @@ import { FILTERS } from "./filters.ts";
 import { useViews } from "./useViews.ts";
 import { useUi } from "./state.ts";
 import { startPicking, usePicking } from "./picking.ts";
-import { useTouch } from "./touch.ts";
 
 /** Closes the open dialog. */
 const close = () => useUi.getState().set({ dialog: undefined, settingsAt: undefined });
@@ -28,14 +42,25 @@ const close = () => useUi.getState().set({ dialog: undefined, settingsAt: undefi
 interface Item {
     id: string;
     label: string;
-    hint: string;
-    icon?: ReactNode;
+    icon: ReactNode;
+    /** What tells it apart, such as where a chat is. */
+    hint?: string;
+    /** The keys that do the same. */
+    keys?: string[];
     run: () => void;
 }
 
+/** An icon in the palette, as wide as the pictures of the chats. */
+const icon = (Icon: LucideIcon) => <Icon size={18} className="mx-1 shrink-0 text-soft" />;
+
+const THEMES = [
+    ["light", "light", Sun],
+    ["dark", "dark", Moon],
+    ["system", "the device's", Monitor],
+] as const;
+
 /** The palette to find a chat or an action by typing. */
 function Palette() {
-    const touch = useTouch();
     const source = useSource();
     const { changes } = useSnapshot();
     const { all, byId, dir, labels } = useInbox();
@@ -64,58 +89,79 @@ function Palette() {
                 .join(", "),
             run: () => open(source, c),
         }));
+        const letter = (key?: string) => (key && letterKeys ? [key] : []);
         const actions: Item[] = [
             ...(current
                 ? [DATE_ACTION, ...(changes === "on" ? chatActions(source, current, [...pinned, ...rest]) : [])].map(
                       (a) => ({
                           id: `a-${a.id}`,
-                          icon: <a.icon size={18} className="mx-1 text-soft" />,
+                          icon: icon(a.icon),
                           label: `${a.label}: ${current.name}`,
-                          hint: letterKeys ? (a.key ?? "") : "",
+                          keys: letter(a.key),
                           run: a.run,
                       }),
                   )
                 : []),
             ...views.map(({ id: v, label: name, icon: Icon, key }) => ({
-                icon: <Icon size={18} className="mx-1 text-soft" />,
+                icon: icon(Icon),
                 id: `v-${v}`,
-                label: `Go to ${v === "requests" ? "message requests" : name.toLowerCase()}`,
-                hint: letterKeys ? key : "",
+                label: `Go to ${name.toLowerCase()}`,
+                keys: letter(key),
                 run: () => set({ view: v }),
             })),
             ...FILTERS.map(({ label: name, filter, key }) => ({
-                icon: <ListFilter size={18} className="mx-1 text-soft" />,
+                icon: icon(ListFilter),
                 id: `f-${name}`,
                 label: name,
-                hint: letterKeys ? (key ?? "") : "",
+                keys: letter(key),
                 // A list of messages has no filter.
                 run: () => set({ filter, ...(listsMessages(view) && { view: "inbox" as const }) }),
             })),
-            ...(["light", "dark", "system"] as const).map((t) => ({
+            ...THEMES.map(([t, name, Icon]) => ({
                 id: `t-${t}`,
-                label: `Use ${t} theme`,
-                hint: "",
+                icon: icon(Icon),
+                label: `Use ${name} theme`,
                 run: () => set({ theme: t }),
             })),
             ...(changes === "on" && !listsMessages(view)
-                ? [{ id: "select", label: "Select chats", hint: letterKeys ? "X" : "", run: startPicking }]
+                ? [
+                      {
+                          id: "select",
+                          icon: icon(ListChecks),
+                          label: "Select chats",
+                          keys: letter("X"),
+                          run: startPicking,
+                      },
+                  ]
                 : []),
-            { id: "settings", label: "Settings", hint: `${MOD} ,`, run: () => set({ dialog: "settings" }) },
-            { id: "health", label: "Connection health", hint: "", run: () => set({ dialog: "health" }) },
-            { id: "help", label: "Show shortcuts", hint: letterKeys ? "?" : "", run: () => set({ dialog: "help" }) },
+            {
+                id: "settings",
+                icon: icon(Cog),
+                label: "Settings",
+                keys: [MOD, ","],
+                run: () => set({ dialog: "settings" }),
+            },
+            { id: "health", icon: icon(HeartPulse), label: "Connection health", run: () => set({ dialog: "health" }) },
+            {
+                id: "help",
+                icon: icon(Keyboard),
+                label: "Show shortcuts",
+                keys: letter("?"),
+                run: () => set({ dialog: "help" }),
+            },
         ];
         const words = query.trim();
         const search: Item = {
             id: "search",
-            icon: <MessagesSquare size={18} className="mx-1 text-soft" />,
+            icon: icon(MessagesSquare),
             label: words ? `Search messages for “${words}”` : "Search messages",
-            hint: touch ? "" : `${MOD} Shift F`,
+            keys: [MOD, "Shift", "F"],
             run: searchAll,
         };
         const q = words.toLocaleLowerCase();
         const matching = actions.filter((a) => a.label.toLocaleLowerCase().includes(q));
         return q ? [...chats, ...matching, search] : [...chats.slice(0, 8), search, ...matching];
-    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, touch, view]);
+    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, view]);
 
     const active = Math.min(index, items.length - 1);
     useEffect(() => {
@@ -216,64 +262,22 @@ function Palette() {
                         <span title={i.label} className="min-w-0 flex-1 truncate">
                             {i.label}
                         </span>
-                        <span title={i.hint} className="max-w-[45%] truncate text-xs text-soft">
-                            {i.hint}
-                        </span>
+                        {i.hint && (
+                            <span title={i.hint} className="max-w-[45%] truncate text-xs text-soft">
+                                {i.hint}
+                            </span>
+                        )}
+                        {!!i.keys?.length && (
+                            <span className="flex shrink-0 gap-1 touch:hidden">
+                                {i.keys.map((k) => (
+                                    <kbd key={k} className="key">
+                                        {k}
+                                    </kbd>
+                                ))}
+                            </span>
+                        )}
                     </div>
                 ))}
-            </div>
-        </Modal>
-    );
-}
-
-/** Whether a shortcut is a letter, a number or a question mark by itself, which can be turned off. */
-const isLetter = (keys: string[]) => /^[A-Z?1]$/.test(keys[0] ?? "");
-
-/** The list of keyboard shortcuts. */
-function Help() {
-    const letterKeys = useUi((s) => s.letterKeys);
-    const { changes } = useSnapshot();
-    return (
-        <Modal label="Shortcuts" onClose={close} className="my-auto w-[min(26rem,calc(100vw-2rem))]">
-            <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
-                <h2 className="px-5 pt-5 pb-3 text-title font-semibold">Shortcuts</h2>
-                {/* It takes the focus so that the keys scroll it, starting at the top. */}
-                <div
-                    role="region"
-                    aria-label="All shortcuts"
-                    // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- a list that scrolls has to be reachable by keyboard
-                    tabIndex={0}
-                    className="min-h-0 overflow-y-auto px-5 py-1"
-                >
-                    <dl className="space-y-1.5 text-sm">
-                        {SHORTCUTS.filter(
-                            (s) => (!s.changes || changes === "on") && (letterKeys || !isLetter(s.keys)),
-                        ).map((s) => (
-                            <div key={s.label} className="flex items-center justify-between gap-3">
-                                <dt>{s.label}</dt>
-                                <dd className="flex shrink-0 gap-1">
-                                    {s.keys.map((k) => (
-                                        <kbd key={k} className="key">
-                                            {k.replace("Mod", MOD)}
-                                        </kbd>
-                                    ))}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                    {!letterKeys && (
-                        <p className="mt-4 text-sm text-soft">Single-letter shortcuts are off in the settings.</p>
-                    )}
-                </div>
-                <div className="px-5 pt-3 pb-5">
-                    <button
-                        type="button"
-                        onClick={close}
-                        className="h-8 touch:h-10 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
-                    >
-                        Close
-                    </button>
-                </div>
             </div>
         </Modal>
     );
@@ -350,7 +354,7 @@ export function Overlays() {
     return (
         <>
             {dialog === "palette" && <Palette />}
-            {dialog === "help" && <Help />}
+            {dialog === "help" && <Help onClose={close} />}
             {dialog === "search" && <SearchMessages onClose={close} />}
             {dialog === "settings" && <Settings onClose={close} />}
             {dialog === "health" && <Health onClose={close} />}

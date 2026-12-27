@@ -52,9 +52,6 @@ function ClearAll({ onClick }: { onClick: () => void }) {
     );
 }
 
-const field =
-    "mt-1 block h-8 w-full min-w-0 rounded-lg border border-edge bg-page px-2 text-sm font-normal text-ink touch:h-10";
-
 /** The name of a control above it. */
 function Named({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -72,7 +69,7 @@ function Places({ filter, change }: { filter: SearchFilter; change: Change }) {
     return (
         <Named label="Network">
             <select
-                className={field}
+                className="field mt-1"
                 value={filter.account ? `a ${filter.account}` : filter.network ? `n ${filter.network}` : ""}
                 onChange={({ target: { value } }) => {
                     const id = value.slice(2);
@@ -110,7 +107,7 @@ function Sender({ filter, scope, change }: { filter: SearchFilter; scope: Conver
         <>
             <Named label="Name of sender">
                 <input
-                    className={field}
+                    className="field mt-1"
                     list="senders"
                     autoComplete="off"
                     placeholder="Any name"
@@ -157,7 +154,7 @@ export function FilterControls({
                 {!here && (
                     <Named label="Chats">
                         <select
-                            className={field}
+                            className="field mt-1"
                             value={filter.who ?? ""}
                             onChange={({ target: { value } }) =>
                                 change({ who: value === "direct" || value === "groups" ? value : undefined })
@@ -173,7 +170,7 @@ export function FilterControls({
                 )}
                 <Named label="Sent by">
                     <select
-                        className={field}
+                        className="field mt-1"
                         value={filter.by ?? ""}
                         onChange={(e) => {
                             const by = BY.find((x) => x.id === e.target.value)?.id;
@@ -192,7 +189,7 @@ export function FilterControls({
                 <Named label="Since">
                     <input
                         type="date"
-                        className={field}
+                        className="field mt-1"
                         max={filter.to}
                         value={filter.from ?? ""}
                         onChange={(e) => change({ from: e.target.value })}
@@ -201,7 +198,7 @@ export function FilterControls({
                 <Named label="Until">
                     <input
                         type="date"
-                        className={field}
+                        className="field mt-1"
                         min={filter.from}
                         value={filter.to ?? ""}
                         onChange={(e) => change({ to: e.target.value })}

@@ -10,13 +10,11 @@ import { useUi } from "./state.ts";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
 
-const input = "h-10 w-full rounded-lg border border-edge bg-page px-3 text-[15px] outline-none focus:border-accent";
 /** What was typed in a field of a form. */
 const field = (data: FormData, name: string): string => {
     const value = data.get(name);
     return typeof value === "string" ? value : "";
 };
-const primary = "h-10 rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-60";
 
 /** The page to sign in on. */
 function SignIn({ session }: { session: Session }) {
@@ -48,24 +46,30 @@ function SignIn({ session }: { session: Session }) {
                         autoComplete="username"
                         autoCapitalize="none"
                         spellCheck={false}
-                        className={input}
+                        className="field h-10!"
                     />
                 </label>
                 <label className="block">
                     <span className="mb-1 block text-sm font-medium">Password</span>
-                    <input name="password" type="password" required autoComplete="current-password" className={input} />
+                    <input
+                        name="password"
+                        type="password"
+                        required
+                        autoComplete="current-password"
+                        className="field h-10!"
+                    />
                 </label>
                 {error && (
                     <p role="alert" className="text-sm text-danger">
                         {error}
                     </p>
                 )}
-                <button type="submit" disabled={busy} className={`${primary} w-full`}>
+                <button type="submit" disabled={busy} className="btn btn-main h-10 w-full">
                     {busy ? "Signing in" : "Sign in"}
                 </button>
             </form>
             <p className="mt-5 text-sm text-soft">
-                Only Beeper Cloud chats are available. You’ll need your recovery key to read encrypted messages and send
+                Only Beeper Cloud chats are available. You'll need your recovery key to read encrypted messages and send
                 messages.{" "}
                 <a href="?demo" className="text-accent underline underline-offset-2">
                     Try it with made-up chats
@@ -110,7 +114,7 @@ function Unlock({ session }: { session: Session }) {
                         required
                         autoFocus
                         autoComplete="current-password"
-                        className={input}
+                        className="field h-10!"
                     />
                 </label>
                 {error && (
@@ -118,7 +122,7 @@ function Unlock({ session }: { session: Session }) {
                         {error}
                     </p>
                 )}
-                <button type="submit" disabled={busy} className={`${primary} w-full`}>
+                <button type="submit" disabled={busy} className="btn btn-main h-10 w-full">
                     {busy ? "Opening" : "Unlock"}
                 </button>
             </form>
@@ -132,7 +136,7 @@ function Unlock({ session }: { session: Session }) {
                         type="button"
                         disabled={busy}
                         onClick={() => run(() => session.signOut())}
-                        className="mt-3 h-8 touch:h-10 rounded-lg border border-line px-3 font-medium text-danger hover:bg-hover"
+                        className="side-btn mt-3 text-danger"
                     >
                         Delete and sign in again
                     </button>
@@ -162,11 +166,7 @@ function Verify() {
         >
             <KeyRound size={16} className="shrink-0 text-accent" />
             <p className="min-w-0 flex-1">Verify this browser to read your encrypted messages.</p>
-            <button
-                type="button"
-                onClick={() => useUi.getState().set({ dialog: "verify" })}
-                className="h-8 touch:h-10 rounded-lg bg-accent px-3 font-medium text-on-accent"
-            >
+            <button type="button" onClick={() => useUi.getState().set({ dialog: "verify" })} className="btn btn-main">
                 Verify
             </button>
             <button
@@ -194,7 +194,7 @@ function TakeOver({ session }: { session: Session }) {
             <button
                 type="button"
                 disabled={busy}
-                className="mt-4 h-9 rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-60"
+                className="btn btn-main mt-4 h-10"
                 onClick={() => run(() => session.takeOver())}
             >
                 {busy ? "Waiting for the other tab" : "Use Beepette here"}

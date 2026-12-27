@@ -1,4 +1,4 @@
-import { KeyRound, X } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useContext } from "react";
 import { bodyText } from "../domain/preview.ts";
 import { isBad } from "../domain/standing.ts";
@@ -6,7 +6,7 @@ import type { Message } from "../domain/types.ts";
 import { goTo as goToMessage } from "./actions.ts";
 import { NetworkBadge } from "./bits.tsx";
 import { accountName, useInbox, useSource } from "./data.ts";
-import { Modal } from "./Modal.tsx";
+import { DialogHead, Modal } from "./Modal.tsx";
 import { SessionContext } from "./session.ts";
 import { useUi } from "./state.ts";
 import { UnsentButtons } from "./UnsentButtons.tsx";
@@ -101,31 +101,28 @@ export function MessageInfo({ of }: { of: Message }) {
     const reactions = m?.reactions?.flatMap((r) => (r.by ?? []).map((name) => `${r.label} ${name}`)) ?? [];
     return (
         <Modal label="About this message" onClose={close} className="my-auto w-[min(24rem,calc(100vw-2rem))]">
-            <div className="max-h-[calc(100vh-4rem)] overflow-y-auto p-5">
-                <div className="flex items-start gap-2">
-                    <h2 className="flex-1 text-title font-semibold">About this message</h2>
-                    <button type="button" className="icon-btn -mt-1" aria-label="Close" onClick={close}>
-                        <X size={18} />
-                    </button>
+            <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+                <DialogHead title="About this message" onClose={close} />
+                <div className="dialog-body">
+                    {m ? (
+                        <>
+                            {m.body.kind !== "deleted" && m.body.kind !== "locked" && (
+                                <p className="mt-4 line-clamp-3 border-l-2 border-line pl-2.5 text-sm">
+                                    {bodyText(m.body)}
+                                </p>
+                            )}
+                            <Standing m={m} close={close} />
+                            {!!m.seen?.length && <Names title="Seen by" list={m.seen} />}
+                            {reactions.length > 0 && <Names title="Reactions" list={reactions} />}
+                        </>
+                    ) : (
+                        <p role="status" className="mt-4 text-sm">
+                            {of.queuedId === undefined
+                                ? "This message is no longer loaded."
+                                : "It has left this browser. The chat shows how far it got."}
+                        </p>
+                    )}
                 </div>
-                {m ? (
-                    <>
-                        {m.body.kind !== "deleted" && m.body.kind !== "locked" && (
-                            <p className="mt-2 line-clamp-3 border-l-2 border-line pl-2.5 text-sm">
-                                {bodyText(m.body)}
-                            </p>
-                        )}
-                        <Standing m={m} close={close} />
-                        {!!m.seen?.length && <Names title="Seen by" list={m.seen} />}
-                        {reactions.length > 0 && <Names title="Reactions" list={reactions} />}
-                    </>
-                ) : (
-                    <p role="status" className="mt-2 text-sm">
-                        {of.queuedId === undefined
-                            ? "This message is no longer loaded."
-                            : "It has left this browser. The chat shows how far it got."}
-                    </p>
-                )}
             </div>
         </Modal>
     );

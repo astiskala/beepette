@@ -2,9 +2,6 @@ import { useContext, useState } from "react";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
 
-const box = "h-9 w-full rounded-lg border border-edge bg-transparent px-3";
-const quiet = "h-8 touch:h-10 rounded-lg border border-line px-3 font-medium hover:bg-hover";
-
 /** What the form is open for. */
 type Step = "set" | "change" | "remove";
 const SAVE: Record<Step, string> = { set: "Turn on the lock", change: "Change", remove: "Turn off the lock" };
@@ -13,7 +10,7 @@ const SAVE: Record<Step, string> = { set: "Turn on the lock", change: "Change", 
 const Secret = ({ name, label, hint }: { name: string; label: string; hint: "current-password" | "new-password" }) => (
     <label className="block">
         <span className="mb-1 block font-medium">{label}</span>
-        <input name={name} type="password" required autoComplete={hint} className={box} />
+        <input name={name} type="password" required autoComplete={hint} className="field" />
     </label>
 );
 
@@ -69,16 +66,12 @@ export function LockSetting() {
                                 {error}
                             </p>
                         )}
-                        <div className="flex gap-2">
-                            <button
-                                type="submit"
-                                disabled={busy}
-                                className="h-8 touch:h-10 rounded-lg bg-accent px-3 font-medium text-on-accent disabled:opacity-60"
-                            >
-                                {SAVE[step]}
-                            </button>
-                            <button type="button" className={quiet} onClick={() => setStep(undefined)}>
+                        <div className="dialog-buttons">
+                            <button type="button" className="btn" onClick={() => setStep(undefined)}>
                                 Cancel
+                            </button>
+                            <button type="submit" disabled={busy} className="btn btn-main">
+                                {SAVE[step]}
                             </button>
                         </div>
                     </form>
@@ -86,18 +79,18 @@ export function LockSetting() {
                     <div className="mt-2 flex flex-wrap gap-2">
                         {on ? (
                             <>
-                                <button type="button" className={quiet} onClick={() => run(() => session.lockNow())}>
+                                <button type="button" className="side-btn" onClick={() => run(() => session.lockNow())}>
                                     Lock now
                                 </button>
-                                <button type="button" className={quiet} onClick={() => setStep("change")}>
+                                <button type="button" className="side-btn" onClick={() => setStep("change")}>
                                     Change passphrase
                                 </button>
-                                <button type="button" className={quiet} onClick={() => setStep("remove")}>
+                                <button type="button" className="side-btn" onClick={() => setStep("remove")}>
                                     Turn off
                                 </button>
                             </>
                         ) : (
-                            <button type="button" className={quiet} onClick={() => setStep("set")}>
+                            <button type="button" className="side-btn" onClick={() => setStep("set")}>
                                 Set a passphrase
                             </button>
                         )}

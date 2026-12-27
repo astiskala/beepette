@@ -5,8 +5,9 @@ import { STANDINGS } from "../domain/standing.ts";
 import type { Stage } from "../domain/unsent.ts";
 import { useSnapshot } from "./data.ts";
 import { dateName, exact, fileSize } from "./format.ts";
-import { Modal } from "./Modal.tsx";
+import { DialogHead, Modal } from "./Modal.tsx";
 import { Report } from "./Report.tsx";
+import { Fold } from "./SettingParts.tsx";
 import { SessionContext } from "./session.ts";
 import { useUi } from "./state.ts";
 import { useHealth, type Health as Known } from "./useHealth.ts";
@@ -116,7 +117,7 @@ function Line({
                 )}
                 {facts.length > 0 && (
                     <details className="mt-1">
-                        <summary className="cursor-pointer text-soft touch:py-2">Details</summary>
+                        <Fold className="min-h-7! font-normal! text-soft touch:min-h-10!">Details</Fold>
                         <dl className="mt-1 space-y-1">
                             {facts.map(([name, value]) => (
                                 <div key={name} className="flex justify-between gap-4">
@@ -140,28 +141,19 @@ export function Health({ onClose }: { onClose: () => void }) {
     const stages = outbox?.map((u) => u.stage) ?? [];
     return (
         <Modal label="Connection health" onClose={onClose} className="my-auto w-[min(30rem,calc(100vw-2rem))]">
-            <div className="flex max-h-[calc(100dvh-2rem)] flex-col p-5 text-sm max-[490px]:px-4 max-[490px]:py-3">
-                <h2 className="text-title font-semibold">Connection health</h2>
-                <p role="status" className="mt-0.5 text-soft">
-                    {CONDITIONS[overall(health.checks)].sum}
-                </p>
-                <div className="-mr-3 min-h-0 overflow-y-auto pr-3 pb-1 [scrollbar-width:thin]">
-                    <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+            <div className="flex max-h-[calc(100dvh-2rem)] flex-col text-sm">
+                <DialogHead title="Connection health" onClose={onClose}>
+                    <p role="status" className="mt-0.5 text-soft">
+                        {CONDITIONS[overall(health.checks)].sum}
+                    </p>
+                </DialogHead>
+                <div className="dialog-body">
+                    <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
                         {health.checks.map((c) => (
                             <Line key={c.area} check={c} facts={factsOf(c.area, health, stages)} remedies={remedies} />
                         ))}
                     </ul>
                     <Report />
-                </div>
-                <div className="pt-3">
-                    <button
-                        type="button"
-                        data-first
-                        onClick={onClose}
-                        className="h-8 touch:h-10 rounded-lg bg-accent px-3 font-medium text-on-accent"
-                    >
-                        Close
-                    </button>
                 </div>
             </div>
         </Modal>

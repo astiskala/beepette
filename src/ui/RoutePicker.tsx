@@ -54,9 +54,11 @@ export function RoutePicker({ c, target }: { c: Convo; target: Chat | undefined 
                             <PlaceBadge chat={x} />
                             <span className="flex-1">{routeName(x, c, dir)}</span>
                             {x.id === preferred && <span className="text-xs text-soft">Default</span>}
-                            <Menu.RadioItemIndicator>
-                                <Check size={15} />
-                            </Menu.RadioItemIndicator>
+                            <span className="w-4">
+                                <Menu.RadioItemIndicator>
+                                    <Check size={15} />
+                                </Menu.RadioItemIndicator>
+                            </span>
                         </Menu.RadioItem>
                     ))}
                 </Menu.RadioGroup>

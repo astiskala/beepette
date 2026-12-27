@@ -1,5 +1,5 @@
 import { Search, X, CircleX } from "lucide-react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { adjusted, combined, completed } from "../domain/query.ts";
 import { chatsToSearch, narrowOf, type SearchFilter } from "../domain/searchFilter.ts";
 import type { Found } from "../source/source.ts";
@@ -64,20 +64,78 @@ function reachText({ count, since, whole: all, locked, cleared }: Found, here: b
     return `Covers ${messages} this browser has read${exceptText(locked)}. Older ones may be missing.`;
 }
 
-/** The line above the results: how many there are, and what was searched. */
-function searchStatus(
+/** What was searched for. */
+interface Asked {
+    query: string;
+    /** A filter is on. */
+    filtered: boolean;
+    /** Only one chat was searched. */
+    here: boolean;
+    /** The filter leaves no chat to search. */
+    chatless: boolean;
+}
+
+/** What stands in the place of the results of a search that found nothing. */
+function nothingIn(
     answer: Answer | undefined,
-    { query, filtered, here, chatless }: { query: string; filtered: boolean; here: boolean; chatless: boolean },
+    { query, filtered, chatless }: Asked,
     count: number,
-): string {
+): string | undefined {
+    if (!answer?.found || count || answer.found.cleared || (!query.trim() && !filtered)) return undefined;
+    return chatless || filtered ? "No message fits" : "No message with those words";
+}
+
+/** The line under the results: how many there are, and what was searched. */
+function searchStatus(answer: Answer | undefined, { query, filtered, here, chatless }: Asked, count: number): string {
     if (!answer) return "Searching…";
     if (!answer.found) return answer.error;
     const reach = reachText(answer.found, here);
     if (answer.found.cleared || (!query.trim() && !filtered)) return reach;
-    if (chatless) return "No message fits.";
-    if (!count) return `${filtered ? "No message fits" : "No message with those words"}. ${reach}`;
+    if (!count) return chatless ? "" : reach;
     if (answer.found.more) return `Showing the newest ${count}. ${reach}`;
     return `${count} ${count === 1 ? "result" : "results"}. ${reach}`;
+}
+
+/** What came of the search, under the results or in their place, and how far it reached. */
+function Outcome({
+    answer,
+    about,
+    count,
+    hinted,
+    error,
+    children,
+}: {
+    answer: Answer | undefined;
+    about: Asked;
+    count: number;
+    /** Suggestions stand where the results would be. */
+    hinted: boolean;
+    /** Why reading further back failed. Empty if it did not. */
+    error: string;
+    children: ReactNode;
+}) {
+    const nothing = nothingIn(answer, about, count);
+    /** There is room for it in the place of the results. */
+    const bare = !!nothing && !hinted;
+    return (
+        <>
+            {bare && (
+                <p aria-hidden className="px-4 pt-6 pb-8 text-center text-sm text-soft">
+                    {nothing}
+                </p>
+            )}
+            <div
+                className={`flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft ${bare && about.chatless ? "sr-only" : ""}`}
+            >
+                <p className="min-w-48 flex-1" role="status">
+                    {/* Where it stands above in larger letters, it is only read out here. */}
+                    {nothing && !error && <span className={bare ? "sr-only" : undefined}>{nothing}. </span>}
+                    {error || searchStatus(answer, about, count)}
+                </p>
+                {children}
+            </div>
+        </>
+    );
 }
 
 /** The dialog to search the words of messages, in one chat or in all of them. */
@@ -258,24 +316,22 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                 onPoint={point}
                 onChoose={choose}
             />
-            <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft">
-                <p className="min-w-48 flex-1" role="status">
-                    {error ||
-                        searchStatus(
-                            answer,
-                            { query: words, filtered: filtered > 0, here: scoped, chatless },
-                            hits.length,
-                        )}
-                </p>
+            <Outcome
+                answer={answer}
+                about={{ query: words, filtered: filtered > 0, here: scoped, chatless }}
+                count={hits.length}
+                hinted={hints.length > 0}
+                error={error}
+            >
                 {found && (found.cleared ?? (!chatless && finished !== (chatIds ?? "all"))) && (
                     <ReadMore
                         found={found}
                         task={{ busy, run }}
                         further={further}
-                        className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-ink hover:bg-hover"
+                        className="btn -mx-2.5 px-2.5! text-xs! text-ink"
                     />
                 )}
-            </div>
+            </Outcome>
         </Modal>
     );
 }

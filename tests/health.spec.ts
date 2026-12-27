@@ -127,7 +127,8 @@ test.describe("on a phone", () => {
         const spill = await health(page).evaluate((el) => el.scrollWidth > el.clientWidth);
         expect(spill).toBe(false);
         const button = await area(page, "Outbox").getByRole("button").boundingBox();
-        expect(button?.height).toBeGreaterThanOrEqual(40);
+        // 40 pixels. Firefox takes it from two edges between pixels, and is off by less than a ten-thousandth.
+        expect(button?.height).toBeGreaterThan(39.999);
         await page.goBack();
         await expect(health(page)).toHaveCount(0);
     });

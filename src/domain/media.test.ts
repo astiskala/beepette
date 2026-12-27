@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { allowedFor, fitFile, whatWorks, whyNoEdit } from "./allowed.ts";
+import { allowedFor, fitFile, limitsOf, whyNoEdit } from "./allowed.ts";
 import type { Capabilities, Chat, Media, Message, Poll } from "./types.ts";
 
 const can: Capabilities = {
@@ -76,11 +76,11 @@ test("says why a message can't be edited", () => {
     ]);
 });
 
-test("puts what a network allows into words", () => {
-    expect(whatWorks({})).toBe("This network only takes plain messages here.");
-    expect(whatWorks({ reply: true, edit: true, editSeconds: 900, delete: true, polls: {} })).toBe(
-        "Besides writing, you can reply, edit for 15 minutes, delete for everyone and make polls.",
-    );
+test("says only what a network lacks or limits", () => {
+    const { polls, ...most } = { reply: true, react: true, edit: true, delete: true, files: {}, polls: {} };
+    expect(limitsOf({ ...most, polls })).toBe("");
+    expect(limitsOf({ ...most, editSeconds: 900 })).toBe("Not available here: polls. You can edit for 15 minutes.");
+    expect(limitsOf({})).toBe("Not available here: replies, reactions, edits, deleting for everyone, files and polls.");
 });
 
 test("sends a sticker as one where the network takes stickers, and else as a picture or a file", () => {

@@ -3,43 +3,15 @@ import { useId } from "react";
 import { QUICK, TONES, toned } from "../domain/emoji.ts";
 import { DisplaySetting } from "./DisplaySetting.tsx";
 import { MOD } from "./keys.ts";
-import { LIST } from "./layout.ts";
 import { LockSetting } from "./LockSetting.tsx";
-import { Modal } from "./Modal.tsx";
+import { DialogHead, Modal } from "./Modal.tsx";
 import { Notifications } from "./NotificationSetting.tsx";
 import { Report } from "./Report.tsx";
 import { SignOut } from "./SignOut.tsx";
-import { Group, Line, Toggle } from "./SettingParts.tsx";
+import { Group, Line, Toggle, Way } from "./SettingParts.tsx";
 import { useUi } from "./state.ts";
 import { Troubleshooting } from "./Troubleshooting.tsx";
 import { usePhone, useTouch } from "./touch.ts";
-
-/** The widths offered for the chat list, in pixels. */
-const WIDTHS: [number, string][] = [
-    [LIST.min, "Narrow"],
-    [LIST.usual, "Normal"],
-    [400, "Wide"],
-];
-
-/** The choice of the chat list's width, for people who can't drag the line beside it. */
-function ListWidth() {
-    const wanted = useUi((s) => s.listWidth);
-    const set = useUi((s) => s.set);
-    return (
-        <Line label="Chat list width">
-            {() => (
-                <select value={wanted} onChange={(e) => set({ listWidth: Number(e.target.value) })} className="choice">
-                    {!WIDTHS.some(([w]) => w === wanted) && <option value={wanted}>As dragged</option>}
-                    {WIDTHS.map(([width, label]) => (
-                        <option key={width} value={width}>
-                            {label}
-                        </option>
-                    ))}
-                </select>
-            )}
-        </Line>
-    );
-}
 
 const TONE_NAMES = ["None", "Light", "Medium-light", "Medium", "Medium-dark", "Dark"];
 
@@ -111,9 +83,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
     const phone = usePhone();
     return (
         <Modal label="Settings" onClose={onClose} className="my-auto w-[min(34rem,calc(100vw-2rem))]">
-            <div className="flex max-h-[calc(100dvh-2rem)] flex-col p-5 max-[490px]:px-4 max-[490px]:py-2">
-                <h2 className="shrink-0 text-title font-semibold">Settings</h2>
-                <div className="-mr-3 overflow-y-auto pr-3 pb-1 [scrollbar-width:thin]">
+            <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+                <DialogHead title="Settings" onClose={onClose} />
+                <div className="dialog-body">
                     <Notifications />
                     <DisplaySetting />
                     <Group title="Writing">
@@ -144,8 +116,6 @@ export function Settings({ onClose }: { onClose: () => void }) {
                             label="Show deleted messages"
                             note="Leaves a note where a message was deleted or disappeared."
                         />
-                        {!phone && <Toggle of="letterKeys" label="Use single-letter shortcuts" />}
-                        {!phone && <ListWidth />}
                     </Group>
                     <Group title="Photos and GIFs">
                         <Toggle
@@ -163,20 +133,18 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <SkinTone />
                         <DoubleClick />
                     </Group>
+                    {!phone && (
+                        <Group title="Keyboard">
+                            <Toggle of="letterKeys" label="Use single-letter shortcuts" />
+                            <Way label="Show shortcuts" onClick={() => useUi.getState().set({ dialog: "help" })} />
+                        </Group>
+                    )}
                     <LockSetting />
                     <Troubleshooting />
                     <Report />
                     <About />
                 </div>
-                <SignOut>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-8 touch:h-10 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
-                    >
-                        Close
-                    </button>
-                </SignOut>
+                <SignOut />
             </div>
         </Modal>
     );

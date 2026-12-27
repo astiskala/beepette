@@ -1,6 +1,6 @@
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { SearchSetting } from "./SearchSetting.tsx";
+import { Fold, Way } from "./SettingParts.tsx";
 import { useUi } from "./state.ts";
 
 /**
@@ -11,17 +11,12 @@ export function Troubleshooting() {
     const [open, setOpen] = useState(useUi.getState().settingsAt === "search");
     return (
         <details className="mt-5" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <summary className="cursor-pointer text-sm font-medium">Troubleshooting</summary>
+            <Fold>Troubleshooting</Fold>
             {open && (
                 <>
-                    <button
-                        type="button"
-                        onClick={() => useUi.getState().set({ dialog: "health" })}
-                        className="mt-2 flex min-h-11 w-full items-center justify-between gap-4 rounded-xl border border-line px-3 text-left text-sm font-medium hover:bg-hover"
-                    >
-                        Connection health
-                        <ChevronRight size={16} className="shrink-0 text-soft" />
-                    </button>
+                    <div className="mt-1 rounded-xl border border-line">
+                        <Way label="Connection health" onClick={() => useUi.getState().set({ dialog: "health" })} />
+                    </div>
                     <SearchSetting />
                 </>
             )}
