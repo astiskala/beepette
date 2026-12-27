@@ -3,14 +3,17 @@
 import { useEffect } from "react";
 import type { Source } from "../source/source.ts";
 import { canChange, open } from "./actions.ts";
+import { bulkActions } from "./bulk.ts";
 import { chatActions } from "./chatActions.ts";
 import type { Inbox } from "./data.ts";
+import { pickedOf, startPicking, stopPicking, toggle, usePicking } from "./picking.ts";
 import { useUi } from "./state.ts";
 import { viewAt } from "./views.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { focusComposer } from "./notice.ts";
 
-const MAC = typeof navigator !== "undefined" && /\bMac/.test(navigator.userAgent);
+/** Whether this is a Mac, where Cmd does what Ctrl does elsewhere. */
+export const MAC = typeof navigator !== "undefined" && /\bMac/.test(navigator.userAgent);
 /** The name of the key that goes with a letter for a command on this computer. */
 export const MOD = MAC ? "⌘" : "Ctrl";
 
@@ -21,6 +24,8 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["1", "–", "7"], label: "Inbox, Unread, Low priority, Snoozed, Requests, Archive, Outbox" },
     { keys: ["J"], label: "Next chat" },
     { keys: ["K"], label: "Previous chat" },
+    { keys: ["X"], label: "Select chats, which E, U and M then change together", changes: true },
+    { keys: ["Shift", "↑", "↓"], label: "Select more chats, from the chat list", changes: true },
     { keys: ["E"], label: "Archive or move to inbox", changes: true },
     { keys: ["P"], label: "Pin or unpin", changes: true },
     { keys: ["U"], label: "Mark as read or unread", changes: true },
@@ -54,6 +59,19 @@ function onCommand(key: string, shift: boolean): boolean {
     return true;
 }
 
+/** Carries out a shortcut while chats are being picked, for all of them. Returns true when the key was used. */
+function onPicked(key: string, source: Source, order: Conversation[], row: string | undefined): boolean {
+    if (key === "x" && row) toggle(row);
+    else if (key === "escape") stopPicking();
+    else if (canChange(source)) {
+        const picked = pickedOf(order);
+        const action = bulkActions(source, picked).find((a) => a.key?.toLowerCase() === key);
+        if (!action) return false;
+        if (picked.length) action.run();
+    } else return false;
+    return true;
+}
+
 /** Carries out a shortcut of one letter or number. Returns true when the key was used. */
 function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation[]): boolean {
     const ui = useUi.getState();
@@ -62,17 +80,24 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
         ui.set({ view, network: undefined, label: undefined, filter: {} });
         return true;
     }
+    if (key === "?") {
+        ui.set({ dialog: "help" });
+        return true;
+    }
+    const focused = document.activeElement?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+    // The other keys are for the open chat, which isn't the one being picked.
+    if (usePicking.getState().ids) return onPicked(key, source, order, focused);
     const c = ui.selected ? inbox.byId.get(ui.selected) : undefined;
     // With no chat open, the row that has the focus is the next one.
-    const row = c ? undefined : document.activeElement?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+    const row = c ? undefined : focused;
     const i = order.findIndex((x) => x.id === (c?.id ?? row));
     const go = (next: Conversation | undefined) => next && open(source, next);
     const actions: Record<string, (() => void) | undefined> = {
         j: () => go(order[row && i >= 0 ? i : i + 1]),
         k: () => go(order[i < 0 ? 0 : i - 1]),
         d: c && (() => ui.set({ details: !ui.details })),
-        "?": () => ui.set({ dialog: "help" }),
         r: focusComposer,
+        x: canChange(source) && order.length ? () => (focused ? toggle(focused) : startPicking()) : undefined,
         ...(c && canChange(source)
             ? {
                   ...Object.fromEntries(

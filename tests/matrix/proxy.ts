@@ -28,6 +28,8 @@ export interface Proxy {
     deaf: boolean;
     /** Stops what is being sent to these chats until it is called off. */
     held: Set<string>;
+    /** Chats that can't be archived or marked as read until they are taken off. */
+    refused: Set<string>;
     /** How many of the next uploads get cut off. */
     failUploads: number;
     /** Every message request the app made, in order. */
@@ -66,6 +68,7 @@ export function startProxy(target: string, port: number): Proxy {
         failUploads: 0,
         deaf: false,
         held: new Set(),
+        refused: new Set(),
         lost: new Set(),
         unanswered: new Set(),
         sends: [],
@@ -142,7 +145,9 @@ export function startProxy(target: string, port: number): Proxy {
             proxy.uploads.push({ named: url.includes("?"), type: headers["content-type"] ?? "" });
         await release(url);
         const [, user, room] = INBOX.exec(url) ?? [];
-        if (user && room) {
+        if (user && room && proxy.refused.has(decodeURIComponent(room)))
+            answer(res, 403, { errcode: "M_FORBIDDEN", error: "No" });
+        else if (user && room) {
             await inboxState(user, room, auth, body.toString());
             answer(res, 200, {});
         } else if (fault === "too fast") answer(res, 429, { errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 300 });

@@ -12,19 +12,19 @@ import { useUi, type Target } from "./state.ts";
 import { say, withReason } from "./notice.ts";
 
 /** A change to one chat. */
-type Part = [id: string, change: Organise];
+export type Part = [id: string, change: Organise];
 
 /**
  * The changes to make for a conversation. Those to a merged chat apply to each of its members. Beeper also keeps a pin
  * on the merged chat itself.
  */
-const partsOf = (c: Conversation, what: Organise, also?: (chat: Chat) => Organise): Part[] => [
+export const partsOf = (c: Conversation, what: Organise, also?: (chat: Chat) => Organise): Part[] => [
     ...c.chats.map((chat): Part => [chat.id, { ...what, ...also?.(chat) }]),
     ...(c.merged && what.pinned !== undefined ? [[c.id, { pinned: what.pinned }] as Part] : []),
 ];
 
 /** Makes the changes. Returns those that couldn't be saved, and why the first of them couldn't. */
-async function apply(source: Source, parts: Part[]): Promise<{ failed: Part[]; why: unknown }> {
+export async function apply(source: Source, parts: Part[]): Promise<{ failed: Part[]; why: unknown }> {
     const results = await Promise.allSettled(parts.map(([id, what]) => source.organise(id, what)));
     const failed = parts.filter((_, i) => results[i]?.status === "rejected");
     return { failed, why: results.find((r) => r.status === "rejected")?.reason };
@@ -45,9 +45,14 @@ async function run(source: Source, name: string, parts: Part[], some = false): P
 
 /** Changes a conversation's settings on every chat in it. `also` adds to that for some of them. */
 function change(source: Source, c: Conversation, what: Organise, also?: (chat: Chat) => Organise): void {
+    changeParts(source, c, partsOf(c, what, also));
+}
+
+/** Makes these changes to a conversation. What failed before can no longer be tried again. */
+function changeParts(source: Source, c: Conversation, parts: Part[]): void {
     const { toast, set } = useUi.getState();
     if (toast?.again) set({ toast: undefined });
-    void run(source, c.name, partsOf(c, what, also));
+    void run(source, c.name, parts);
 }
 
 /** Whether this browser may change anything. */
@@ -56,21 +61,30 @@ export const canChange = (source: Source): boolean => source.snapshot().changes 
 /** Whether one chat of a conversation has something new, or was marked as unread. */
 const unreadIn = (chat: Chat): boolean => chat.unread > 0 || chat.markedUnread;
 
+/** What archives a chat or brings it back, and what undoes that. */
+export function archiveParts(c: Conversation, archived: boolean): { parts: Part[]; back: Part[] } {
+    // A pin would keep the chat in the inbox.
+    const pin = c.pinOrder === undefined ? {} : { pinned: !archived };
+    const pinned = c.pinOrder === undefined ? {} : { pinned: true };
+    const reads = archived && useUi.getState().readOnArchive;
+    /** Only the chats that were unread change, so that undoing it doesn't mark others. */
+    const read = (on: boolean) => (chat: Chat) => (reads && unreadIn(chat) ? { markedUnread: !on } : {});
+    return {
+        parts: partsOf(c, { archived, ...pin }, read(true)),
+        back: partsOf(c, { archived: !archived, ...pinned }, read(false)),
+    };
+}
+
 /** Archives a chat or brings it back, with a way to undo. If it was open it closes, and `next` gets the focus. */
 export function archive(source: Source, c: Conversation, next: string | undefined): void {
     const ui = useUi.getState();
     const archived = !c.archived;
-    // A pin would keep the chat in the inbox.
-    const pin = c.pinOrder === undefined ? {} : { pinned: !archived };
-    const reads = archived && ui.readOnArchive;
-    /** Only the chats that were unread change, so that undoing it doesn't mark others. */
-    const read = (on: boolean) => (chat: Chat) => (reads && unreadIn(chat) ? { markedUnread: !on } : {});
-    change(source, c, { archived, ...pin }, read(true));
+    const { parts, back } = archiveParts(c, archived);
+    changeParts(source, c, parts);
     if (ui.selected === c.id) ui.set({ selected: undefined, landing: { id: next } });
     say(archived ? `Archived ${c.name}` : `Moved ${c.name} to the inbox`, {
         undo: () => {
-            const pinned = c.pinOrder === undefined ? {} : { pinned: true };
-            change(source, c, { archived: !archived, ...pinned }, read(false));
+            changeParts(source, c, back);
             useUi.getState().set({ selected: c.id });
         },
     });

@@ -125,3 +125,19 @@ for (const colorScheme of ["light", "dark"] as const)
         await page.getByRole("button", { name: "Back to chats" }).click();
         await expect(row(page, "studio")).toBeInViewport({ ratio: 1 });
     });
+
+test("drafts can be selected like other chats, with nothing to discard by mistake", async ({ page }) => {
+    await write(page, "studio", "Half a thought");
+    await write(page, "family", "I'll bring soup");
+    await row(page, "kavya").click();
+    await showDrafts(page);
+    await page.getByRole("button", { name: "Select chats" }).click();
+    await expect(page.getByRole("button", { name: /^Discard/ })).toHaveCount(0);
+    await row(page, "studio").click();
+    await expect(row(page, "studio")).toBeChecked();
+    await expect(row(page, "family")).not.toBeChecked();
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Kavya Rao");
+    await page.getByRole("button", { name: "Stop selecting" }).click();
+    await expect(page.getByRole("button", { name: "Discard all" })).toBeVisible();
+    await expect(row(page, "studio")).toContainText("Half a thought");
+});

@@ -121,6 +121,21 @@ test("Back closes one thing at a time, and the page's own buttons leave no steps
     await expect.poll(() => steps(page)).toBe(0);
 });
 
+test("a long press leads to picking several chats, and Back ends it", async ({ page }) => {
+    await hold(chat(page, "Studio move"), menu(page));
+    await page.getByRole("menuitem", { name: "Select" }).tap();
+    await chat(page, "Kavya Rao").tap();
+    await expect(page.getByText("2 selected")).toBeVisible();
+    await expect(conversation(page)).toHaveCount(0);
+    const clean = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
+    expect((await clean.analyze()).violations).toEqual([]);
+    await expect.poll(() => steps(page)).toBe(1);
+    await back(page);
+    await expect(page.getByText("2 selected")).toHaveCount(0);
+    await expect(conversation(page)).toHaveCount(0);
+    await expect.poll(() => steps(page)).toBe(0);
+});
+
 test("Back from a message that a quote led to goes to where the person was, and then to the list", async ({ page }) => {
     await chat(page, "Nadia Haddad").tap();
     await expect(conversation(page)).toBeVisible();

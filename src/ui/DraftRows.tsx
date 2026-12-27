@@ -1,12 +1,12 @@
 /** @file The chats with a draft, as the Drafts filter lists them, and what can be done to all of them. */
 
 import { Paperclip, Trash2 } from "lucide-react";
-import { useState, type ButtonHTMLAttributes, type MouseEvent } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { networkIdOf, type Conversation } from "../domain/inbox.ts";
-import { neighbour, open } from "./actions.ts";
+import { neighbour } from "./actions.ts";
 import { ConversationFace, NetworkBadge } from "./bits.tsx";
 import { Confirm } from "./Confirm.tsx";
-import { memberName, placeName, useInbox, useSource } from "./data.ts";
+import { memberName, placeName, useInbox } from "./data.ts";
 import { countFiles, discardDrafts, useDrafted, useDraftText } from "./draftList.ts";
 import { exact, listTime } from "./format.ts";
 import { useUi } from "./state.ts";
@@ -36,17 +36,16 @@ function Destination({ c }: { c: Conversation }) {
     );
 }
 
-/** One chat with a draft: its words, where they would go and when they were last changed. The rest is for its menu. */
+/** One chat with a draft: its words, where they would go and when they were last changed. The rest is what a press and its menu do. */
 export function DraftRow({
     c,
-    pressed,
-    ...menu
+    tick,
+    ...press
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
     c: Conversation;
-    /** Whether a click only ends the long press that opened the menu. */
-    pressed: (e: MouseEvent<HTMLElement>) => boolean;
+    /** Shows whether it is picked, while chats are. */
+    tick: ReactNode;
 }) {
-    const source = useSource();
     const active = useUi((s) => s.selected === c.id);
     const at = useUi((s) => s.draftedAt[c.id]);
     const text = useDraftText(c.id);
@@ -54,13 +53,13 @@ export function DraftRow({
     const names = useUi((s) => s.attached[c.id]?.map((f) => f.info.name).join(", "));
     return (
         <button
-            {...menu}
+            {...press}
             type="button"
             data-chat={c.id}
             aria-current={active || undefined}
-            onClick={(e) => !pressed(e) && open(source, c)}
             className="flex h-19 w-full items-center gap-3.5 pick rounded-lg touch:active:bg-hover pr-11 touch:pr-13 pl-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
         >
+            {tick}
             <ConversationFace c={c} size={38} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
