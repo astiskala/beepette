@@ -1,10 +1,13 @@
 import { ProjectLinks } from "./About.tsx";
 import { KeyRound, X } from "lucide-react";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Session, Stage } from "../source/source.ts";
 import { App } from "./App.tsx";
-import { useKeptDrafts } from "./drafts.ts";
+import { unfinished, useKeptDrafts } from "./drafts.ts";
+import { Ended } from "./Ended.tsx";
 import { Modal } from "./Modal.tsx";
+import { Screen } from "./Screen.tsx";
+import { useUi } from "./state.ts";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
 
@@ -15,19 +18,6 @@ const field = (data: FormData, name: string): string => {
     return typeof value === "string" ? value : "";
 };
 const primary = "h-10 rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-60";
-
-/** The layout that every page before the chats shares. */
-function Screen({ title, children }: { title: string; children: ReactNode }) {
-    return (
-        <main className="grid h-full place-items-center overflow-y-auto bg-panel p-6">
-            <div className="w-full max-w-sm">
-                <img src="/icon.svg" alt="" width={44} height={44} />
-                <h1 className="mt-5 text-xl font-semibold">{title}</h1>
-                {children}
-            </div>
-        </main>
-    );
-}
 
 /** The page to sign in on. */
 function SignIn({ session }: { session: Session }) {
@@ -272,6 +262,7 @@ function TakeOver({ session }: { session: Session }) {
  */
 function Open({ session, stage }: { session: Session; stage: Extract<Stage, { kind: "open" }> }) {
     useKeptDrafts(session);
+    useEffect(() => session.atEnd(() => unfinished(useUi.getState())), [session]);
     return (
         <SessionContext value={session}>
             <div className="flex h-full flex-col">
@@ -313,6 +304,8 @@ export function Start({ session }: { session: Session }) {
             return <Unlock session={session} />;
         case "signed out":
             return <SignIn session={session} />;
+        case "ended":
+            return <Ended session={session} left={stage.left} />;
         case "open":
             return <Open session={session} stage={stage} />;
     }

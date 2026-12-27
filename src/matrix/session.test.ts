@@ -55,7 +55,7 @@ describe("a connection", () => {
     const who = { userId: "@me:beeper.com", deviceId: "D", accessToken: "invented", homeserver: HOME };
     it("can't change anything, or be verified, before encryption has started", async () => {
         const vault = {} as unknown as Vault;
-        const on = { verification: vi.fn(), changed: vi.fn() };
+        const on = { verification: vi.fn(), changed: vi.fn(), ended: vi.fn() };
         const connection = new Connection(HOME, who, vault, undefined, on);
         expect(connection.source.snapshot().changes).toBe("starting");
         await expect(connection.verify("key")).rejects.toThrow("Encryption is still starting.");
@@ -64,6 +64,7 @@ describe("a connection", () => {
         const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
             verification: vi.fn(),
             changed: vi.fn(),
+            ended: vi.fn(),
         });
         const { source } = connection;
         source.setChanges("on");
@@ -84,6 +85,7 @@ describe("a connection", () => {
         const connection = new Connection(HOME, who, vault as unknown as Vault, undefined, {
             verification: vi.fn(),
             changed: vi.fn(),
+            ended: vi.fn(),
         });
         const { client } = connection as unknown as { client: MatrixClient };
         vi.spyOn(client, "logout").mockResolvedValue({});
@@ -102,6 +104,7 @@ describe("a connection", () => {
         const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
             verification: vi.fn(),
             changed: vi.fn(),
+            ended: vi.fn(),
         });
         const { client, guard } = connection as unknown as { client: MatrixClient; guard: GuardState };
         connection.source.setChanges("on");
@@ -120,15 +123,39 @@ describe("a connection", () => {
         const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
             verification: vi.fn(),
             changed: vi.fn(),
+            ended: vi.fn(),
         });
         const { client, guard } = connection as unknown as { client: MatrixClient; guard: GuardState };
         client.emit(HttpApiEvent.SessionLoggedOut, new MatrixError({ errcode: "M_UNKNOWN_TOKEN" }));
         expect(guard.ended.signal.aborted).toBe(true);
     });
+    it("says once that the server ended the session, and not when the person signs out", async () => {
+        const start = (ended: () => void) =>
+            new Connection(HOME, who, {} as unknown as Vault, undefined, {
+                verification: vi.fn(),
+                changed: vi.fn(),
+                ended,
+            }) as unknown as { client: MatrixClient; signOut: () => Promise<boolean> };
+        const gone = new MatrixError({ errcode: "M_UNKNOWN_TOKEN" });
+        const removed = vi.fn();
+        const { client } = start(removed);
+        client.emit(HttpApiEvent.SessionLoggedOut, gone);
+        client.emit(HttpApiEvent.SessionLoggedOut, gone);
+        expect(removed).toHaveBeenCalledOnce();
+        const left = vi.fn();
+        const leaving = start(left);
+        vi.spyOn(leaving.client, "logout").mockImplementation(() => {
+            leaving.client.emit(HttpApiEvent.SessionLoggedOut, gone);
+            return Promise.reject(gone);
+        });
+        await leaving.signOut();
+        expect(left).not.toHaveBeenCalled();
+    });
     it("lets nothing out while the page is about to start again", () => {
         const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
             verification: vi.fn(),
             changed: vi.fn(),
+            ended: vi.fn(),
         });
         connection.source.setChanges("on");
         connection.stop();

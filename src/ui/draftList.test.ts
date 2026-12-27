@@ -4,7 +4,7 @@ import type { Conversation } from "../domain/inbox.ts";
 import { inOrder } from "../domain/filter.ts";
 import type { Message } from "../domain/types.ts";
 import { discardDrafts, draftIds } from "./draftList.ts";
-import { kept, restored } from "./drafts.ts";
+import { kept, restored, unfinished } from "./drafts.ts";
 import { useUi, type Attached } from "./state.ts";
 
 const ui = () => useUi.getState();
@@ -113,5 +113,23 @@ describe("discarding drafts", () => {
         useUi.setState({ toast: undefined });
         vi.runAllTimers();
         expect(revoke.mock.calls).toEqual([["blob:f"], ["blob:g"]]);
+    });
+});
+
+describe("what only the page holds", () => {
+    it("is every attached file and every edit that changed something", () => {
+        const message = { body: { kind: "text", text: "On Friday" } } as Message;
+        const data = new Blob(["boxes"]);
+        const attached = [{ ...file("f"), info: { name: "list.txt" }, data } as Attached];
+        const edit = (text: string) => ({ message, text, people: [] });
+        expect(
+            unfinished({
+                attached: { a: attached },
+                edits: { a: edit("On Friday"), b: edit("On Saturday"), c: edit(" ") },
+            }),
+        ).toEqual([
+            { chatId: "a", text: "", file: { name: "list.txt", data } },
+            { chatId: "b", text: "On Saturday" },
+        ]);
     });
 });
