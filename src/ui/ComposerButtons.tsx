@@ -1,3 +1,5 @@
+/** @file The buttons beside the message box that attach files and make polls. */
+
 import { ChartBar, Paperclip } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Conversation as Convo } from "../domain/inbox.ts";

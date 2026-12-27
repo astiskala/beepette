@@ -1,8 +1,8 @@
+/** @file Changes to the invented chats. Each takes what is shown and gives what to show next. */
+
 import { rearranged } from "../domain/pins.ts";
 import type { Poll } from "../domain/types.ts";
 import type { Draft, Snapshot } from "../source/source.ts";
-
-/** Changes to the invented chats. Each takes what is shown and gives what to show next. */
 
 /** Puts these pinned chats in this order. */
 export function arranged(snap: Snapshot, ids: string[]): Snapshot {

@@ -4,8 +4,9 @@ import type { Chat, ChatTimer } from "../domain/types.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { useTask } from "./useTask.ts";
 
+/** A day in seconds. */
 const DAY = 86_400;
-/** For networks that take any time. */
+/** The times to offer, in seconds, for networks that take any time. */
 const USUAL = [DAY, 7 * DAY, 90 * DAY];
 
 /** Says when messages disappear, counted from sending or from reading. */

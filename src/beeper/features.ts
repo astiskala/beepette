@@ -1,6 +1,7 @@
 import type { Capabilities, FileRule, GroupRules, MediaKind, RichTag } from "../domain/types.ts";
 import { num, obj, TIMER_TYPES, type Json } from "./formats.ts";
 
+/** Beeper's name for each kind of formatting, with ours. */
 const FORMATTING: Record<string, RichTag> = {
     bold: "b",
     italic: "i",
@@ -14,6 +15,7 @@ const FORMATTING: Record<string, RichTag> = {
     user_link: "mention",
     spoiler: "spoiler",
 };
+/** Beeper's name for each kind of file, with ours. */
 const FILES: [string, MediaKind][] = [
     ["m.image", "image"],
     ["m.sticker", "sticker"],

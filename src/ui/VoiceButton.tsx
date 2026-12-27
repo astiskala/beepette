@@ -8,7 +8,7 @@ import { omit, useUi } from "./state.ts";
 import { keepFiles } from "./tray.ts";
 import { say } from "./notice.ts";
 
-/** An hour, so that one left running can't fill the memory. */
+/** The longest recording in seconds. An hour, so that one left running can't fill the memory. */
 const LONGEST = 3600;
 
 /** Shows whole seconds elapsed while recording, then puts the clip in the tray for review. */

@@ -1,11 +1,14 @@
+/** @file The filters for the chat list, and what they are called. */
+
 import type { Filter } from "../domain/filter.ts";
 
-/** The choices in each part of the filter. An empty id leaves that part off. */
+/** The kinds of chat to choose from. An empty id leaves this part of the filter off. */
 export const WHO = [
     { id: "", label: "Any kind of chat" },
     { id: "direct", label: "Direct chats" },
     { id: "groups", label: "Groups" },
 ] as const;
+/** What to choose about the state of a chat. An empty id leaves this part of the filter off. */
 export const WHAT = [
     { id: "", label: "All chats" },
     { id: "unanswered", label: "Unanswered" },

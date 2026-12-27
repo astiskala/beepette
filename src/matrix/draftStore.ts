@@ -1,7 +1,9 @@
 import type { Drafts } from "../source/source.ts";
 import type { Vault } from "../storage/vault.ts";
 
+/** How long to wait for more typing before saving, in milliseconds. */
 const SAVE_AFTER = 400;
+/** How long to wait after a save that failed, in milliseconds. */
 const RETRY_AFTER = 2_000;
 
 /** Whether a draft holds anything worth keeping. */
@@ -10,7 +12,7 @@ const written = (d: Drafts[string] | undefined): boolean => !!d?.text || !!d?.re
 const removed = (saved: Drafts, now: Drafts): Drafts =>
     Object.fromEntries(Object.entries(saved).filter(([id, d]) => written(d) && !written(now[id])));
 
-/** Serializes encrypted draft snapshots. Only the session knows how to wait for the outbox. */
+/** Saves encrypted drafts one after another. Only the session knows how to wait for the outbox. */
 export class DraftStore {
     private onDisk: Drafts = {};
     private pending: Drafts | undefined;

@@ -1,3 +1,5 @@
+/** @file Puts times, sizes and names in words, in the person's own language and time zone. */
+
 import type { Spot } from "../domain/types.ts";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -30,7 +32,7 @@ export function dueTime(at: number): string {
     const d = -daysAgo(at);
     return d === 0 ? time.format(at) : `${d > 0 && d < 7 ? weekday.format(at) : short.format(at)}, ${time.format(at)}`;
 }
-/** Beeper keeps a reminder that is due until the person marks it done there. */
+/** Says when a reminder is. Beeper keeps one that is due until the person marks it done there. */
 export const reminderText = (at: number): string => `Reminder ${at <= Date.now() ? "due since " : ""}${dueTime(at)}`;
 /** A day in words, for the line between two days. */
 export function dayName(at: number): string {
@@ -47,6 +49,7 @@ export const minutes = (seconds: number) => {
 };
 
 const letters = new Intl.Segmenter();
+/** How many characters at the end of a file name always show. */
 const END = 12;
 
 /** A long file name in two parts. Only the first may be shortened, so the number and the type at the end stay. */
@@ -56,6 +59,6 @@ export function cutName(name: string): [start: string, end: string] {
     return [all.slice(0, -END).join(""), all.slice(-END).join("")];
 }
 
-/** A page with a map of it. */
+/** The address of a page with a map of a place. */
 export const mapOf = ({ lat, long }: Spot): string =>
     `https://www.openstreetmap.org/?mlat=${lat}&mlon=${long}#map=16/${lat}/${long}`;

@@ -1,11 +1,14 @@
-/** Reads and blanks the place in EXIF records, which every kind of picture can carry. */
+/** @file Blanks the place in EXIF records, which every kind of picture can carry. */
+
+/** Bytes that can be changed in place. */
 type Bytes = Uint8Array<ArrayBuffer>;
 
+/** The EXIF tag of the entry that points to the list with the place. */
 const GPS = 0x8825;
 /** Bytes per value for each EXIF type, starting at type 1. */
 const SIZES = [1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
 
-/** Returns whether there was a place. */
+/** Blanks the place in an EXIF record, given from its byte order mark on. Returns whether there was one. */
 export function blankPlace(tiff: Bytes): boolean {
     let found = false;
     try {

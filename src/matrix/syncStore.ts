@@ -3,10 +3,12 @@ import type { ISavedSync } from "matrix-js-sdk/lib/store/index.js";
 import type { Vault } from "../storage/vault.ts";
 import { partOf, PARTS } from "./parts.ts";
 
+/** How long to collect small changes before saving them, in milliseconds. */
 const SAVE_EVERY = 60_000;
-/** The wait after a save that failed. */
+/** The wait after a save that failed, in milliseconds. */
 const TRY_AGAIN = 15_000;
 
+/** What is saved beside the joined chats: the sync position, the account's settings, and rooms the person isn't in. */
 interface Meta {
     nextBatch: string;
     accountData: IMinimalEvent[];
@@ -75,7 +77,10 @@ export class EncryptedSyncStore extends MemoryStore {
         return this.pending && (!this.kept || this.changed.size > PARTS / 2 || Date.now() - this.savedAt > SAVE_EVERY);
     }
 
-    /** An error here would end the library's sync without a word, so it is reported and tried again instead. */
+    /**
+     * Saves what changed. An error here would end the library's sync without a word, so it is reported and tried again
+     * instead.
+     */
     override save(): Promise<void> {
         return this.writeOnce().catch(() => undefined);
     }
@@ -115,7 +120,10 @@ export class EncryptedSyncStore extends MemoryStore {
         this.failedAt = 0;
     }
 
-    /** The server's position is only ever saved with its chats, so a lost save just means a longer catch-up. */
+    /**
+     * Saves now, after any save that is under way. The server's position is only ever saved with its chats, so a lost
+     * save just means a longer catch-up.
+     */
     async flush(): Promise<void> {
         await this.saving?.catch(() => undefined);
         await this.writeOnce();

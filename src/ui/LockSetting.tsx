@@ -5,6 +5,7 @@ import { useTask } from "./useTask.ts";
 const box = "h-9 w-full rounded-lg border border-edge bg-transparent px-3";
 const quiet = "h-8 touch:h-10 rounded-lg border border-line px-3 font-medium hover:bg-hover";
 
+/** What the form is open for. */
 type Step = "set" | "change" | "remove";
 const SAVE: Record<Step, string> = { set: "Turn on the lock", change: "Change", remove: "Turn off the lock" };
 

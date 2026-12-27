@@ -31,6 +31,7 @@ import { PollView } from "./Poll.tsx";
 import { Words } from "./RichText.tsx";
 import { useUi } from "./state.ts";
 
+/** How each state of a message on its way out looks. A bad one needs the person's attention. */
 const DELIVERY: Record<Delivery, { icon: typeof Check; label: string; bad?: boolean }> = {
     waiting: { icon: Clock, label: "Waiting to send" },
     sending: { icon: Clock, label: "Sending" },
@@ -62,7 +63,7 @@ function MediaBody({ m, media }: { m: Message; media: Media }) {
     }
 }
 
-/** A map opens in a tab of its own, and only when the person asks for it. */
+/** A place in a message. Its map opens in a tab of its own, and only when the person asks for it. */
 function LocationView({ body }: { body: Extract<Body, { kind: "location" }> }) {
     // Many bridges put a link to a map in the words.
     const at = linksIn(body).length ? undefined : body.at;
@@ -192,7 +193,7 @@ function badWords(m: Message, label: string): string {
     return m.delivery === "failed" ? "Edit not sent" : "Can't tell if this edit was sent. Check in Beeper";
 }
 
-/** Having been read says more than having arrived. */
+/** How far a message got. That it was read says more than that it arrived. */
 function deliveryIn(m: Message, group: boolean): (typeof DELIVERY)[Delivery] | undefined {
     const d = m.delivery && DELIVERY[m.delivery];
     if (d?.bad || !m.seen?.length) return d;
@@ -277,6 +278,7 @@ const SenderFace = ({ row }: { row: TimelineRow }) => (
     </span>
 );
 
+/** A message, and what the row around it needs to know. */
 interface RowProps {
     row: TimelineRow;
     showSender: boolean;
@@ -305,7 +307,10 @@ function bubbleOf({ body, mine, replyTo }: Message): string {
     return body.kind === "image" || body.kind === "video" ? `${fill} p-1!` : fill;
 }
 
-/** Only the bubble sets the row for the avatar and tools. Names and receipts can wrap independently. */
+/**
+ * A message in its bubble, with what goes around it. Only the bubble sets the row for the picture and the tools, so
+ * names and receipts can wrap independently.
+ */
 function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
     const m = row.message;
     const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;

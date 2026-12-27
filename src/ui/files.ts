@@ -1,3 +1,8 @@
+/**
+ * @file Loads the files of messages, saves them, and gets the person's own ready to send. Unlocked files stay in memory
+ * only.
+ */
+
 import { useEffect, useState } from "react";
 import type { Media, Message } from "../domain/types.ts";
 import { cleaned, mayNamePlace } from "../domain/photo.ts";
@@ -7,10 +12,12 @@ import type { Attached } from "./state.ts";
 import { turns } from "./turns.ts";
 import { say, withReason, wordsOf } from "./notice.ts";
 
-/** Unlocked files stay in memory only. The oldest ones nobody shows go first once this many bytes are held. */
+/** How many bytes of files to hold. Beyond that, those that nobody shows go, the oldest first. */
 const KEEP = 200e6;
+/** How many files load at the same time. */
 const AT_ONCE = 4;
 
+/** A file that is loaded or on its way. */
 interface Held {
     url: Promise<string>;
     bytes: number;
@@ -20,6 +27,7 @@ interface Held {
     /** Stops it, until it has arrived. */
     stop: AbortController | undefined;
 }
+/** The files held now, by the part of the message they are, the one used longest ago first. */
 const held = new Map<string, Held>();
 const inTurn = turns(AT_ONCE);
 
@@ -58,7 +66,9 @@ function start(source: Source, m: Message, part: Part, limit: number | undefined
     return entry;
 }
 
-/** Nobody waits for it any more. A file that has arrived is kept for a while. */
+/**
+ * Ends one use of a file. If nobody else waits for it, it stops loading. A file that has arrived is kept for a while.
+ */
 function letGo(entry: Held, key: string): void {
     entry.users--;
     if (!entry.users && entry.stop) {
@@ -164,7 +174,9 @@ const settle = <T>(el: HTMLMediaElement | HTMLImageElement, event: string, read:
         setTimeout(() => resolve(undefined), 5000);
     });
 
-/** Big enough to look right in a chat, and small enough to load at once. */
+/**
+ * The longest side of a small picture, in pixels. Big enough to look right in a chat, and small enough to load at once.
+ */
 const SMALL = 800;
 
 /** Draws a smaller picture, which other apps show until the whole file is loaded. */
@@ -187,7 +199,7 @@ async function shrink(
     return data ? { data, width: canvas.width, height: canvas.height, bytes: data.size } : undefined;
 }
 
-/** Files this small load at once anyway. */
+/** Pictures of no more bytes than this go without a smaller one, since they load at once anyway. */
 const LIGHT = 100_000;
 
 /** Finds the size or length other apps need to lay a file out. A file that can't be read goes without. */

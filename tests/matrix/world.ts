@@ -1,3 +1,5 @@
+/** @file An invented account with bridged chats on the test server, and what its tests do as the people around it. */
+
 import { isNoise } from "../browsers.ts";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
@@ -7,6 +9,7 @@ import type { GeneratedSecretStorageKey } from "matrix-js-sdk/lib/crypto-api";
 import type { Logger } from "matrix-js-sdk/lib/logger";
 import loglevel from "loglevel";
 
+/** Does nothing, in place of the library's log. */
 const none = () => undefined;
 const quiet: Logger = { trace: none, debug: none, info: none, warn: none, error: none, getChild: () => quiet };
 
@@ -17,8 +20,10 @@ for (const l of Object.values(loglevel.getLoggers())) {
 
 /** Test rooms use event types the library has no types for. */
 type Loose = never;
+/** Parsed JSON, whose fields can hold anything. */
 type Json = Record<string, unknown>;
 
+/** The account and the people around it. Each test file makes one of its own. */
 export interface World {
     user: string;
     password: string;
@@ -31,6 +36,7 @@ export interface World {
     chats: { whatsapp: string; signal: string; basic: string; merged: string };
 }
 
+/** Registers an account and connects it, with encryption. */
 async function join(name: string, tag: string, callbacks = {}): Promise<MatrixClient> {
     const r = await fetch(`${SYNAPSE}/_matrix/client/v3/register`, {
         method: "POST",
@@ -49,13 +55,14 @@ async function join(name: string, tag: string, callbacks = {}): Promise<MatrixCl
     return client;
 }
 
+/** Starts to receive, and waits for the first sync. */
 const start = async (client: MatrixClient) => {
     const ready = new Promise((r) => client.once(sdk.ClientEvent.Sync, r));
     await client.startClient({ initialSyncLimit: 20 });
     await ready;
 };
 
-/** An account with verified keys and a backup, and a few bridged chats. Every name is invented. */
+/** Makes an account with verified keys and a backup, and a few bridged chats. Every name is invented. */
 export async function createWorld(): Promise<World> {
     const tag = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
     const secret: { key?: GeneratedSecretStorageKey } = {};
@@ -149,6 +156,7 @@ export async function createWorld(): Promise<World> {
     return world;
 }
 
+/** Waits until `get` gives something, and returns it. Throws after `ms` milliseconds. */
 export async function until<T>(what: string, get: () => T | undefined | false, ms = 15_000): Promise<T> {
     for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) {
         const value = get();
@@ -157,13 +165,17 @@ export async function until<T>(what: string, get: () => T | undefined | false, m
     throw new Error(`Timed out: ${what}`);
 }
 
+/** Sends a text message, and returns its id. */
 export async function say(client: MatrixClient, chatId: string, body: string): Promise<string> {
     const room = await until("room", () => client.getRoom(chatId) ?? undefined);
     await room.loadMembersIfNeeded();
     return (await client.sendTextMessage(chatId, body)).event_id;
 }
 
-/** The owner's other device uploads the keys to old messages some seconds after it gets them. */
+/**
+ * Waits until the backup holds this many keys. The owner's other device uploads the keys to old messages some seconds
+ * after it gets them.
+ */
 export const backedUp = async (w: World, sessions: number): Promise<void> => {
     for (let i = 0; i < 100; i++) {
         // Asked directly, because the library answers from memory.
@@ -176,7 +188,7 @@ export const backedUp = async (w: World, sessions: number): Promise<void> => {
     throw new Error("The keys were not backed up");
 };
 
-/** The bridge's report about one message. */
+/** Sends the bridge's report about one message. */
 export const report = (w: World, chatId: string, eventId: string, content: object) =>
     w.bridge.sendEvent(
         chatId,
@@ -184,6 +196,7 @@ export const report = (w: World, chatId: string, eventId: string, content: objec
         { network: "test", "m.relates_to": { rel_type: "m.reference", event_id: eventId }, ...content } as Loose,
     );
 
+/** A message as the friend's app got it. */
 export interface Received {
     id: string;
     text: unknown;
@@ -206,6 +219,7 @@ export const eventFrom = (w: World, chatId: string, ok: (e: sdk.MatrixEvent) => 
         (e) => e.getSender() === w.owner.getSafeUserId() && ok(e),
     );
 
+/** Downloads a file as it is on the server. */
 const download = async (client: MatrixClient, address: string): Promise<Uint8Array> => {
     const r = await fetch(`${SYNAPSE}/_matrix/client/v1/media/download/${address.slice("mxc://".length)}`, {
         headers: { Authorization: `Bearer ${client.getAccessToken()}` },
@@ -258,6 +272,7 @@ export async function sendFile(
     return sent.event_id;
 }
 
+/** What the account keeps about one chat, as the owner's other device sees it. */
 export const roomData = (w: World, chatId: string, type: string): Record<string, unknown> =>
     w.owner.getRoom(chatId)?.getAccountData(type)?.getContent() ?? {};
 
@@ -269,8 +284,9 @@ export async function uploadPicture(client: MatrixClient): Promise<string> {
 }
 
 /**
- * Browsers report the requests that these tests, or a reload, break off, each in its own words. Firefox blames the
- * service worker for the app's own files. A file that really can't load still fails the tests, as the app needs them all.
+ * Whether a browser only reports a request that was broken off on purpose. Tests do that, and so does a reload, and
+ * each browser has its own words for it. Firefox blames the service worker for the app's own files. A file that really
+ * can't load still fails the tests, as the app needs them all.
  */
 export const isBroken = (problem: string): boolean =>
     isNoise(problem) ||

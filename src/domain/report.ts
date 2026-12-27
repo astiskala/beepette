@@ -1,6 +1,6 @@
 import type { Chat } from "./types.ts";
 
-/** Only browser details, app status and counts. Never include chat names, ids or messages. */
+/** What the report says besides counting chats. Never add chat names, ids or messages. */
 interface Facts {
     browser: string;
     changes: string;

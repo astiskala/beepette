@@ -1,8 +1,16 @@
+/**
+ * @file Reports that something went wrong on beepette.app. A report is one word for the kind of fault, and holds
+ * nothing about the person or their account.
+ */
+
 import { fault, observeFaults, type Fault } from "../source/health.ts";
 
 declare const __REPORT_PATH__: string | null;
 
-/** Never serialize browser events, SDK errors or stack traces. Drop offline reports and bursts. */
+/**
+ * Starts reporting. It never passes on browser events, library errors or stack traces, and drops reports made offline
+ * or in bursts.
+ */
 export function monitor(): void {
     const path = __REPORT_PATH__;
     if (!path || location.origin !== "https://beepette.app") return;
@@ -31,7 +39,7 @@ export function monitor(): void {
     }, 30000);
 }
 
-/** The service worker is optional. Failing to install it should not interrupt the app. */
+/** Reports that the service worker couldn't be installed. Beepette works without it, so nobody is interrupted. */
 export function offlineFailed(): void {
     fault("service-worker");
 }

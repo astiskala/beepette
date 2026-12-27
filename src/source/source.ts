@@ -1,3 +1,8 @@
+/**
+ * @file The interface between messaging and the screen. The live source in src/matrix and the demo in src/demo both
+ * implement it, and src/ui knows nothing else about either.
+ */
+
 import type { Entry } from "../domain/search.ts";
 import type {
     Account,
@@ -126,16 +131,27 @@ export type Part = "file" | "preview" | { link: number };
 
 /** Feeds the interface. Snapshots and pages keep their identity until they change. */
 export interface Source {
+    /** Calls back after every change. Returns a way to stop. */
     subscribe(listener: () => void): () => void;
+    /** Everything the list needs, as it is now. */
     snapshot(): Snapshot;
+    /** The messages of one chat, not a merged one, that are loaded so far. */
     page(chatId: string): MessagePage;
+    /** Loads the messages before those of the page. A failure shows in the page instead of rejecting. */
     loadOlder(chatId: string): Promise<void>;
-    /** Shows at once. Rejects, and shows the old state again, if the change couldn't be saved. */
+    /**
+     * Changes a chat's settings. Shows at once. Rejects, and shows the old state again, if the change couldn't be
+     * saved.
+     */
     organise(chatId: string, change: Organise): Promise<void>;
-    /** The chat is fixed here and never changes afterwards. */
+    /**
+     * Puts a message in the queue. The chat is fixed here and never changes afterwards. Throws if nothing can be
+     * written there now, so that the draft stays.
+     */
     send(chatId: string, draft: Draft): void;
-    /** For something queued that failed or whose outcome is unknown. */
+    /** Tries a queued message again that failed or whose outcome is unknown. */
     retry(chatId: string, queuedId: string): void;
+    /** Drops a queued message, unless it is on its way. */
     discard(chatId: string, queuedId: string): void;
     /** Adds or takes back the person's own reaction. Rejects if it couldn't be saved. */
     react(chatId: string, messageId: string, key: string, on: boolean): Promise<void>;
@@ -168,7 +184,7 @@ export interface Source {
     regroup(mergedId: string, chatId: string, inside: boolean): Promise<() => Promise<void>>;
     /** Ends a merged chat. Its chats stay. Resolves with a way to make it again, which gives its new id. */
     split(mergedId: string): Promise<() => Promise<string>>;
-    /** Unlocked. */
+    /** Loads a file and unlocks it if it is encrypted. Rejects with `TooBig` if it is bigger than the limit. */
     load(message: Message, part: Part, within?: Within): Promise<Blob>;
     /** A small picture of a person or a chat, by the address the chat or person carries. */
     picture(address: string): Promise<Blob>;
@@ -206,10 +222,13 @@ export type Stage =
 
 /** Signing in and out. The demo has none. */
 export interface Session {
+    /** Calls back after every change. Returns a way to stop. */
     subscribe(listener: () => void): () => void;
+    /** What the app shows now. */
     stage(): Stage;
     /** Asks the tab that has the account to step aside. Rejects if it can't. */
     takeOver(): Promise<void>;
+    /** Signs in and opens the inbox. The password isn't kept. */
     signIn(user: string, password: string): Promise<void>;
     /** Uses the account's recovery key once. It is never stored. */
     verify(recoveryKey: string): Promise<void>;
@@ -217,10 +236,13 @@ export interface Session {
     signOut(): Promise<void>;
     /** Opens the saved data with the person's passphrase. */
     unlock(passphrase: string): Promise<void>;
+    /** Whether a passphrase protects the saved data. */
     hasLock(): boolean;
     /** Sets, changes or takes off the passphrase. */
     setLock(next: string | undefined, current?: string): Promise<void>;
+    /** Saves what it can and starts the page again, which then asks for the passphrase. */
     lockNow(): Promise<void>;
+    /** What the person was writing last time. */
     drafts(): Promise<Drafts>;
     /** Saves soon, or right away when a draft is gone. */
     saveDrafts(drafts: Drafts): void;

@@ -1,7 +1,10 @@
+/** @file Offers people while someone types an @ and a name. */
+
 import { useState, type KeyboardEvent, type RefObject } from "react";
 import { queryAt, suggest } from "../domain/mentions.ts";
 import type { Chat, Participant, Person } from "../domain/types.ts";
 
+/** The most people to offer. */
 const MOST = 6;
 /** The id of an option in the list, so that the text box can point at it. */
 export const optionId = (i: number) => `mention-${i}`;

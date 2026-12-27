@@ -1,3 +1,5 @@
+/** @file The rules of a poll: which votes count, what choosing an option does, and what can go out. */
+
 import type { Poll, PollRules } from "./types.ts";
 
 /** One person's vote, as it arrived. */

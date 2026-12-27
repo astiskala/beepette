@@ -21,7 +21,7 @@ import { addFiles } from "./tray.ts";
 import { Viewer } from "./Viewer.tsx";
 import { MenuPanel } from "./Panel.tsx";
 
-/** Files dropped anywhere on the conversation go to its composer. */
+/** Takes files dropped anywhere on the conversation, for its composer. */
 function useDrop(c: Convo) {
     const { changes } = useSnapshot();
     const editing = useUi((s) => !!s.edits[c.id]);
@@ -51,7 +51,7 @@ function useDrop(c: Convo) {
     };
 }
 
-/** The same choices as a right click in the list, for the keyboard and for touch. */
+/** The menu of the open chat. It has the same choices as a right click in the list, for the keyboard and for touch. */
 function ChatMenu({ c }: { c: Convo }) {
     const source = useSource();
     const { pinned, rest } = useList();

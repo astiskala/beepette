@@ -1,3 +1,5 @@
+/** @file The buttons beside the message box that add an emoji and send the person's location. */
+
 import { Popover } from "@base-ui/react/popover";
 import { MapPin, Smile } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
@@ -33,17 +35,19 @@ export function EmojiButton({ box }: { box: RefObject<HTMLTextAreaElement | null
     );
 }
 
+/** Where the browser says the person is. */
 interface Found {
     spot: Spot;
     /** How far off it may be, in metres. */
     within: number;
 }
 
+/** Why there is no location, by the browser's number for the error. */
 const WHY: Record<number, string> = {
     1: "Your browser didn't share your location. Allow it in its settings for this page, then try again.",
     3: "Finding your location took too long. Try again.",
 };
-/** About a metre. More digits would only pretend to be exact. */
+/** Rounds degrees to about a metre. More digits would only pretend to be exact. */
 const rounded = (degrees: number) => Number(degrees.toFixed(5));
 
 /** Asks the browser where the person is. It asks for permission itself. */
@@ -63,13 +67,14 @@ const locate = (): Promise<Found> =>
 /** Puts a distance in words. */
 const distance = (metres: number) => (metres < 1000 ? `${metres} m` : `${Math.round(metres / 1000)} km`);
 
+/** The chat that a location goes to, and what to do once it is on its way. */
 interface LocationProps {
     chat: Chat;
     place: string;
     onSent: (chat: Chat) => void;
 }
 
-/** Shows where the person is before anything is sent. */
+/** The dialog that finds out where the person is, and shows it before anything is sent. */
 function LocationDialog({ chat, place, onSent, onClose }: LocationProps & { onClose: () => void }) {
     const source = useSource();
     const [found, setFound] = useState<Found>();

@@ -1,14 +1,20 @@
+/**
+ * @file Polls as Beeper's bridges write and read them, which is the unstable form of MSC3381. Sources are listed in
+ * docs/protocol.md. Every reader treats its input as untrusted.
+ */
+
 import type { Poll } from "../domain/types.ts";
 import { num, obj, str, type Json } from "./formats.ts";
 
-/**
- * Polls as Beeper's bridges write and read them, which is the unstable form of MSC3381.
- * Sources are listed in docs/protocol.md. Every reader treats its input as untrusted.
- */
+/** The event that starts a poll. */
 export const POLL = "org.matrix.msc3381.poll.start";
+/** The event that casts a vote, or takes it back. */
 export const VOTE = "org.matrix.msc3381.poll.response";
+/** The event that ends a poll. */
 export const POLL_END = "org.matrix.msc3381.poll.end";
+/** The kind of poll that shows the count while it runs. */
 const DISCLOSED = "org.matrix.msc3381.poll.disclosed";
+/** Where polls keep plain words. */
 const TEXT = "org.matrix.msc1767.text";
 
 /** The words of a question or an option. */

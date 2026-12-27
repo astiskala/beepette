@@ -1,3 +1,5 @@
+/** @file Changes to a group that everyone in it sees, and deleting a chat. */
+
 import { DELETE_CHAT } from "../beeper/formats.ts";
 import type { GroupRules } from "../domain/types.ts";
 import type { GroupChange } from "../source/source.ts";
@@ -6,7 +8,10 @@ import { untilSeen } from "./patience.ts";
 import * as rooms from "./rooms.ts";
 import { Blocked, signal } from "./writer.ts";
 
-/** Leaving a group and deleting its messages takes some networks a while. */
+/**
+ * How long to wait for a deletion in milliseconds. Leaving a group and deleting its messages takes some networks a
+ * while.
+ */
 const PATIENCE = 45_000;
 
 /** Whether the group still allows a change, going by what the bridge says then. */

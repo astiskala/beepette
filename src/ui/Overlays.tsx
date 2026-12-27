@@ -21,6 +21,7 @@ import { useTouch } from "./touch.ts";
 /** Closes the open dialog. */
 const close = () => useUi.getState().set({ dialog: undefined });
 
+/** A line in the palette, and what choosing it does. */
 interface Item {
     id: string;
     label: string;
@@ -217,7 +218,7 @@ function Palette() {
     );
 }
 
-/** Whether a shortcut is a single letter, which can be turned off. */
+/** Whether a shortcut is a letter, a number or a question mark by itself, which can be turned off. */
 const isLetter = (keys: string[]) => /^[A-Z?1]$/.test(keys[0] ?? "");
 
 /** The list of keyboard shortcuts. */

@@ -1,3 +1,7 @@
+/**
+ * @file What the outbox keeps of a message, where its files wait, and how it shows in the chat until it has been sent.
+ */
+
 import type { Queued } from "../domain/outbox.ts";
 import type { Draft } from "../source/source.ts";
 import { peopleIn } from "../domain/mentions.ts";
@@ -41,12 +45,17 @@ const isSmall = (name: string): boolean => name.endsWith(".small");
 
 /** Where queued messages, and the files that belong to them, are kept until they have been sent. */
 export interface QueueStore {
+    /** Saves the whole queue in place of the one before. */
     saveOutbox(items: Queued[]): Promise<void>;
+    /** Saves a file under this name. */
     putFile(id: string, file: Blob): Promise<void>;
+    /** Reads a saved file. Undefined if there is none. */
     getFile(id: string): Promise<ArrayBuffer | undefined>;
+    /** Deletes a saved file. */
     dropFile(id: string): Promise<void>;
 }
 
+/** Keeps nothing. For tests that send without storage. */
 export const NOWHERE: QueueStore = {
     saveOutbox: () => Promise.resolve(),
     putFile: () => Promise.resolve(),

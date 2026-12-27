@@ -1,7 +1,12 @@
+/** @file The conversations written for the demo. The tests look for many of these names and words. */
+
 import type { Chat, Message, Route } from "../domain/types.ts";
 import { BASIC, HOUR, ME, MIN } from "./invented.ts";
 
-/** Adds one chat with these lines: who, what, and how many minutes before now. */
+/**
+ * Adds one chat with these lines: who, what, and how many minutes before the chat's last activity. That was
+ * `minutesAgo` minutes before now.
+ */
 export type Add = (
     id: string,
     name: string,

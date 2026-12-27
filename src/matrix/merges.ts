@@ -1,3 +1,8 @@
+/**
+ * @file The requests that make, change and end a merged chat, which is a Matrix room that lists its chats. The rules
+ * about when that is allowed are in merging.ts.
+ */
+
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient } from "matrix-js-sdk";
 import {
@@ -40,7 +45,10 @@ export async function during<T>(guard: GuardState, step: string, run: () => Prom
     }
 }
 
-/** Asks the server, because another app may have changed the merged chat since the last sync. */
+/**
+ * Reads a merged chat's records from the server, because another app may have changed it since the last sync. Throws if
+ * its form is unfamiliar.
+ */
 async function current(client: MatrixClient, id: string): Promise<StateRecord[]> {
     const state = (await client.roomState(id)).map((e) => ({
         type: e.type,
@@ -60,7 +68,7 @@ const childOf = (state: StateRecord[], chatId: string): Json =>
 const membersIn = (state: StateRecord[]): string[] =>
     mergedMembers(state.filter((e) => e.type === CHILD).map((e) => ({ id: e.key, content: e.content })));
 
-/** The server may return the fields in another order. */
+/** A record as text that can be compared. The server may return the fields in another order. */
 const text = (v: Json): string =>
     JSON.stringify(v, (_key, x: unknown) =>
         x && typeof x === "object" && !Array.isArray(x)
@@ -68,7 +76,10 @@ const text = (v: Json): string =>
             : x,
     );
 
-/** What a new merged chat holds. Without a name, apps call it after its first chat. Without a picture, Beeper shows initials. */
+/**
+ * The records of a new merged chat. Without a name, apps call it after its first chat. Without a picture, Beeper shows
+ * initials.
+ */
 export function describe(client: MatrixClient, name: string, chatIds: string[], picture?: string): NewRecord[] {
     if (chatIds.length < 2) throw new Blocked("Choose at least two chats to merge.");
     if (chatIds.length > MOST) throw new Blocked(`A merged chat can hold up to ${MOST} chats.`);
@@ -95,7 +106,7 @@ export async function create(client: MatrixClient, guard: GuardState, records: N
 const putChild = (client: MatrixClient, guard: GuardState, id: string, chatId: string, content: Json) =>
     during(guard, `child ${id} ${chatId}`, () => raw(client).sendStateEvent(id, CHILD, content, chatId));
 
-/** Whether one more chat still fits, or one can still go. */
+/** Throws if no more chat fits, or none can be taken out. */
 function checkSize(members: string[], adding: boolean): void {
     if (!adding && members.length < 3) throw new Blocked("A merged chat needs at least two chats. Split it instead.");
     if (adding && members.length >= MOST) throw new Blocked(`A merged chat can hold up to ${MOST} chats.`);

@@ -1,3 +1,5 @@
+/** @file Reads contact cards (vCard files), so that a chat can show who is in them. */
+
 import ICAL from "ical.js";
 
 /** Someone in a contact card. */

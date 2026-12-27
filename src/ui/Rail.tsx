@@ -7,6 +7,7 @@ import { useUi, type Theme } from "./state.ts";
 import { usePhone } from "./touch.ts";
 import { viewsFor } from "./views.ts";
 
+/** How the theme button looks for each theme, and which theme it goes to next. */
 const THEMES: Record<Theme, { next: Theme; icon: typeof Sun; label: string }> = {
     system: { next: "light", icon: Monitor, label: "Theme: same as your computer" },
     light: { next: "dark", icon: Sun, label: "Theme: light" },

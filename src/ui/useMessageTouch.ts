@@ -7,6 +7,7 @@ import { useTouch } from "./touch.ts";
 /** Two taps within this many milliseconds belong together. */
 const TWICE = 350;
 
+/** What the gestures need to know about the messages, and what they do. */
 interface Options {
     convo: string;
     /** The message at a place in the page. */

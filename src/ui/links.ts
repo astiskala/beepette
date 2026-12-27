@@ -1,6 +1,11 @@
+/** @file Finds the web addresses in plain text. */
+
 import { LinkifyIt } from "linkify-it";
 
-/** Only addresses written out in full. A guess such as "example.com" could turn ordinary words into a link. */
+/**
+ * Finds addresses, but only those written out in full. A guess such as "example.com" could turn ordinary words into a
+ * link.
+ */
 const finder = new LinkifyIt({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false })
     .add("ftp:", null)
     .add("//", null)

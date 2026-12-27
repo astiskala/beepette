@@ -18,7 +18,10 @@ import { useNow } from "./useNow.ts";
 import { rowId, useTarget } from "./useTarget.ts";
 import { MenuPanel } from "./Panel.tsx";
 
-/** A reply being written shows what it answers. The words come from the chat, and go when the message does. */
+/**
+ * Keeps the quote above a reply in step with the message it answers. The words come from the chat, and go when the
+ * message does.
+ */
 function useForgetQuote(c: Convo, messages: Message[], gone: string[]): void {
     const reply = useUi((s) => s.replies[c.id]);
     useEffect(() => {
@@ -49,6 +52,7 @@ function useWanted(all: Message[]): Message[] {
 /** Whether a message is still on its way out. */
 const isLeaving = (m: Message) => m.queuedId !== undefined || m.delivery === "sending";
 
+/** How many messages to draw at first, and how many more each time the person goes further back. */
 const WINDOW = 200;
 
 /** The way back to the end of a chat, which also says when something arrived there. */

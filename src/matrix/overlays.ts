@@ -12,7 +12,10 @@ type Overlay = Partial<Pick<Chat, "archived" | "lowPriority" | "markedUnread" | 
 export class Overlays {
     private readonly held = new Map<string, Overlay>();
 
-    /** Returns a way to end exactly this change, which says whether it still showed. */
+    /**
+     * Holds a change to a chat, on top of those already held. Returns a way to end exactly this change, which says
+     * whether it still showed.
+     */
     add(chatId: string, change: Organise, after: string | undefined): () => boolean {
         const overlay: Overlay = { ...this.held.get(chatId), ...change, after };
         if (change.markedUnread === false) Object.assign(overlay, { unread: 0, mentions: 0 });

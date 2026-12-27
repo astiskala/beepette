@@ -1,3 +1,5 @@
+/** @file The list of what can be done to a chat, which the menus, the palette, the letter keys and the swipes share. */
+
 import {
     Archive,
     ArchiveRestore,
@@ -113,7 +115,7 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
     ];
 }
 
-/** What swiping a chat each way does. */
+/** What swiping a chat to the left and to the right does. */
 export function swipeActions(source: Source, c: Conversation, order: Conversation[]) {
     const actions = chatActions(source, c, order);
     return { left: actions.find((a) => a.id === "archive"), right: actions.find((a) => a.id === "unread") };

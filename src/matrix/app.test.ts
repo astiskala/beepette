@@ -41,7 +41,7 @@ vi.mock("./session.ts", async () => {
     };
 });
 
-/** Tabs of one browser: whoever holds the lock keeps it until `leave`. */
+/** Tabs of one browser: whoever holds the lock keeps it until what it runs has ended. */
 let waiting: (() => void)[];
 let taken: boolean;
 const locks = {

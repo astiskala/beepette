@@ -1,3 +1,8 @@
+/**
+ * @file What a chat list needs to know about the newest messages: what was said last, what is unread, and what has been
+ * deleted or disappeared since.
+ */
+
 import { NotificationCountType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { moment, str, obj } from "../beeper/formats.ts";
 import { EXPIRED, previewOf } from "../domain/preview.ts";
@@ -8,7 +13,7 @@ import * as rooms from "./rooms.ts";
 import type { Latest } from "./saved.ts";
 
 const DELETED = previewOf({ body: { kind: "deleted" } } as Message, false);
-/** The longest wait a browser can time. */
+/** The longest wait a browser can time, in milliseconds. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
 /** The events in what is loaded that delete a message, by the id of that message. It may not be loaded itself. */
@@ -154,7 +159,10 @@ export class Expiry {
     }
 }
 
-/** The library leaves most loaded messages locked. The rest follow when these make the page change. */
+/**
+ * Unlocks the newest of these messages, up to `most`, because the library leaves most loaded ones locked. Older ones
+ * follow when these make the page change.
+ */
 export function unlock(client: MatrixClient, events: MatrixEvent[], most: number): void {
     for (const e of events.filter((x) => x.shouldAttemptDecryption()).slice(-most))
         void client.decryptEventIfNeeded(e).catch(() => undefined);

@@ -3,7 +3,7 @@ import type { Conversation } from "../domain/inbox.ts";
 import { membersOf, routeName, useInbox } from "./data.ts";
 import { omit, useUi } from "./state.ts";
 
-/** Which network a merged chat goes back to. Beeper's apps each keep their own too. */
+/** The choice of the network that a merged chat goes back to. Beeper's apps each keep their own too. */
 export function DefaultRoute({ c }: { c: Conversation }) {
     const { dir } = useInbox();
     const id = useId();

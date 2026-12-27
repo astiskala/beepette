@@ -1,3 +1,8 @@
+/**
+ * @file What the person can do to a chat from the list, the menus and the keyboard. It shows at once, and a message
+ * says when it fails.
+ */
+
 import type { Chat } from "../domain/types.ts";
 import { moved } from "../domain/pins.ts";
 import type { Conversation } from "../domain/inbox.ts";
@@ -6,22 +11,29 @@ import type { Organise, Source } from "../source/source.ts";
 import { useUi } from "./state.ts";
 import { say, withReason } from "./notice.ts";
 
+/** A change to one chat. */
 type Part = [id: string, change: Organise];
 
-/** Changes to a merged chat apply to each of its members. Beeper also keeps a pin on the merged chat itself. */
+/**
+ * The changes to make for a conversation. Those to a merged chat apply to each of its members. Beeper also keeps a pin
+ * on the merged chat itself.
+ */
 const partsOf = (c: Conversation, what: Organise, also?: (chat: Chat) => Organise): Part[] => [
     ...c.chats.map((chat): Part => [chat.id, { ...what, ...also?.(chat) }]),
     ...(c.merged && what.pinned !== undefined ? [[c.id, { pinned: what.pinned }] as Part] : []),
 ];
 
-/** Says which parts couldn't be saved, and why the first of them couldn't. */
+/** Makes the changes. Returns those that couldn't be saved, and why the first of them couldn't. */
 async function apply(source: Source, parts: Part[]): Promise<{ failed: Part[]; why: unknown }> {
     const results = await Promise.allSettled(parts.map(([id, what]) => source.organise(id, what)));
     const failed = parts.filter((_, i) => results[i]?.status === "rejected");
     return { failed, why: results.find((r) => r.status === "rejected")?.reason };
 }
 
-/** Tries only the parts that failed again, and only until the person changes something else. */
+/**
+ * Makes the changes, and says so if some fail. Trying again repeats only those, and is offered until the person changes
+ * something else.
+ */
 async function run(source: Source, name: string, parts: Part[], some = false): Promise<void> {
     const { failed, why } = await apply(source, parts);
     if (!failed.length) return;
@@ -85,7 +97,7 @@ export const toggleLow = (source: Source, c: Conversation): void => change(sourc
 /** Mutes a chat, or lifts that. */
 export const toggleMute = (source: Source, c: Conversation): void => change(source, c, { muted: !c.muted });
 
-/** Quiet when it fails: the chat simply stays unread. */
+/** Marks a chat as read. Quiet when it fails: the chat simply stays unread. */
 export function markRead(source: Source, c: Conversation): void {
     if (isUnread(c) && canChange(source)) void apply(source, partsOf(c, { markedUnread: false }));
 }

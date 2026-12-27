@@ -1,10 +1,15 @@
+/**
+ * @file What the page itself remembers, such as the open chat, the drafts and the settings. Only the settings are kept
+ * here for the next visit.
+ */
+
 import { create } from "zustand";
 import type { Tone } from "../domain/emoji.ts";
 import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
 import type { Media, Message, Person, Small } from "../domain/types.ts";
 
-/** The colors that the person chose, or those of their device. */
+/** The colours that the person chose, or those of their device. */
 export type Theme = "system" | "light" | "dark";
 /** What a notification may show: nothing, only who wrote, or the message too. */
 export type Alerts = "off" | "name" | "text";
@@ -20,6 +25,7 @@ export interface Attached {
     mayNamePlace?: true;
 }
 
+/** What to search messages for, and whether only in the open chat. */
 interface Search {
     query: string;
     here: boolean;
@@ -116,6 +122,7 @@ export interface UiState {
 }
 
 const KEY = "beepette-ui";
+/** The settings that stay between visits. */
 const kept = [
     "theme",
     "alerts",
@@ -149,6 +156,10 @@ function load(): Partial<UiState> {
     }
 }
 
+/**
+ * Reads the page's state in a component, and draws it again when that part changes. Elsewhere, use
+ * `useUi.getState` and `useUi.setState`.
+ */
 export const useUi = create<UiState>()((set) => ({
     selected: undefined,
     view: "inbox",

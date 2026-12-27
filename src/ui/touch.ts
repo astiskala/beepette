@@ -1,7 +1,9 @@
+/** @file Tells whether the person uses their fingers, and on how large a screen. */
+
 import { useSyncExternalStore } from "react";
 
 /**
- * The same questions as the `touch` and `phone` variants in app.css. They ask for the main way of pointing, so a laptop
+ * The same questions as the `touch:` and `phone:` variants in app.css. They ask for the main way of pointing, so a laptop
  * with a touchscreen, or a small window on a computer, stays as it is.
  */
 const TOUCH = "(pointer: coarse)";

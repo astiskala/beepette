@@ -1,3 +1,5 @@
+/** @file Moves the focus to another message when the one that had it goes away. */
+
 /** The part of the page that holds the messages. */
 const log = () => document.querySelector<HTMLElement>("[role=log]");
 /** The messages on screen, in order. */

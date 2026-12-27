@@ -1,3 +1,8 @@
+/**
+ * @file Shows the files in messages: photos, stickers, videos, sounds and anything else. It decides when each one
+ * loads.
+ */
+
 import { Download, FileText, Image as ImageIcon, Pause, Play, TriangleAlert, Video } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import type { Media, Message } from "../domain/types.ts";
@@ -7,14 +12,15 @@ import { fileSize, minutes } from "./format.ts";
 import { useUi } from "./state.ts";
 import { useSeen } from "./useSeen.ts";
 
+/** The most room a picture takes in a chat, in pixels each way. */
 const BIGGEST = 320;
 /**
- * Pictures bigger than this wait for a click, so opening a chat never pulls in something huge. Many photos don't say
- * how big they are, so one that turns out bigger on the way is stopped there.
+ * Files bigger than this many bytes wait for a click, so opening a chat never pulls in something huge. Many photos
+ * don't say how big they are, so one that turns out bigger on the way is stopped there.
  */
 const BY_ITSELF = 15e6;
 
-/** The space a picture takes is known before it loads, so nothing jumps when it does. */
+/** The size of the space for a picture. It is known before the picture loads, so nothing jumps when it does. */
 function boxOf({ width = 240, height = 180 }: Media) {
     const scale = Math.min(1, BIGGEST / width, BIGGEST / height);
     return { width: Math.max(48, width * scale), aspectRatio: `${width} / ${height}` };
@@ -30,7 +36,10 @@ const Problem = ({ text, retry }: { text: string; retry: () => void }) => (
     </span>
 );
 
-/** Not kept to the size of the picture, which may be too small to say anything in. */
+/**
+ * Takes the place of a picture or video that couldn't load. It isn't kept to the size of the picture, which may be too
+ * small to say anything in.
+ */
 const Failed = (props: { text: string; retry: () => void }) => (
     <span className="block w-60 max-w-full rounded-xl bg-[light-dark(#dfe5e9,#343c44)]">
         <Problem {...props} />
@@ -52,7 +61,7 @@ const Centre = ({ children }: { children: ReactNode }) => (
     <span className="absolute inset-0 grid place-items-center">{children}</span>
 );
 
-/** A size that turned out wrong is not repeated. */
+/** The size of a file, for its label. A size that turned out wrong is not repeated. */
 const sizeOf = ({ bytes }: Media, wrong: boolean) =>
     wrong || bytes === undefined ? ", size unknown" : `, ${fileSize(bytes)}`;
 
@@ -213,9 +222,10 @@ export function Clip({ m, media }: { m: Message; media: Media }) {
     );
 }
 
+/** The bars of a sound that came without its waveform. */
 const FLAT = Array.from({ length: 40 }, () => 0.3);
 
-/** The bars are a picture of the sound. The slider on top of them is what moves through it. */
+/** The waveform of a sound. It is only a picture. The slider on top of it is what moves through the sound. */
 function Bars({ levels, at }: { levels: number[]; at: number }) {
     const step = Math.max(1, levels.length / 40);
     const bars = Array.from({ length: Math.min(40, levels.length) }, (_, i) => levels[Math.floor(i * step)] ?? 0);

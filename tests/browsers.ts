@@ -1,3 +1,5 @@
+/** @file What differs between the browsers that the tests run in. */
+
 import type { Page } from "@playwright/test";
 
 /** Presses Cmd on a Mac and Ctrl elsewhere. Safari's engine says it is on a Mac wherever it runs. */

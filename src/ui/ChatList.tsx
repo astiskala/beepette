@@ -20,6 +20,7 @@ import { usePinDrag } from "./usePinDrag.ts";
 import { ViewSwitcher } from "./ViewSwitcher.tsx";
 import { MenuPanel } from "./Panel.tsx";
 
+/** What an empty list says: a title, and what would show there. */
 const EMPTY: Record<View, [string, string]> = {
     inbox: ["Inbox is clear", "New messages bring chats back here."],
     unread: ["You're all caught up", "Unread chats show here."],
@@ -28,6 +29,7 @@ const EMPTY: Record<View, [string, string]> = {
     requests: ["No requests", "People you haven't written with yet show here."],
     archive: ["Nothing archived", "Archived chats show here until something new arrives."],
 };
+/** The height of a row in pixels. */
 const ROW = 60;
 
 /** The menu that opens on a chat in the list with a right click or a long press. */
@@ -76,7 +78,7 @@ function Count({ c }: { c: Conversation }) {
     );
 }
 
-/** What the person set in Beeper, which can only be changed there. */
+/** When Beeper reminds the person of a chat, which can only be changed there. */
 function Marks({ c }: { c: Conversation }) {
     if (!c.remindAt) return null;
     const label = reminderText(c.remindAt);

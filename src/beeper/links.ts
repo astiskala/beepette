@@ -1,10 +1,14 @@
+/** @file Reads the previews of links that come with a message (MSC4095 under Beeper's name). */
+
 import { linksIn } from "../domain/shared.ts";
 import type { Body, LinkInfo } from "../domain/types.ts";
 import { obj, str, type Json } from "./formats.ts";
 
-/** Reads the previews of links that come with a message (MSC4095 under Beeper's name). */
+/** The most link previews to show for one message. */
 const MOST = 3;
+/** The most characters to show of a title or description. */
 const LONGEST = 300;
+/** Where a message holds its link previews. */
 const PREVIEWS = "com.beeper.linkpreviews";
 
 /** The link previews that came with a message, still unchecked. */
@@ -30,6 +34,7 @@ function addressOf(words: string): string | undefined {
     return /^https?:\/\//i.test(href) && URL.canParse(href) ? new URL(href).href : undefined;
 }
 
+/** Anything but a letter or a digit. */
 const SIGN = /[^\p{L}\p{N}]/u;
 
 /** Takes brackets and full stops off. It goes over each word once, since anyone can send a very long one. */
@@ -53,7 +58,10 @@ function addressesIn(words: string, body: Body): Set<string> {
     return new Set([...linksIn(body), ...written].flatMap((w) => (w.includes(".") ? (addressOf(w) ?? []) : [])));
 }
 
-/** Only for addresses the message itself holds. Otherwise a sender could show one site and link to another. */
+/**
+ * The link previews to show under a message. Only for addresses the message itself holds. Otherwise a sender could show
+ * one site and link to another.
+ */
 export function linkInfos(content: Json, body: Body): LinkInfo[] {
     const words = "text" in body ? (body.text ?? "") : "caption" in body ? (body.caption ?? "") : "";
     const previews = previewsOf(content);

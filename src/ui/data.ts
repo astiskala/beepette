@@ -1,3 +1,8 @@
+/**
+ * @file Gives the components what they show: the source, the conversations made from it, and the names of the places
+ * they are on.
+ */
+
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { narrow } from "../domain/filter.ts";
 import { buildConversations, listFor, networkIdOf, type Conversation, type Directory } from "../domain/inbox.ts";
@@ -8,6 +13,7 @@ import type { MessagePage, Source } from "../source/source.ts";
 import { listTime } from "./format.ts";
 import { useUi } from "./state.ts";
 
+/** Holds the source for the page. Read it with useSource. */
 export const SourceContext = createContext<Source | undefined>(undefined);
 
 /** The source that everything on the page reads from and writes to. */
@@ -26,7 +32,9 @@ export function useSnapshot() {
     );
 }
 
+/** Stands in for labels that aren't there yet. Always the same list, so that nothing is drawn again for it. */
 const NO_LABELS: Label[] = [];
+/** Stands in for reminders that aren't there yet, in the same way. */
 const NO_REMINDERS: Reminder[] = [];
 
 /** The conversations as the page shows them, with what is needed to look things up. */
@@ -34,7 +42,7 @@ export interface Inbox {
     dir: Directory;
     all: Conversation[];
     byId: Map<string, Conversation>;
-    /** Chats and networks in display order. */
+    /** The networks that have chats, in display order. */
     networks: Network[];
     /** Set in Beeper. */
     labels: Label[];
@@ -42,6 +50,7 @@ export interface Inbox {
     reminders: Map<string, number>;
 }
 
+/** Holds the conversations, so that they are worked out once. Read them with useInbox. */
 export const InboxContext = createContext<Inbox | undefined>(undefined);
 
 /** Works out the conversations from the snapshot, only when something in it changed. */
@@ -98,7 +107,10 @@ export function useList() {
     );
 }
 
-/** Pages keep their identity until they change, so comparing them is enough to return a stable list. */
+/**
+ * Reads the pages of several chats. The list it gives stays the same until one of them changes, as pages keep their
+ * identity until then.
+ */
 function pageReader(s: Source, ids: string[]): () => MessagePage[] {
     let last: MessagePage[] = [];
     return () => {
@@ -162,19 +174,25 @@ export function placesOf(c: Conversation, dir: Directory): { short: string; full
     return { short: inShort(all), full: inWords(all) };
 }
 
-/** The same for a member of a merged chat, with its own name when another member would read the same. */
+/** Where a member of a merged chat is, with its own name when another member would read the same. */
 export function memberName(chat: Chat, c: Conversation, dir: Directory): string {
     const place = placeName(chat, dir);
     return c.chats.some((x) => x.id !== chat.id && placeName(x, dir) === place) ? `${place}, ${chat.name}` : place;
 }
 
-/** The members of a merged chat by name. `chats` puts the latest first, so a message would move what is being clicked. */
+/**
+ * The members of a merged chat in order of name. In `chats` the latest comes first, so a message would move what is
+ * being clicked.
+ */
 export function membersOf(c: Conversation, dir: Directory): Chat[] {
     const name = (x: Chat) => memberName(x, c, dir);
     return c.chats.toSorted((a, b) => name(a).localeCompare(name(b)) || a.id.localeCompare(b.id));
 }
 
-/** The same where the person picks a place to send to, with when it was last used if the name still doesn't settle it. */
+/**
+ * Names a member where the person picks a place to send to. It says when it was last used if the name still doesn't
+ * settle it.
+ */
 export function routeName(chat: Chat, c: Conversation, dir: Directory): string {
     const name = memberName(chat, c, dir);
     const same = c.chats.some((x) => x.id !== chat.id && memberName(x, c, dir) === name);
@@ -182,7 +200,7 @@ export function routeName(chat: Chat, c: Conversation, dir: Directory): string {
     return chat.lastActivity ? `${name}, last used ${listTime(chat.lastActivity)}` : `${name}, not used yet`;
 }
 
-/** "WhatsApp", or "WhatsApp, Work" when the person has several accounts there. */
+/** The network that a chat is on: "WhatsApp", or "WhatsApp, Work" when the person has several accounts there. */
 export function placeName(chat: Chat, dir: Directory): string {
     const network = dir.networks.get(networkIdOf(chat, dir.accounts) ?? "");
     if (!network || chat.route.state !== "clear") return "Unknown network";

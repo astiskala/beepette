@@ -1,3 +1,5 @@
+/** @file Starts a chat with one member of a group, or finds the one there is. */
+
 import type { Room } from "matrix-js-sdk";
 import { newDirect } from "../beeper/formats.ts";
 import { directWith, personIn } from "../domain/direct.ts";
@@ -9,9 +11,12 @@ import { untilSeen } from "./patience.ts";
 import * as rooms from "./rooms.ts";
 import { Blocked, isEncrypted, UNSURE } from "./writer.ts";
 
-/** The network may have to look the person up first. */
+/** How long to wait for the new chat, in milliseconds. The network may have to look the person up first. */
 const PATIENCE = 45_000;
-/** The bridge swaps one address of a person for another this way, and goes on. */
+/**
+ * The reason for leaving that is no refusal. The bridge swaps one address of a person for another this way, and goes
+ * on.
+ */
 const REDIRECTED = /redirected/i;
 
 /** What starting a chat needs, besides the group it starts from. */
@@ -23,7 +28,10 @@ export interface Among extends At {
 /** The server part of an id. */
 const serverOf = (id: string): string => id.slice(id.indexOf(":") + 1);
 
-/** Chats show who is in them only once their members are loaded, so the likely ones are looked at first. */
+/**
+ * Finds the chat there is already with this person on this account. Chats show who is in them only once their members
+ * are loaded, so the likely ones are looked at first.
+ */
 async function existing({ client, chats }: Among, from: Chat, personId: string, name: string, here: rooms.Place) {
     const likely = chats().flatMap((c) => {
         const room = client.getRoom(c.id);
@@ -55,7 +63,10 @@ function loginsOn({ client, chats }: Among, here: rooms.Place): Set<string> {
 
 const SEVERAL = "You have more than one account on this network, so start this chat in Beeper.";
 
-/** A person who leaves again was a no. The bridge says why in a notice, and names the chat if there is one already. */
+/**
+ * Whether the network refused the new chat. A person who leaves again was a no. The bridge says why in a notice, and
+ * names the chat if there is one already.
+ */
 function turnedDown(room: Room, personId: string, chats: Chat[]): { chat?: string } | undefined {
     const member = room.getMember(personId);
     const reason: unknown = member?.events.member?.getContent().reason;
@@ -138,6 +149,6 @@ export async function startChat(at: Among, personId: string): Promise<string> {
     return found ?? id;
 }
 
-/** Shown, and recorded by the bridge on the network it was asked on. */
+/** Whether the new chat can be used: it is shown, and recorded by the bridge on the network it was asked on. */
 const isReady = (made: Room, here: rooms.Place, chats: Chat[]): boolean =>
     isSame(rooms.placeOf(made), here) && chats.some((c) => c.id === made.roomId && c.route.state === "clear");

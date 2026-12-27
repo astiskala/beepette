@@ -2,7 +2,10 @@ import type { Conversation } from "../domain/inbox.ts";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { useTask } from "./useTask.ts";
 
-/** Someone wrote for the first time. Accepting is the person's own step, since the other side may be told. */
+/**
+ * Says that a chat is a message request, with a way to accept it. That is the person's own step, since the other side
+ * may be told.
+ */
 export function RequestBar({ c }: { c: Conversation }) {
     const source = useSource();
     const { dir } = useInbox();

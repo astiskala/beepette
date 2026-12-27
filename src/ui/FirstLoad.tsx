@@ -1,3 +1,5 @@
+/** @file What shows while an account's first chats are on their way. */
+
 import { useEffect, useState } from "react";
 import { useSnapshot } from "./data.ts";
 import { minutes } from "./format.ts";

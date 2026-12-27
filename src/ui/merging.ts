@@ -1,3 +1,5 @@
+/** @file What the person can do with merged chats: make one, change it and split it, each with a way back. */
+
 import { Merge, Plus, Split, type LucideIcon } from "lucide-react";
 import { buildConversations, canMerge, type Conversation } from "../domain/inbox.ts";
 import { inShort } from "../domain/text.ts";
@@ -6,7 +8,7 @@ import { Unseen, type Source } from "../source/source.ts";
 import { useUi } from "./state.ts";
 import { say, withReason } from "./notice.ts";
 
-/** A change that Beeper took hasn't failed, even if it doesn't show yet. */
+/** Says what came of a change. One that Beeper took hasn't failed, even if it doesn't show yet. */
 const told = (e: unknown, failed: string) => (e instanceof Unseen ? e.message : withReason(failed, e));
 /** Opens a chat, or none. */
 const select = (id: string | undefined) => useUi.getState().set({ selected: id });
@@ -106,6 +108,7 @@ export function attempt(c: Conversation, change: Promise<void>): void {
     change.catch((e: unknown) => say(told(e, `Couldn't change ${c.name}.`)));
 }
 
+/** Something that can be done about merging, as a menu shows it. */
 interface Action {
     id: string;
     icon: LucideIcon;

@@ -1,3 +1,5 @@
+/** @file The geometry of a photo that is enlarged and moved. */
+
 /** A place on the screen, in pixels. */
 export interface Point {
     x: number;
@@ -7,6 +9,7 @@ export interface Point {
 export interface Zoom extends Point {
     scale: number;
 }
+/** A size in pixels. */
 interface Box {
     width: number;
     height: number;
@@ -18,7 +21,9 @@ export interface Sizes {
     picture: Box;
 }
 
+/** The whole photo, as large as its space allows. */
 export const FIT: Zoom = { scale: 1, x: 0, y: 0 };
+/** How many times a photo can be enlarged. */
 export const MOST = 8;
 
 /** Keeps a number between two others. */

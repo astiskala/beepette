@@ -1,6 +1,7 @@
+/** How long to collect changes before saving them, in milliseconds. */
 const SAVE_EVERY = 5_000;
 
-/** Save the latest chat list. A slower, older encryption must never finish last. */
+/** Saves the chat list as it changes. One save follows another, so a slower, older one never finishes last. */
 export class SnapshotWriter {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private writing = Promise.resolve();

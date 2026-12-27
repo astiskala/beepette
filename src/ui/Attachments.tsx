@@ -17,6 +17,7 @@ const FileName = ({ name }: { name: string }) => {
     );
 };
 
+/** An attached file, and how it can go to the chat it waits for. */
 interface Waiting {
     file: Attached;
     fit: Fit;

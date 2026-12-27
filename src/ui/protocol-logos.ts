@@ -26,5 +26,8 @@ const LOGOS = new Map([
     ["x", x],
 ]);
 
-/** The directory supplies a canonical name. Account identifiers can differ for the same protocol. */
+/**
+ * The logo for the name of a network, if there is one. It goes by the name, as the identifiers of accounts can differ
+ * on the same network.
+ */
 export const protocolLogo = (name?: string): string | undefined => LOGOS.get(name?.trim().toLowerCase() ?? "");

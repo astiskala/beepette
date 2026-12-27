@@ -1,3 +1,8 @@
+/**
+ * @file Builds the app: its security policy, the headers it is served with, its files for offline use, and the settings
+ * for the unit tests.
+ */
+
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -8,7 +13,10 @@ import { defineConfig } from "vitest/config";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string; repository: { url: string } };
 
-/** Source archives may have no Git history. Never turn an unchecked environment value into a link. */
+/**
+ * The commit that is being built, if it is known. Source archives may have no Git history. An environment value only
+ * counts if it looks like a commit, since it ends up in a link.
+ */
 function revision(): string | null {
     try {
         return execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
@@ -28,6 +36,7 @@ const scripts = ["script-src 'self' 'wasm-unsafe-eval'", ...(analytics ? [beacon
 
 const BEEPER = "https://matrix.beeper.com";
 const HOMESERVER = process.env.BEEPETTE_HOMESERVER ?? BEEPER;
+/** Where Beeper's server sends the app for files. */
 const BEEPER_MEDIA = [
     // Beeper's own storage account. It keeps files in several buckets there, and adds more over time.
     "https://*.63a13c95efabf27036cee0f37386b781.r2.cloudflarestorage.com",
@@ -37,6 +46,7 @@ const BEEPER_MEDIA = [
 ];
 const CONNECT = ["'self'", HOMESERVER, ...(HOMESERVER === BEEPER ? BEEPER_MEDIA : [])].join(" ");
 
+/** The content security policy, which the build writes into the page. */
 const policy = [
     "default-src 'none'",
     scripts,
@@ -62,7 +72,10 @@ const HEADERS = {
     "Permissions-Policy": "camera=(), display-capture=(), payment=(), usb=(), geolocation=(self), microphone=(self)",
 };
 
-/** Tell Cloudflare which files can outlive a deploy and which stylesheet the browser will need first. */
+/**
+ * Writes Cloudflare's file of headers: those above, which files can outlive a deploy, and which stylesheet the browser
+ * will need first.
+ */
 function assetHeaders(files: string[]): string {
     const rules = Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`);
     const transform = analytics ? "" : "no-transform, ";
@@ -89,7 +102,10 @@ function assetHeaders(files: string[]): string {
     ].join("\n");
 }
 
-/** Cache the app for offline use. Social previews and crawler instructions are only for other clients. */
+/**
+ * Gives the service worker the list of files to keep for offline use. Social previews and crawler instructions are only
+ * for other clients.
+ */
 const offline = (): Plugin => ({
     name: "offline",
     apply: "build",

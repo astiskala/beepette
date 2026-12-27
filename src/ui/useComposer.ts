@@ -13,7 +13,7 @@ import { useNow } from "./useNow.ts";
 const NO_FILES: Attached[] = [];
 const NOBODY: Person[] = [];
 
-/** Marks ** and the like around the selected words, or puts them where the cursor is. */
+/** Puts a marker such as `**` around the selected words, or twice where the cursor is. */
 function wrap(el: HTMLTextAreaElement, mark: string): void {
     const { selectionStart: from, selectionEnd: to, value } = el;
     // Typing it in keeps the browser's undo working.

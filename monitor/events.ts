@@ -1,3 +1,8 @@
+/**
+ * @file The rules of the fault monitor for beepette.app: what a report may say, how reports are counted, and when they
+ * cause an alert. Nothing here depends on Cloudflare.
+ */
+
 /** A report reduced to the words below. */
 export interface Report {
     kind: string;
@@ -33,11 +38,16 @@ export interface Counters {
     next?: number;
 }
 
+/** Parsed JSON, whose fields can hold anything. */
 type Json = Record<string, unknown>;
+/** Parsed JSON as an object, if it is one. */
 const obj = (value: unknown): Json | undefined =>
     typeof value === "object" && value !== null ? (value as Json) : undefined;
 
-// This is the entire vocabulary that can leave the request handler. Never copy a URL, error or sample.
+/**
+ * The faults that the app reports. With `directives` this is the entire vocabulary that can leave the request handler.
+ * Never copy a URL, error or sample.
+ */
 const app = new Set([
     "startup",
     "import",
@@ -50,6 +60,7 @@ const app = new Set([
     "delivery",
     "service-worker",
 ]);
+/** The parts of the content security policy that a browser can report as broken. */
 const directives = new Set([
     "script-src",
     "script-src-elem",
@@ -70,8 +81,10 @@ const directives = new Set([
     "form-action",
     "default-src",
 ]);
+/** The only site that is monitored. */
 export const origin = "https://beepette.app";
 
+/** Reduces an address that was blocked to a word for the kind of place it is. */
 function destination(value: unknown): string | null {
     if (typeof value !== "string") return null;
     if (["inline", "eval", "wasm-eval", "data", "blob", "self"].includes(value)) return value;
@@ -91,6 +104,9 @@ function destination(value: unknown): string | null {
     }
 }
 
+/**
+ * Reduces a browser's report of something blocked to the rule and the kind of place. Null if it isn't about this site.
+ */
 function csp(value: unknown): string | null {
     const item = obj(value);
     const body = obj(item?.["csp-report"] ?? (item?.type === "csp-violation" ? item.body : null));
@@ -106,6 +122,7 @@ function csp(value: unknown): string | null {
     return typeof directive === "string" && directives.has(directive) && target ? directive + "/" + target : null;
 }
 
+/** The browser with its main version, and the system, from what the browser says about itself. */
 function platform(ua: string): Pick<Report, "browser" | "os"> {
     const m = /(Edg|Firefox|Chrome|Version)\/(\d{1,3})\b/.exec(ua.replace(/^.*(?=Edg\/)/, ""));
     const browser = m ? (m[1] === "Version" ? "Safari" : m[1]) + " " + m[2] : "Other";
@@ -113,14 +130,20 @@ function platform(ua: string): Pick<Report, "browser" | "os"> {
     return { browser, os };
 }
 
-/** A burst of policy reports must leave room for application failures from the same address. */
+/**
+ * What a request counts towards when requests are limited: its address and its kind. A burst of policy reports must
+ * leave room for faults of the app from the same address.
+ */
 export function limitKey(request: Request): string {
     const path = new URL(request.url).pathname;
     const group = /^\/_reports\/app\/[a-f0-9]{8}$/.test(path) ? "app" : "csp";
     return group + ":" + (request.headers.get("cf-connecting-ip") ?? "unknown");
 }
 
-/** Limit both the bytes read and the number of distinct events a single request can generate. */
+/**
+ * Reads the reports in a request, or none if it isn't a proper one. It limits both the bytes read and the number of
+ * distinct reports in one request. Throws on a policy report that isn't JSON.
+ */
 export async function parse(request: Request): Promise<Report[]> {
     const u = new URL(request.url);
     const [, group, release] = /^\/_reports\/(app|csp)\/([a-f0-9]{8})$/.exec(u.pathname) ?? [];
@@ -154,27 +177,32 @@ export async function parse(request: Request): Promise<Report[]> {
     return keys.map((kind) => ({ kind, release, ...info }));
 }
 
+/** In milliseconds. */
 const minute = 60000;
+/** In milliseconds. */
 const day = 1440 * minute;
 
-/** The build that the site itself says it serves. Unlike a report, nobody else can write this. */
+/**
+ * The build that the site says it serves, from the headers of its page. Unlike a report, nobody else can write this.
+ */
 export function releaseOf(headers: Headers): string | undefined {
     return /\/_reports\/csp\/([a-f0-9]{8})\b/.exec(headers.get("reporting-endpoints") ?? "")?.[1];
 }
 
-/** Browsers keep earlier builds for offline use, so the last few still count. */
+/** Remembers a build that the site served. Browsers keep earlier ones for offline use, so the last few still count. */
 export function learn(state: Counters, release: string | undefined): void {
     state.releases ??= [];
     if (release && !state.releases.includes(release)) state.releases = [...state.releases, release].slice(-8);
 }
 
+/** Whether the site served this build recently. */
 export const isKnown = (state: Pick<Counters, "releases">, release: string): boolean =>
     (state.releases ?? []).includes(release);
 
 /**
- * Counts by category and build, never by visitor. A public page can't hold a secret, so anyone can forge a report.
- * Forged ones may cause an alert, but must not hide a real fault: a new build starts afresh, and a growing count
- * alerts again before the six hours are over.
+ * Counts a report, and queues an alert if there are enough. It counts by category and build, never by visitor. A public
+ * page can't hold a secret, so anyone can forge a report. Forged ones may cause an alert, but must not hide a real
+ * fault: a new build starts afresh, and a growing count alerts again before the six hours are over.
  */
 export function record(state: Counters, event: Report, now: number): void {
     const { kind, release, browser, os } = event;
@@ -211,8 +239,8 @@ export function record(state: Counters, event: Report, now: number): void {
 }
 
 /**
- * Up to 20 of these for one message. Half the places are for blocked scripts and half for the rest, and either takes
- * what the other leaves, so a flood of one kind can't crowd out the other.
+ * Picks up to 20 of these for one message. Half the places are for blocked scripts and half for the rest, and either
+ * takes what the other leaves, so a flood of one kind can't crowd out the other.
  */
 function share<T>(items: T[], text: (item: T) => string): T[] {
     const scripts = items.filter((x) => text(x).startsWith("script-src"));
@@ -222,7 +250,7 @@ function share<T>(items: T[], text: (item: T) => string): T[] {
     return [...first, ...rest.slice(0, 20 - first.length)];
 }
 
-/** The next lines to send. The others stay queued, so a flood can delay an alert but not drop it. */
+/** Takes the next lines to send off the queue. The others stay, so a flood can delay an alert but not drop it. */
 export function take(state: Counters): string[] {
     const batch = share(state.pending, (line) => line);
     const sent = new Set(batch);
@@ -230,7 +258,10 @@ export function take(state: Counters): string[] {
     return batch;
 }
 
-/** A daily summary only when there was activity. The five-minute probe detects outages and recovery. */
+/**
+ * Takes in the result of a check of the site. Two failures in a row cause an alert, and so does the recovery. The first
+ * check of a day also queues a summary of the counts since the last one, if there were any.
+ */
 export function probe(state: Counters, healthy: boolean, now: number): void {
     state.checked = now;
     const today = Math.floor(now / day);
@@ -263,7 +294,10 @@ export function probe(state: Counters, healthy: boolean, now: number): void {
     }
 }
 
-/** Only the scheduled check can renew the heartbeat. A missing first check also fails closed. */
+/**
+ * Whether the monitor works and the site is up. Only the scheduled check can renew this, and before the first one the
+ * answer is no.
+ */
 export function fresh(state: Counters | undefined, now: number): boolean {
     return state?.checked !== undefined && now - state.checked < 15 * minute && !state.down;
 }

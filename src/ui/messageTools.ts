@@ -1,3 +1,5 @@
+/** @file What the buttons, menus and gestures on a message do, and which of them it has. */
+
 import { takesReaction, type Allowed } from "../domain/allowed.ts";
 import { bare, toned } from "../domain/emoji.ts";
 import { peopleIn } from "../domain/mentions.ts";

@@ -1,3 +1,5 @@
+/** @file Narrows an open chat list to direct chats or groups, and to chats that wait for an answer or hold a draft. */
+
 import type { Conversation, ListResult } from "./inbox.ts";
 
 /** Narrows whichever list is open. The two parts work together, as in direct chats that wait for an answer. */

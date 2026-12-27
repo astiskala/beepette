@@ -1,3 +1,8 @@
+/**
+ * @file Tests the import rules in .dependency-cruiser.js on a small project that breaks them, and against
+ * docs/architecture.md.
+ */
+
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

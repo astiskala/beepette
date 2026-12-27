@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { wordsOf } from "./notice.ts";
 
-/** Runs one request at a time and keeps its error for the form. */
+/**
+ * Runs a request for a form. It says whether one is under way, for the form to wait, and keeps the error of the last
+ * one.
+ */
 export function useTask(): { busy: boolean; error: string; run: (f: () => Promise<void>) => void } {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");

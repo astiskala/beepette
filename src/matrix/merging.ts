@@ -8,6 +8,7 @@ import { untilSeen } from "./patience.ts";
 import { allMerged, mergeLimitOf } from "./rooms.ts";
 import { Blocked, refusal } from "./writer.ts";
 
+/** What merging needs from the source. */
 interface Host {
     /** Missing while this browser may not change anything. */
     client: () => MatrixClient | undefined;
@@ -130,7 +131,10 @@ export class Merging {
     }
 }
 
-/** A chat belongs to one merged chat at most, including any the plan keeps out of sight. */
+/**
+ * Throws if one of these chats is in a merged chat already. A chat belongs to one at most, including any the plan keeps
+ * out of sight.
+ */
 function checkFree(client: MatrixClient, chatIds: string[], except?: string): void {
     for (const m of allMerged(client))
         if (m.id !== except && m.chatIds.some((id) => chatIds.includes(id)))

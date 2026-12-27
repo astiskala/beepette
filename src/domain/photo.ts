@@ -1,17 +1,20 @@
+/**
+ * @file Removes where a photo or video was made, before it is sent. Cameras store the place in EXIF, and editors repeat
+ * it as text in XMP and IPTC. The picture and the rest of EXIF, such as which way is up, are untouched.
+ */
+
 import { cleanBoxes } from "./boxes.ts";
 import { cleanPng, cleanWebp } from "./chunks.ts";
 import { blankPlace } from "./exif.ts";
 
-/**
- * Blanks the place a photo or video was taken. Cameras store it in EXIF, and editors repeat it as text in XMP and
- * IPTC. The picture and the rest of EXIF, such as which way is up, are untouched.
- */
+/** Bytes that can be changed in place. */
 type Bytes = Uint8Array<ArrayBuffer>;
 
 /** The bytes of a marker that is written as text. */
 const bytes = (s: string) => new TextEncoder().encode(s);
+/** How the EXIF record of a JPEG starts. */
 const EXIF = { marker: 0xe1, name: bytes("Exif\0\0") };
-/** Only descriptions are lost with these, so they go as a whole. */
+/** How the XMP and IPTC records of a JPEG start. Only descriptions are lost with these, so they go as a whole. */
 const TEXTS = [
     { marker: 0xe1, name: bytes("http://ns.adobe.com/xap/1.0/\0") },
     { marker: 0xe1, name: bytes("http://ns.adobe.com/xmp/extension/\0") },
@@ -36,6 +39,7 @@ function cleanJpeg(photo: Bytes): Bytes {
     return changed ? copy : photo;
 }
 
+/** A file after cleaning. */
 interface Cleaned {
     data: Bytes;
     /** The place may still be in there, somewhere this can't reach. */
@@ -45,6 +49,7 @@ interface Cleaned {
 /** Wraps a cleaner that follows every part of its format, so it is never unsure. */
 const sure = (clean: (photo: Bytes) => Bytes) => (photo: Bytes) => ({ data: clean(photo), unsure: false });
 
+/** Each format that can name a place, with the bytes that give it away and where they are. */
 const KINDS: { at: number; mark: Uint8Array; clean: (photo: Bytes) => Cleaned }[] = [
     { at: 0, mark: new Uint8Array([0xff, 0xd8]), clean: sure(cleanJpeg) },
     { at: 0, mark: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), clean: sure(cleanPng) },
@@ -53,11 +58,11 @@ const KINDS: { at: number; mark: Uint8Array; clean: (photo: Bytes) => Cleaned }[
     ...["ftyp", "moov", "mdat", "wide", "free", "skip"].map((s) => ({ at: 4, mark: bytes(s), clean: cleanBoxes })),
 ];
 
-/** Recognizes a picture's format by its first bytes, whatever its name says. */
+/** Recognises a picture's format by its first bytes, whatever its name says. */
 const kindOf = (photo: Uint8Array) => KINDS.find(({ at, mark }) => mark.every((b, i) => photo[at + i] === b));
 
 /** Whether a file that starts with these 12 bytes is of a kind that can say where it was made. */
 export const mayNamePlace = (start: Uint8Array): boolean => kindOf(start) !== undefined;
 
-/** Returns the same bytes when there is nothing to remove. */
+/** Removes the place from a photo or video. Gives back the same bytes when there is nothing to remove. */
 export const cleaned = (photo: Bytes): Cleaned => kindOf(photo)?.clean(photo) ?? { data: photo, unsure: false };

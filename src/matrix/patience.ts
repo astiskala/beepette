@@ -1,6 +1,6 @@
 import { Unseen } from "../source/source.ts";
 
-/** How long to wait for a saved change to come back in a sync. */
+/** How long to wait for a saved change to come back in a sync, in milliseconds. */
 const PATIENCE = 15_000;
 
 /** Resolves once `seen` holds. Rejects if it throws, or with `Unseen` when it takes too long. */

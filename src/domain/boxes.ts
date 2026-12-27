@@ -1,12 +1,19 @@
+/**
+ * @file Finds and blanks places in files made of boxes within boxes: HEIC, AVIF, MP4 and QuickTime. Everything keeps
+ * its position in the file, so the indexes inside it stay right.
+ */
+
 import { blankPlace } from "./exif.ts";
 
-/** Files made of boxes within boxes: HEIC, AVIF, MP4 and QuickTime. Nothing in them moves, so their indexes stay right. */
+/** Bytes that can be changed in place. */
 type Bytes = Uint8Array<ArrayBuffer>;
 
+/** One box of a file: a length, a type of four letters, and what it holds. */
 interface Box {
     type: string;
-    /** Where the box, and what it holds, start. */
+    /** Where the box starts, in bytes from the start of the file. */
     at: number;
+    /** Where its contents start and end. */
     from: number;
     to: number;
 }
@@ -55,6 +62,7 @@ function described(file: DataView, list: Box): Map<number, "exif" | "text"> {
     return found;
 }
 
+/** A run of bytes in the file. */
 interface Part {
     from: number;
     length: number;

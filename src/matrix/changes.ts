@@ -5,7 +5,7 @@ import type { Message } from "../domain/types.ts";
 import { toMessage } from "./messages.ts";
 import { bridgesOf } from "./rooms.ts";
 
-/** Changes to a group that are told between its messages, such as someone joining. */
+/** A change to a group that is told between its messages, such as someone joining. */
 interface Change {
     who: string;
     what: string;
@@ -49,6 +49,7 @@ const READERS = new Map([
     ["m.room.name", nameChange],
 ]);
 
+/** Changes of one kind share a line if they are less than an hour apart, in milliseconds. */
 const HOUR = 3_600_000;
 
 /** "Dana joined", "Dana and Farid were removed". */

@@ -1,12 +1,17 @@
+/** @file Divides the width of the page between the rail, the list, the chat and its details. */
+
 import { useSyncExternalStore } from "react";
 import { useUi } from "./state.ts";
 
-/** Where the list and the chat fit side by side. The `md` classes switch at the same width. */
+/** The width in pixels from which the list and the chat fit side by side. The `md:` classes switch at the same width. */
 const SPLIT = 768;
+/** The width of the rail in pixels. */
 const RAIL = 56;
+/** The width of the details in pixels, when they are beside the chat. */
 const DETAILS = 288;
-/** The least a chat needs to show who it is with, and which account it sends from. */
+/** The least width in pixels that a chat needs to show who it is with, and which account it sends from. */
 const CHAT = 360;
+/** The width of the list in pixels: its limits, the usual one, and how far an arrow key moves it. */
 export const LIST = { min: 260, usual: 312, max: 480, step: 16 };
 
 /** How the page divides its width. */

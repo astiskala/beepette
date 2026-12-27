@@ -10,13 +10,16 @@ import { deletedIn, unlock } from "./latest.ts";
 import { typingIn, withReaders } from "./others.ts";
 import { withQueued } from "./queue.ts";
 
+/** How many messages to load, and to unlock, at a time. */
 const PAGE = 40;
 const WAITING: MessagePage = { messages: [], hasOlder: false, loading: true };
 const EMPTY: MessagePage = { messages: [], hasOlder: false, loading: false };
 
 /** What the pages need from the source. */
 interface Host {
+    /** The client, once there is one. */
     client(): MatrixClient | undefined;
+    /** Whether a chat is a group. */
     isGroup(chatId: string): boolean;
     /** Leaves out the library's own copies of messages the outbox is still showing. */
     settled: (e: MatrixEvent) => boolean;
@@ -24,7 +27,9 @@ interface Host {
     waiting(chatId: string): readonly Queued[];
     /** Looks at the chat again when the first of these moments comes. */
     watch(chatId: string, ends: (number | null | undefined)[]): void;
+    /** Works the chat out again. */
     touch(chatId: string): void;
+    /** Tells the page that something changed. */
     emit(): void;
 }
 
@@ -74,7 +79,7 @@ export class Pages {
         return page;
     }
 
-    /** Names come from the member list, which the first sync leaves out. */
+    /** Loads the members of a chat once. Names come from the member list, which the first sync leaves out. */
     private loadMembers(room: Room): void {
         if (this.members.has(room.roomId)) return;
         this.members.add(room.roomId);
@@ -84,7 +89,7 @@ export class Pages {
         );
     }
 
-    /** The page is made again when it is next shown. */
+    /** Forgets a page, because something in its chat changed. It is made again when it is next shown. */
     drop(id: string): void {
         const page = this.pages.get(id);
         if (page) this.before.set(id, page.messages);

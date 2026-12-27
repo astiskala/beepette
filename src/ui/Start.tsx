@@ -266,7 +266,10 @@ function TakeOver({ session }: { session: Session }) {
     );
 }
 
-/** Only a page that shows the chats reads or keeps drafts. */
+/**
+ * The chats, with the request to verify above them if that is needed. Only a page that shows the chats reads or keeps
+ * drafts.
+ */
 function Open({ session, stage }: { session: Session; stage: Extract<Stage, { kind: "open" }> }) {
     useKeptDrafts(session);
     return (

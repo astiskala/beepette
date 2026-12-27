@@ -110,7 +110,7 @@ export class DemoSource implements Source {
         return this.snap;
     }
 
-    /** The loaded messages of a chat, or of all the chats in a merged one. */
+    /** The loaded messages of one chat. A chat from the archive gets its history the first time. */
     page(id: string): MessagePage {
         const cached = this.pages.get(id);
         if (cached) return cached;
@@ -289,7 +289,7 @@ export class DemoSource implements Source {
         return Promise.resolve(searchIn([...this.all.values()].flat(), query, chatIds));
     }
 
-    /** There is never more to search, since every invented message is loaded. */
+    /** Finds no more to read. The demo searches the messages it has made up so far. */
     searchFurther(): Promise<boolean> {
         return Promise.resolve(false);
     }

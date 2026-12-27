@@ -4,13 +4,16 @@ import type { Chat } from "../domain/types.ts";
 import { applyEdit, isEditOf, isMessage } from "./messages.ts";
 import { createdAt } from "./rooms.ts";
 
+/** How many chats to look up at the same time. */
 const AT_ONCE = 4;
 /** How far back to look for a chat's newest message. */
 const REACH = { pages: 5, size: 50 };
 /** Stands before the event of a chat that holds more than was searched, so it may have a message after all. */
 const UNFINISHED = "?";
 
+/** What the lookups need from the source. */
 interface Host {
+    /** The client, once there is one. */
     client(): MatrixClient | undefined;
     /** Whether the chat is still shown and has no known message. */
     wanted(chatId: string): boolean;

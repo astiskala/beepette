@@ -1,3 +1,5 @@
+/** @file Mentions: who a text names, and whom to suggest while the person types an @. */
+
 import { plainText } from "./rich.ts";
 import { fold } from "./text.ts";
 import type { Participant, Person, Rich } from "./types.ts";

@@ -1,11 +1,13 @@
+/**
+ * @file Reads and writes the event formats Beeper adds to Matrix. Pure functions over plain data. Sources are listed in
+ * docs/protocol.md. Every reader treats its input as untrusted.
+ */
+
 import type { ChatTimer, Delivery, Network, Role, Route, Spot } from "../domain/types.ts";
 
 import { hueOf } from "../domain/text.ts";
 
-/**
- * Reads the event formats Beeper adds to Matrix. Pure functions over plain data.
- * Sources are listed in docs/protocol.md. Every reader treats its input as untrusted.
- */
+/** A JSON object with nothing known about its fields. */
 export type Json = Record<string, unknown>;
 
 /** Reads an unknown value as an object. Anything else counts as an empty one. */
@@ -32,7 +34,7 @@ const HOST = /^(?:\[[\da-f:.]+\]|[\w.-]+)(?::\d{1,5})?$/i;
 const isRoute = (via: unknown): boolean =>
     Array.isArray(via) && via.length > 0 && via.every((host) => typeof host === "string" && HOST.test(host));
 
-/** Only a populated routing list links the child to the merged chat. */
+/** The chats that a merged chat holds. Only a populated routing list links a child to it. */
 export const mergedMembers = (children: { id: string; content: Json }[]): string[] =>
     children.filter(({ id, content }) => id && isRoute(content.via)).map((c) => c.id);
 
@@ -166,8 +168,9 @@ export function hiddenByRule(rules: Json, places: string[], group: boolean): boo
 }
 
 /**
- * A bridge can rename itself, so ids decide whether the records agree. The accounts
- * they name must agree too. An older record may name none, but if the newest one doesn't, it is open which it is.
+ * Works out which account a chat goes through, from its bridge records with the newest first.
+ * A bridge can rename itself, so ids decide whether the records agree. The accounts they name must agree too. An older
+ * record may name none, but if the newest one doesn't, it is open which it is.
  */
 export function routeOf(records: BridgeRecord[]): Route {
     const [first] = records;
@@ -219,9 +222,13 @@ export function isArchived(
     return !unread;
 }
 
+/** The state event that holds a chat's timer for disappearing messages. */
 export const TIMER = "com.beeper.disappearing_timer";
+/** The event that asks the bridge to accept a message request. */
 export const ACCEPT = "com.beeper.accept_message_request";
+/** The event that asks the bridge to delete a chat for the person. */
 export const DELETE_CHAT = "com.beeper.delete_chat";
+/** When a timer starts to run, as Beeper writes it and as the app does. */
 export const TIMER_TYPES = { after_send: "sending", after_read: "reading" } as const;
 
 /** The record of a chat's timer. Without one, messages stay. */
@@ -243,6 +250,7 @@ export function deliveryOf(status: Json): Delivery | undefined {
     }
 }
 
+/** Networks by the start of their id or name, with the name, the two letters and the hue to show. */
 const KNOWN: [RegExp, string, string, number][] = [
     [/^whatsapp/i, "WhatsApp", "Wa", 150],
     [/^signal/i, "Signal", "Si", 262],
@@ -258,7 +266,7 @@ const KNOWN: [RegExp, string, string, number][] = [
     [/^wechat/i, "WeChat", "We", 130],
 ];
 
-/** Finds the name, short form and color to show for a network, by its id first and then its name. */
+/** Finds the name, the two letters and the hue to show for a network, by its id first and then its name. */
 export function networkFrom(id: string, name: string): Network {
     const known = KNOWN.find(([re]) => re.test(id)) ?? KNOWN.find(([re]) => re.test(name));
     if (known) return { id, name: known[1], short: known[2], hue: known[3] };
@@ -280,7 +288,10 @@ export function callIn(content: Json): { video: boolean } | undefined {
 /** The last moment a date can hold. */
 const LATEST = 8.64e15;
 
-/** Anyone can put any number in a message's time, and showing one no date can hold is an error. */
+/**
+ * A message's time, moved into the range that a date can hold. Anyone can put any number there, and showing one no date
+ * can hold is an error.
+ */
 export const moment = (ms: number): number => Math.min(LATEST, Math.max(0, ms || 0));
 
 /** `com.beeper.disappearing_timer`: the end is certain only when the time runs from sending. */

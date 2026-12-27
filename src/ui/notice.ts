@@ -1,3 +1,5 @@
+/** @file Short messages to the person, and the words for what went wrong. */
+
 import { useUi, type UiState } from "./state.ts";
 
 /** Shows a short message at the bottom, if wanted with a button to undo something or to try it again. */

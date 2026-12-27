@@ -1,3 +1,8 @@
+/**
+ * @file Decides whether something may leave now. It asks the chat itself each time, since the list on screen can lag
+ * behind, and gives the reason if it may not.
+ */
+
 import type { Room } from "matrix-js-sdk";
 import { routeOf } from "../beeper/formats.ts";
 import { allowedFor, canEdit, fitFile, takesReaction, type Allowed } from "../domain/allowed.ts";
@@ -7,11 +12,6 @@ import type { Chat, Message } from "../domain/types.ts";
 import type { Draft } from "../source/source.ts";
 import { toMessage } from "./messages.ts";
 import * as rooms from "./rooms.ts";
-
-/**
- * Decides whether something may leave now. It asks the chat itself each time, since the list on screen can lag
- * behind, and gives the reason if it may not.
- */
 
 const NOT_ALLOWED = "This chat's network doesn't allow that, or not any more.";
 const MOVED = "This chat's network or account changed. Check where it would go, then write it again.";

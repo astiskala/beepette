@@ -6,8 +6,12 @@ import { open } from "./actions.ts";
 import { useSnapshot, useSource, type Inbox } from "./data.ts";
 import { useUi } from "./state.ts";
 
-/** Long enough for a message to be decrypted, or to be read on another device. */
+/**
+ * How long to wait before a notification, in milliseconds. Long enough for a message to be decrypted, or to be read on
+ * another device.
+ */
 const PAUSE = 1200;
+/** The most notifications at once. More chats than this share one. */
 const MOST = 3;
 
 /** Shows a notification, which opens the chat when it is pressed. */
@@ -28,7 +32,10 @@ function show(title: string, body: string, tag: string, onClick: () => void): vo
 const allowed = (): boolean =>
     useUi.getState().alerts !== "off" && "Notification" in window && Notification.permission === "granted";
 
-/** Notifies about new messages while the page is open but not in front. */
+/**
+ * Notifies about new messages while the page is open but not in front. It also reports when saving fails, or when
+ * Beeper can't be reached for a while.
+ */
 export function useAlerts(inbox: Inbox): void {
     const source = useSource();
     const { status, changes } = useSnapshot();

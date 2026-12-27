@@ -1,3 +1,8 @@
+/**
+ * @file Turns the library's events into messages the app can show: their words and files, edits, replies, reactions,
+ * votes, and how far each got. Anyone can put anything in an event, so every field is checked.
+ */
+
 import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { EventStatus, EventTimeline } from "matrix-js-sdk";
 import type { MatrixEvent, Room } from "matrix-js-sdk";
@@ -14,6 +19,7 @@ import { richFrom } from "./html.ts";
 import { bridgesOf } from "./rooms.ts";
 
 const WAITING = "The key for this message hasn't reached this browser yet.";
+/** Why a message can't be read, in words for the person. */
 const REASONS: Partial<Record<DecryptionFailureCode, string>> = {
     [DecryptionFailureCode.HISTORICAL_MESSAGE_NO_KEY_BACKUP]:
         "Verify this browser with your recovery key to read older messages.",
@@ -29,14 +35,17 @@ const REASONS: Partial<Record<DecryptionFailureCode, string>> = {
 /** Whether an event is an edit of another one. */
 const isEdit = (e: MatrixEvent) => e.getRelation()?.rel_type === "m.replace";
 
-/** Only the author of a message can change it. */
+/** Whether an event is an edit of this message. Only the author of a message can change it. */
 export const isEditOf = (edit: MatrixEvent, e: MatrixEvent): boolean =>
     isEdit(edit) &&
     !edit.isRedacted() &&
     edit.getRelation()?.event_id === e.getId() &&
     edit.getSender() === e.getSender();
 
-/** Pages come newest first, so the first edit of a message is the one that counts. */
+/**
+ * Applies an edit to its message, if that is in this page. Pages come newest first, so the first edit of a message is
+ * the one that counts.
+ */
 export function applyEdit(edit: MatrixEvent, page: MatrixEvent[]): void {
     const target = page.find((e) => isEditOf(edit, e));
     if (target && !target.replacingEvent()) target.makeReplaced(edit);
@@ -66,7 +75,7 @@ export function isMessage(e: MatrixEvent): boolean {
     );
 }
 
-/** An encrypted event can turn out to be a reaction or some other signal. */
+/** Whether an unlocked event isn't a message after all. It can turn out to be a reaction or some other signal. */
 function hiddenInside(e: MatrixEvent): boolean {
     if (!e.isEncrypted() || e.isRedacted() || e.isDecryptionFailure() || e.getType() === "m.room.encrypted")
         return false;
@@ -184,7 +193,7 @@ function attachment(type: "m.image" | "m.sticker" | "m.audio" | "m.video" | "m.f
     };
 }
 
-/** An edit may leave the timer out, which doesn't make the message stay. */
+/** Whether and when a message disappears. An edit may leave the timer out, which doesn't make the message stay. */
 export const disappears = (e: MatrixEvent) =>
     disappearing(e.getOriginalContent(), moment(e.getTs())) ?? disappearing(e.getContent(), moment(e.getTs()));
 
@@ -214,7 +223,10 @@ const bridgeBots = (room: Room): string[] => bridgesOf(room).flatMap((b) => b.bo
 /** The server part of a user id. */
 const serverOf = (userId: string) => userId.slice(userId.indexOf(":"));
 
-/** A bridge names senders it has no account for. Anyone else could use that to pass for another person. */
+/**
+ * The name of a sender. A bridge names senders it has no account for. Anyone else could use that to pass for another
+ * person.
+ */
 function nameOf(room: Room, userId: string, content: Json): string {
     const claimed = str(obj(content["com.beeper.per_message_profile"]).displayname);
     // The people a bridge speaks for live on the same server as its bot.
@@ -256,7 +268,7 @@ function replyIn(room: Room, id: string, me: string): NonNullable<Message["reply
 /** How far a message got, without the reason for a problem. */
 const statusOf = (room: Room, id: string) => deliveryIn(room, id).delivery;
 
-/** A custom emoji is a picture, so its name stands in for it. */
+/** What to show for a reaction. A custom emoji is a picture, so its name stands in for it. */
 const labelOf = (key: string, event: MatrixEvent): string =>
     key.startsWith("mxc://") ? (str(event.getContent()["com.beeper.reaction.shortcode"]) ?? "custom emoji") : key;
 
@@ -337,7 +349,10 @@ export function headline(
         : { ...last, lastActivity: latest?.at ?? startedAt(room, me), preview: latest?.preview ?? "" };
 }
 
-/** Votes come after their poll, so whoever has the poll loaded has all of them. */
+/**
+ * Adds the votes to a poll, and whether it has ended. Votes come after their poll, so whoever has the poll loaded has
+ * all of them.
+ */
 function countVotes(room: Room, e: MatrixEvent, poll: Poll, me: string): Poll {
     const id = e.getId() ?? "";
     const related = (type: string) => children(room, id, "m.reference", type).filter((x) => !isGone(x));
@@ -374,14 +389,17 @@ function outcomeIn(room: Room, e: MatrixEvent): Pick<Message, "delivery" | "prob
     return deliveryIn(room, e.replacingEvent()?.getId() ?? e.getId() ?? "");
 }
 
-/** In a thread, apps point at the message before as well, for others that don't know threads. */
+/**
+ * The id of the message this one answers. In a thread, apps point at the message before as well, for others that don't
+ * know threads. Then it is the thread's first message.
+ */
 function repliedTo(e: MatrixEvent): string | undefined {
     const relation = obj(e.getWireContent()["m.relates_to"]);
     const fallback = relation.rel_type === "m.thread" && relation.is_falling_back === true;
     return (fallback ? str(relation.event_id) : undefined) ?? e.replyEventId;
 }
 
-/** `quick` skips the parts a chat list preview doesn't need. */
+/** Reads an event as a message. `quick` skips the parts a chat list preview doesn't need. */
 export function toMessage(room: Room, e: MatrixEvent, me: string, quick = false): Message {
     const id = e.getId() ?? "";
     const senderId = e.getSender() ?? "";

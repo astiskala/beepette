@@ -1,5 +1,8 @@
+/** @file What a chat holds besides words: pictures, files, links and contact cards. */
+
 import type { Body, Message, Rich, Media } from "./types.ts";
 
+/** A link, and the newest message that holds it. */
 interface SharedLink {
     href: string;
     message: Message;
@@ -13,6 +16,7 @@ export interface Shared {
     links: SharedLink[];
 }
 
+/** A web address in plain words, without the punctuation that ends the sentence. */
 const ADDRESS = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]']/gu;
 
 /** The addresses in formatted text, both written out and behind other words. */

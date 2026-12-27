@@ -1,13 +1,18 @@
 /**
- * Opens files locked with FLOE, the published format Beeper's bridges use for files they fetch from the network later.
- * The Matrix library doesn't know it yet. The browser's own AES-GCM and HMAC do the work, laid out as in
+ * @file Opens files locked with FLOE, the published format Beeper's bridges use for files they fetch from the network
+ * later. The Matrix library doesn't know it yet. The browser's own AES-GCM and HMAC do the work, laid out as in
  * https://c2sp.org/FLOE and https://github.com/matrix-org/matrix-spec-proposals/pull/4571.
  */
+
+/** The length of a segment in bytes, apart from the last one. */
 const SEGMENT = 4096;
+/** The length of the file's random start value in bytes. */
 const IV = 32;
+/** The length of the header's checksum in bytes. */
 const TAG = 32;
 /** AES-GCM-256, HKDF-Expand-SHA-384, segments of 4096 bytes and an IV of 32. Nothing else is accepted. */
 const PARAMS = Uint8Array.of(0, 0, 0, 0, 0x10, 0, 0, 0, 0, 0x20);
+/** Stands in place of the length in every segment but the last. */
 const NOT_LAST = 0xffffffff;
 /** The length, the nonce and the tag of a segment. */
 const OVERHEAD = 4 + 12 + 16;
@@ -16,6 +21,7 @@ const MOST = 2 ** 20;
 /** Segments handed to the browser at a time. */
 const BATCH = 256;
 
+/** Bytes that the browser's encryption accepts. */
 type Bytes = Uint8Array<ArrayBuffer>;
 /** The bytes of a plain text label. */
 const ascii = (s: string) => new TextEncoder().encode(s);
@@ -44,7 +50,9 @@ function same(a: Uint8Array, b: Uint8Array): boolean {
     return difference === 0;
 }
 
-/** Rejects unless every part of the file is there, in order and unchanged. The proposal leaves `aad` empty. */
+/**
+ * Decrypts a file. Rejects unless every part of it is there, in order and unchanged. The proposal leaves `aad` empty.
+ */
 export async function unlockFloe(key: Bytes, header: Bytes, body: Bytes, aad = new Uint8Array()): Promise<Bytes> {
     const iv = header.slice(PARAMS.length, PARAMS.length + IV);
     const derive = (from: Bytes, purpose: Uint8Array, length: number) =>

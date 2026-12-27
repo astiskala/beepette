@@ -1,3 +1,5 @@
+/** @file Keeps drafts between visits, along with where they go and what they answer. */
+
 import { useEffect } from "react";
 import { isEqual } from "es-toolkit";
 import type { Message } from "../domain/types.ts";
@@ -16,6 +18,7 @@ function reference(m: Message): Message {
         body: { kind: "text", text: "" },
     };
 }
+/** The parts of the page's state that drafts are made of. */
 type Writing = Pick<UiState, "drafts" | "people" | "replies" | "routes" | "held" | "preferred">;
 
 /** What is worth keeping. Files, and edits of sent messages, last until the page closes. */

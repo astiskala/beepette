@@ -10,6 +10,7 @@ import { SignOut } from "./SignOut.tsx";
 import { useUi, type Alerts, type UiState } from "./state.ts";
 import { usePhone, useTouch } from "./touch.ts";
 
+/** The choices for notifications, in the order they are offered. */
 const ALERTS: [Alerts, string][] = [
     ["off", "Off"],
     ["name", "Who wrote"],
@@ -42,6 +43,7 @@ function Line({ label, note, children }: { label: string; note?: string; childre
     );
 }
 
+/** The settings that are only on or off. */
 type Switch = { [K in keyof UiState]: UiState[K] extends boolean ? K : never }[keyof UiState];
 
 /** A setting that is on or off. */
@@ -108,13 +110,14 @@ function Notifications() {
     );
 }
 
+/** The widths offered for the chat list, in pixels. */
 const WIDTHS: [number, string][] = [
     [LIST.min, "Narrow"],
     [LIST.usual, "Normal"],
     [400, "Wide"],
 ];
 
-/** The same as dragging the line beside the list, for people who can't drag. */
+/** The choice of the chat list's width, for people who can't drag the line beside it. */
 function ListWidth() {
     const wanted = useUi((s) => s.listWidth);
     const set = useUi((s) => s.set);

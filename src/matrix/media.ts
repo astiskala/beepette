@@ -1,3 +1,5 @@
+/** @file Downloads, unlocks, locks and uploads the files of messages, and writes the content that points to them. */
+
 import type { Check, GuardState } from "./guard.ts";
 import { Attachment, EncryptedAttachment } from "@matrix-org/matrix-sdk-crypto-wasm";
 import * as sdk from "matrix-js-sdk";
@@ -8,13 +10,13 @@ import type { Media, Small } from "../domain/types.ts";
 import { TooBig, type Part, type Within } from "../source/source.ts";
 import { unlockFloe } from "./floe.ts";
 
-/** Long enough for a big file on a slow connection. */
+/** How long a download or an upload may take, in milliseconds. Long enough for a big file on a slow connection. */
 const LIMIT = 15 * 60_000;
 
 /** Types the page may show. A file that claims to be a page or a script stays a plain download. */
 const SHOWN = /^(?:image\/(?:jpeg|png|gif|webp|avif|bmp)|(?:audio|video)\/[\w.+-]+)$/;
 
-/** The library's own words name an address, which says nothing to a person. */
+/** Puts a failed download into words. The library's own name an address, which says nothing to a person. */
 function explain(e: unknown): Error {
     if (!(e instanceof sdk.MatrixError))
         return new Error("Couldn't get this file. Check your connection, then try again.");
@@ -25,7 +27,10 @@ function explain(e: unknown): Error {
     );
 }
 
-/** Counts what really arrives, because the size a message or a server names can be wrong or missing. */
+/**
+ * Reads a download into memory, up to a limit in bytes. It counts what really arrives, because the size a message or a
+ * server names can be wrong or missing.
+ */
 async function take(response: Response, limit: number): Promise<Blob> {
     const parts: Uint8Array<ArrayBuffer>[] = [];
     const reader = response.body?.getReader();
@@ -42,7 +47,7 @@ async function take(response: Response, limit: number): Promise<Blob> {
     return new Blob(parts);
 }
 
-/** The library only hands over a file once all of it is in memory, so this reads the answer itself. */
+/** Requests a file and reads it as it arrives. The library only hands over a file once all of it is in memory. */
 async function fetchFile(client: MatrixClient, path: string, { limit = Infinity, signal }: Within): Promise<Blob> {
     const response = await client.http.fetch(client.http.getUrl(path, undefined, "/_matrix/client/v1"), {
         headers: { Authorization: `Bearer ${client.getAccessToken() ?? ""}` },
@@ -78,7 +83,10 @@ function bytesOf(base64: unknown): Uint8Array<ArrayBuffer> {
     }
 }
 
-/** Every part of these files carries its own check, so the hash may be missing. One that is there must be right. */
+/**
+ * Fetches and unlocks a FLOE file. Every part of these files carries its own check, so the hash may be missing. One
+ * that is there must be right.
+ */
 async function loadFloe(client: MatrixClient, file: Json, within?: Within): Promise<Uint8Array<ArrayBuffer>> {
     const [key, header] = [bytesOf(file.floe_key), bytesOf(file.floe_header)];
     const hash = obj(file.hashes).sha256;
@@ -164,8 +172,9 @@ export async function upload(
     return { file: { ...keys, url } };
 }
 
+/** The message type for each kind of file. Anything but a sticker is an ordinary message. */
 const TYPES = { image: "m.image", video: "m.video", audio: "m.audio", voice: "m.audio", file: "m.file" } as const;
-/** A sticker is an event type of its own, so nothing in it says what kind of message it is. */
+/** The event type of a sticker, which isn't an ordinary message like other files. */
 export const STICKER = "m.sticker";
 
 /** The message that carries an uploaded file. The body is the caption, or the name when there is none. */

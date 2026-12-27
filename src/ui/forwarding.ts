@@ -1,3 +1,5 @@
+/** @file Forwards a message, by putting a copy of it in the composer of another chat. */
+
 import type { Conversation } from "../domain/inbox.ts";
 import { toMarkers } from "../domain/rich.ts";
 import type { Media, Message } from "../domain/types.ts";

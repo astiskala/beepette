@@ -1,10 +1,13 @@
+/**
+ * @file Formatted text: reads it from the markers people type, and writes it as HTML, plain words or markers again.
+ * Reading is deliberately cautious: a marker counts only at the edge of a word, and a list needs two lines, so ordinary
+ * text and arithmetic stay as written.
+ */
+
 import { escapeRegExp } from "es-toolkit";
 import type { Person, Rich, RichTag } from "./types.ts";
 
-/**
- * Reads the few markers people type for formatting, such as **bold**. It is deliberately cautious: a marker counts
- * only at the edge of a word, and a list needs two lines, so ordinary text and arithmetic stay as written.
- */
+/** Markers within a line, with the formatting each stands for. The first that matches at a place wins. */
 const INLINE: [RegExp, RichTag | "link" | "url"][] = [
     [/`([^`\n]+)`/u, "code"],
     [/\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)/u, "link"],
@@ -16,6 +19,7 @@ const INLINE: [RegExp, RichTag | "link" | "url"][] = [
     [/(?<![\p{L}\p{N}\\/_])_(?=[^\s_])([^_\n]+)(?<=[^\s_])_(?![\p{L}\p{N}\\/_])/u, "i"],
 ];
 
+/** Which formatting the network takes, and whom the text may mention. */
 interface Allows {
     (tag: RichTag): boolean;
     people: { person: Person; test: RegExp }[];
@@ -66,6 +70,7 @@ function inline(text: string, allows: Allows): Rich[] {
 const joined = (lines: string[], allows: Allows): Rich[] =>
     lines.flatMap((l, i): Rich[] => [...(i ? [{ tag: "br" as const, children: [] }] : []), ...inline(l, allows)]);
 
+/** Formatting that takes up whole lines. */
 interface Block {
     tag: RichTag;
     test: RegExp;
@@ -75,6 +80,7 @@ interface Block {
 /** Formats each line as an item of a list. */
 const items = (lines: string[], allows: Allows): Rich[] =>
     lines.map((l) => ({ tag: "li" as const, children: inline(l, allows) }));
+/** The kinds of block people can type, apart from code between ``` lines. */
 const BLOCKS: Block[] = [
     { tag: "quote", test: /^> ?(.*)$/, least: 1, children: joined },
     { tag: "ul", test: /^[-*] (.+)$/, least: 2, children: items },
@@ -90,7 +96,10 @@ function runAt(lines: string[], i: number, b: Block): string[] {
     return run.length >= b.least ? run : [];
 }
 
-/** Returns undefined when nothing in the text is formatting, so it can go out as plain text. */
+/**
+ * Reads the formatting in a typed text, as far as the network allows it. Returns undefined when nothing in it is
+ * formatting, so it can go out as plain text.
+ */
 export function parseMarkers(
     text: string,
     allowed: readonly RichTag[] | undefined,
@@ -133,9 +142,10 @@ export const isPlain = (nodes: Rich[]): boolean =>
 /** Makes text safe to put in HTML. */
 const escape = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+/** The HTML element for formatting that goes by another name here. */
 const HTML: Partial<Record<RichTag, string>> = { b: "strong", i: "em", s: "del", quote: "blockquote" };
 
-/** Only for text the person wrote here, on its way out. */
+/** Writes formatted text as HTML. Only for text the person wrote here, on its way out. */
 export function toHtml(nodes: Rich[]): string {
     return nodes
         .map((n) => {
@@ -151,6 +161,7 @@ export function toHtml(nodes: Rich[]): string {
         .join("");
 }
 
+/** Formatting that starts on a line of its own. */
 const BLOCK = new Set<RichTag>(["p", "h", "pre", "quote", "ul", "ol", "li", "hr"]);
 
 /** Writes formatted text out as a string, numbering list items and keeping blocks on lines of their own. */
@@ -182,6 +193,7 @@ const holdsSpoiler = (nodes: Rich[]): boolean =>
 export const openText = (text: string, rich: Rich[] | undefined): string =>
     rich && holdsSpoiler(rich) ? plainText(rich, "(spoiler)") : text;
 
+/** The marker to put on both sides of the words. */
 const MARK: Partial<Record<RichTag, string>> = { b: "**", i: "*", s: "~~", code: "`", spoiler: "||" };
 
 /** Turns formatted text back into what a person would type, so editing keeps the formatting. */

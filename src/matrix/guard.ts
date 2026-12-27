@@ -1,10 +1,16 @@
+/**
+ * @file Every request the Matrix library makes passes through `decide`. Reading is allowed, but a change that isn't
+ * listed here never leaves the browser. Each rule needs a source and a row under "Permitted requests" in
+ * docs/protocol.md.
+ */
+
 import type { ACCEPT, DELETE_CHAT } from "../beeper/formats.ts";
 import type { POLL, VOTE } from "../beeper/polls.ts";
 
-/** Every request the Matrix library makes passes through `decide`. Anything not listed here never leaves the browser. */
+/** Whether a request may leave, or why not. */
 export type Decision = { allow: true } | { allow: false; reason: string };
 
-/** A message, reaction or vote that is on its way now. */
+/** Something that is on its way into a chat now: a message, a reaction, a vote, or a request to its bridge. */
 export interface Sending {
     chatId: string;
     type:
@@ -63,24 +69,39 @@ export const newGuard = (): GuardState => ({
     ended: new AbortController(),
 });
 
-/** How long the first sync may take. The server can go quiet for minutes while it gathers a big account. */
+/**
+ * How long the first sync may take, in milliseconds. The server can go quiet for minutes while it gathers a big
+ * account.
+ */
 const FIRST_SYNC = 10 * 60_000;
 
+/**
+ * An address of the client API, with what comes after its version. The inbox that Beeper added keeps its prefix, so
+ * that rules can name it.
+ */
 const CLIENT = /^\/_matrix\/client\/(?:r0|v1|v3|unstable(?:\/(?!com\.beeper\.inbox)[^/]+)?)(\/.*)$/;
+/** Deleting an event, whose id is captured. */
 const REDACT = /^\/rooms\/[^/]+\/redact\/([^/]+)\/[^/]+$/;
-/** Reading a file, and adding one. */
+/** Downloading a file. */
 const DOWNLOAD = /^\/_matrix\/client\/v1\/media\/download\/[^/]+\/[^/]+$/;
+/** Uploading a file. */
 const UPLOAD = "/_matrix/media/v3/upload";
+/** Linking a chat to a merged one, or unlinking it. Captures the ids of both rooms. */
 const CHILD = /^\/rooms\/([^/]+)\/state\/m\.space\.child\/([^/]+)$/;
+/** Leaving a room, or forgetting it. Captures its id and which of the two. */
 const LEAVE = /^\/rooms\/([^/]+)\/(leave|forget)$/;
+/** Changing a setting of a chat, or who is in it. Captures the chat, and the setting or the person. */
 const SETTING =
     /^\/rooms\/([^/]+)\/state\/(?:(com\.beeper\.disappearing_timer|m\.room\.name|m\.room\.topic)|(m\.room\.member)\/([^/]+))$/;
+/** Telling a chat that the person is typing. Captures its id. */
 const TYPING = /^\/rooms\/([^/]+)\/typing\/[^/]+$/;
+/** Sending an event. Captures the chat, the type and the transaction id. */
 const SEND = /^\/rooms\/([^/]+)\/send\/([^/]+)\/([^/]+)$/;
 
 /** To-device traffic the encryption library needs. None of it is visible in a chat. */
 const TO_DEVICE = ["m.room.encrypted", "m.secret.request", "m.room_key_request", "m.dummy"];
 
+/** Allowed from the start, because signing in and encryption need them. */
 const POST_ALLOWED = [
     /^\/login$/, // sign in
     /^\/logout$/, // sign out this device
@@ -139,7 +160,7 @@ const changes = (method: string, rest: string, state: GuardState, body: unknown)
     starts(method, rest, state, body) ||
     state.merging.has(mergeStep(method, rest) ?? "");
 
-/** A new room that invites the one person who was asked for, and does nothing else. */
+/** Whether a request makes a new room that invites the one person who was asked for, and does nothing else. */
 function starts(method: string, rest: string, state: GuardState, body: unknown): boolean {
     if (method !== "POST" || rest !== "/createRoom" || !state.starting.size || typeof body !== "string") return false;
     const room = JSON.parse(body) as { invite?: unknown[] };

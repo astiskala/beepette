@@ -1,3 +1,5 @@
+/** @file Reactions by touch, where there are no buttons beside a message. */
+
 import { Menu } from "@base-ui/react/menu";
 import { Plus } from "lucide-react";
 import { bare, QUICK, toned } from "../domain/emoji.ts";
@@ -11,7 +13,7 @@ import { useUi } from "./state.ts";
 /** What a message's network accepts as a reaction. Nothing means anything goes. */
 const useAccepted = (m: Message) => useSnapshot().chats.find((c) => c.id === m.chatId)?.capabilities.reactions;
 
-/** The usual reactions at the top of a message's menu. By touch there are no buttons beside the message. */
+/** The usual reactions at the top of a message's menu, with a way to all the others. */
 export function QuickReactions({ m }: { m: Message }) {
     const source = useSource();
     const only = useAccepted(m);

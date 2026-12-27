@@ -1,3 +1,8 @@
+/**
+ * @file The search index together with its encrypted copy in storage. It runs in a worker, which the page reaches
+ * through remoteDesk.ts.
+ */
+
 import { SearchIndex, type Edit, type Entry } from "../domain/search.ts";
 import type { Records } from "../storage/vault.ts";
 import { partOf, PARTS } from "./parts.ts";
@@ -34,13 +39,17 @@ export interface Results {
 export interface SearchDesk {
     /** Loads what was saved. Changes and searches may come before it is done. */
     open(): Promise<Record<string, Depth>>;
+    /** Takes in what happened to messages. Saved a little later. */
     change(change: Change): void;
+    /** Searches the messages of these chats, or of all of them. */
     find(query: string, chatIds?: string[]): Promise<Results>;
+    /** Saves now, after any save that is under way. */
     flush(): Promise<void>;
     /** Saves and lets go of the storage. */
     close(): Promise<void>;
 }
 
+/** How long to collect changes before saving them, in milliseconds. */
 const SAVE_EVERY = 10_000;
 const DEPTH = "index depth";
 const EDITS = "index edits";

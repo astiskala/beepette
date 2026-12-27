@@ -1,7 +1,12 @@
+/**
+ * @file Runs the browser tests with invented chats against the built app, so the content security policy is tested too.
+ */
+
 import { defineConfig, type PlaywrightTestConfig } from "@playwright/test";
 import { DEMO, demoServers } from "./tests/servers.ts";
 
 const { CHROME_PATH, FIREFOX_PATH, WEBKIT_PATH } = process.env;
+/** Names the browser to run, if one was given. */
 const at = (executablePath: string | undefined) => (executablePath ? { executablePath } : {});
 
 /**
@@ -12,7 +17,7 @@ const ahead = 12 - new Date().getUTCHours();
 // Firefox doesn't know `Etc/GMT+0`.
 const timezoneId = ahead ? `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}` : "UTC";
 
-/** Runs against the built app, so the content security policy is tested too. */
+/** The browsers to test in. */
 const projects: NonNullable<PlaywrightTestConfig["projects"]> = [
     {
         name: "chrome",

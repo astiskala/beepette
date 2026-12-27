@@ -1,3 +1,5 @@
+/** @file Polls: how they look in a chat, how to vote, and the dialog that makes one. */
+
 import { Check, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { choose, pollProblem } from "../domain/polls.ts";
@@ -35,6 +37,7 @@ function Option({ o, poll, disabled, onChoose }: OptionProps) {
     );
 }
 
+/** One answer of a poll, and what to do when it is chosen. */
 interface OptionProps {
     o: PollOption;
     poll: Poll;
@@ -84,7 +87,7 @@ export function PollView({ m, poll, can }: { m: Message; poll: Poll; can: boolea
 const field =
     "h-9 w-full min-w-0 shrink rounded-lg border border-edge bg-transparent px-3 text-sm placeholder:text-soft";
 
-/** Asks for a poll's question and options, and sends it to the chat it names. */
+/** The chat that a poll goes to, and what to do once it is on its way. */
 interface DialogProps {
     chat: Chat;
     place: string;
@@ -92,7 +95,7 @@ interface DialogProps {
     onClose: () => void;
 }
 
-/** The dialog to write a poll, within what the network allows. */
+/** The dialog that asks for a poll's question and options, within what the network allows, and sends it. */
 export function PollDialog({ chat, place, onSent, onClose }: DialogProps) {
     const source = useSource();
     const rules = chat.capabilities.polls ?? {};

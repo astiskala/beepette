@@ -1,3 +1,5 @@
+/** @file What the person can do to a message: the bar beside it and its menu. */
+
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { Copy, CornerUpLeft, Download, Ellipsis, Eye, Forward, Pencil, SmilePlus, Trash2 } from "lucide-react";
@@ -15,7 +17,7 @@ import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
 import { MenuPanel, PopoverPanel } from "./Panel.tsx";
 
-/** The same choices for the button and for a right click. */
+/** The choices in the menu of a message, the same from its button and from a right click. */
 export function MessageItems({
     convo,
     m,
@@ -93,7 +95,7 @@ export function MessageItems({
     );
 }
 
-/** Shown beside the message the pointer or the keyboard is on. */
+/** The buttons beside the message that the pointer or the keyboard is on. */
 export function Toolbar({
     convo,
     m,

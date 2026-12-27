@@ -1,15 +1,19 @@
 import { useEffect, useState, type RefObject } from "react";
 import { FIT, moveBy, zoomBy, type Point, type Sizes, type Zoom } from "./zoom.ts";
 
+/** How much closer the buttons and the keys go. */
 const STEP = 1.5;
+/** How much closer a click on the photo goes. */
 const CLICK = 2.5;
-/** A pointer that moved less than this was meant to stay still. */
+/** A pointer that moved fewer pixels than this was meant to stay still. */
 const SLACK = 4;
+/** How many pixels an arrow key moves the photo. */
 const STRIDE = 80;
-/** How far a finger pulls a whole photo down to put it away. */
+/** How many pixels a finger pulls a whole photo down to put it away. */
 const AWAY = 90;
-/** Browsers count a wheel in pixels, lines or pages. */
+/** How many pixels one step of a wheel is. Browsers count them in pixels, lines or pages. */
 const WHEEL_UNIT = [1, 16, 400];
+/** Which way each arrow key moves the photo. */
 const ARROWS: Record<string, Point> = {
     ArrowLeft: { x: STRIDE, y: 0 },
     ArrowRight: { x: -STRIDE, y: 0 },
