@@ -3,7 +3,7 @@
  * implement it, and src/ui knows nothing else about either.
  */
 
-import type { Entry } from "../domain/search.ts";
+import type { Entry, Narrow } from "../domain/findable.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type {
     Account,
@@ -99,7 +99,7 @@ export interface Found {
     since?: number;
     /** For a search in some chats: everything they ever held was searched. */
     whole: boolean;
-    /** For a search in some chats: how many of their messages can't be read yet, so weren't searched. */
+    /** How many messages can't be read yet, so weren't searched. */
     locked?: number;
 }
 
@@ -191,8 +191,8 @@ export interface Source {
     load(message: Message, part: Part, within?: Within): Promise<Blob>;
     /** A small picture of a person or a chat, by the address the chat or person carries. */
     picture(address: string): Promise<Blob>;
-    /** Finds messages this browser has read, in all chats or in some. */
-    search(query: string, chatIds?: string[]): Promise<Found>;
+    /** Finds messages this browser has read, in all chats or in some, by their words, what they are narrowed to, or both. */
+    search(query: string, chatIds?: string[], narrow?: Narrow): Promise<Found>;
     /** Reads older messages, so that search covers more. Resolves with whether there are more to read. */
     searchFurther(chatIds?: string[]): Promise<boolean>;
 }

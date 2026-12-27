@@ -6,7 +6,7 @@
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { obj, str } from "../beeper/formats.ts";
-import { searchable } from "../domain/preview.ts";
+import { entryOf, type Narrow } from "../domain/findable.ts";
 import { disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Results, type SearchDesk } from "./messageIndex.ts";
 
@@ -175,23 +175,13 @@ export class Indexer {
         return target && !isLocked(target) ? !target.isRedacted() && lasts(target) : !disappears(edit);
     }
 
-    /** Adds a message's words to the index. */
+    /** Adds a message to the index. */
     private index(room: Room, e: MatrixEvent): void {
         const m = toMessage(room, e, this.client.getSafeUserId(), true);
-        const text = searchable(m.body);
-        const until = m.disappears?.at;
-        if (text === undefined) return;
+        const entry = entryOf(m);
+        if (!entry) return;
         const version = m.edited && e.replacingEvent();
-        const entry = {
-            chatId: m.chatId,
-            id: m.id,
-            at: m.at,
-            sender: m.senderName,
-            by: m.senderId,
-            text,
-            ...(until === undefined ? {} : { until }),
-            ...(version ? { edit: { id: version.getId() ?? "", at: version.getTs() } } : {}),
-        };
+        if (version) entry.edit = { id: version.getId() ?? "", at: version.getTs() };
         this.change((c) => c.put.push(entry));
     }
 
@@ -233,11 +223,11 @@ export class Indexer {
     }
 
     /** Searches the index, and says how much of the chats it covers. */
-    async find(query: string, chatIds?: string[]): Promise<Results & Reach> {
-        const found = await this.desk.find(query, chatIds);
+    async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Results & Reach> {
+        const found = await this.desk.find(query, chatIds, narrow);
         const depths = (chatIds ?? []).map((id) => this.depth.get(id));
         const whole = depths.length > 0 && depths.every((d) => d?.from === null);
-        const locked = (chatIds ?? []).reduce((n, id) => n + (this.locked.get(id)?.size ?? 0), 0);
+        const locked = (chatIds ?? [...this.locked.keys()]).reduce((n, id) => n + (this.locked.get(id)?.size ?? 0), 0);
         if (whole || !depths.length || depths.some((d) => !d)) return { ...found, whole, locked };
         return {
             ...found,

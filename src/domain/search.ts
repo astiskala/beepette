@@ -2,22 +2,8 @@
  * @file Search over the messages that this browser has read. It is held in memory, and saved by whoever owns the index.
  */
 
+import { reworded, type Entry, type Narrow } from "./findable.ts";
 import { fold } from "./text.ts";
-
-/** One message as search keeps it. */
-export interface Entry {
-    chatId: string;
-    id: string;
-    at: number;
-    sender: string;
-    text: string;
-    /** When a disappearing message must be gone. */
-    until?: number;
-    /** Its author's id. Only they can change it. */
-    by?: string;
-    /** The edit these words are from. */
-    edit?: { id: string; at: number };
-}
 
 /** New words for a message, which may not have been read yet. */
 export interface Edit {
@@ -46,7 +32,10 @@ const same = (a: Entry, b: Entry) =>
     a.sender === b.sender &&
     a.until === b.until &&
     a.edit?.id === b.edit?.id &&
-    a.by === b.by;
+    a.by === b.by &&
+    a.mine === b.mine &&
+    a.kind === b.kind &&
+    a.link === b.link;
 
 /** Every searchable message in memory. Reading through all of them is fast enough, and finds parts of words. */
 export class SearchIndex {
@@ -81,8 +70,8 @@ export class SearchIndex {
         this.edits.delete(key);
         const old = this.chats.get(e.chatId)?.get(e.id);
         const at = e.edit?.at ?? -Infinity;
-        if (waiting && waiting.at > at) return { ...e, text: waiting.text, edit: { id: waiting.edit, at: waiting.at } };
-        return old?.edit && old.edit.at > at ? { ...e, text: old.text, edit: old.edit } : e;
+        if (waiting && waiting.at > at) return reworded(e, waiting.text, { id: waiting.edit, at: waiting.at });
+        return old?.edit && old.edit.at > at ? reworded(e, old.text, old.edit) : e;
     }
 
     /** Gives a message new words, or keeps them until it is read. Returns whether anything changed. */
@@ -91,7 +80,7 @@ export class SearchIndex {
         const old = this.chats.get(x.chatId)?.get(x.id);
         if (old) {
             if (old.by !== x.by || (old.edit && !isNewer(x, old.edit.at, old.text))) return false;
-            return this.put({ ...plain(old), text: x.text, edit: { id: x.edit, at: x.at } });
+            return this.put(reworded(plain(old), x.text, { id: x.edit, at: x.at }));
         }
         const key = keyOf(x.chatId, x.id, x.by);
         const waiting = this.edits.get(key);
@@ -180,15 +169,20 @@ export class SearchIndex {
     }
 
     /**
-     * Finds the messages that contain every word of a query, newest first. `more` means there were too many to
-     * return.
+     * Finds the messages that contain every word of a query and fit what it is narrowed to, newest first. Without
+     * either it finds nothing. `more` means there were too many to return.
      */
-    find(query: string, chats?: ReadonlySet<string>, now = Date.now()): { hits: Entry[]; more: boolean } {
+    find(
+        query: string,
+        { chats, narrow = {}, now = Date.now() }: { chats?: ReadonlySet<string>; narrow?: Narrow; now?: number } = {},
+    ): { hits: Entry[]; more: boolean } {
         const words = wordsOf(query);
         const hits: Entry[] = [];
-        if (!words.length) return { hits, more: false };
+        if (!words.length && !Object.keys(narrow).length) return { hits, more: false };
+        const fits = fitting(narrow);
         for (const e of this.newestFirst()) {
-            if (chats && !chats.has(e.chatId)) continue;
+            if (narrow.from !== undefined && e.at < narrow.from) break;
+            if ((chats && !chats.has(e.chatId)) || !fits(e)) continue;
             if (e.until !== undefined && e.until <= now) continue;
             if (!words.every((w) => e.folded.includes(w))) continue;
             if (hits.length === MOST) return { hits, more: true };
@@ -217,16 +211,30 @@ const isNewer = (x: Edit, at: number, text: string) => x.at > at || (x.at === at
 const keyOf = (chatId: string, id: string, by: string) => [chatId, id, by].join("\n");
 
 /** An entry without what is only kept to search faster. */
-const plain = ({ chatId, id, at, sender, text, until, by, edit }: Kept): Entry => ({
-    chatId,
-    id,
-    at,
-    sender,
-    text,
-    ...(until === undefined ? {} : { until }),
-    ...(by === undefined ? {} : { by }),
-    ...(edit ? { edit } : {}),
-});
+function plain(kept: Kept): Entry {
+    const e: Entry & { folded?: string } = { ...kept };
+    delete e.folded;
+    return e;
+}
+
+/** Tells whether a message fits, apart from its words and the earliest time. Each name is only looked at once. */
+function fitting({ sender, mine, kinds, before }: Narrow): (e: Entry) => boolean {
+    const names = new Map<string, boolean>();
+    const words = wordsOf(sender ?? "");
+    const isFrom = (name: string) => {
+        const known = names.get(name);
+        if (known !== undefined) return known;
+        const folded = fold(name);
+        const fits = words.every((w) => folded.includes(w));
+        names.set(name, fits);
+        return fits;
+    };
+    return (e) =>
+        (before === undefined || e.at < before) &&
+        (mine === undefined || !!e.mine === mine) &&
+        (!kinds || kinds.some((k) => (k === "link" ? e.link : e.kind === k))) &&
+        (!words.length || isFrom(e.sender));
+}
 
 /** Folded text, and for each of its characters the place it came from. */
 function foldWithPlaces(text: string): { folded: string; from: number[]; to: number[] } {
