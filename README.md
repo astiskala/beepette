@@ -21,6 +21,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 
 - **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unread or unanswered chats, drafts, direct chats or groups.
 - **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do.
+- **Activity:** messages that mention you and replies to yours, from all chats, one network or one label. Looking at them doesn't mark a chat as read.
 - **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Several at once:** select chats to archive, mute or mark them as read together, or to move them to low priority.
@@ -69,7 +70,7 @@ Beepette is early software. Some network actions have only been tested against a
 
 - **Beeper Cloud only.** Chats connected "on device" never reach Beeper's servers, so a web client can't show them.
 - **Notifications need an open page.** There is no push service.
-- **Search covers this browser only.** Beeper's servers can't search encrypted messages. Beepette says how far back it has read, and can read further when asked. The settings show what the search index holds, and can rebuild or clear it.
+- **Search covers this browser only.** Beeper's servers can't search encrypted messages. Beepette says how far back it has read, and can read further when asked. The settings show what the search index holds, and can rebuild or clear it. Activity covers the same messages. It leaves out mentions of everyone in a group, such as `@everyone`.
 - **Reminders, snoozes and labels are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
 - **Not every network confirms messages.** The outbox can only show that a message is held up on networks that report what became of it, and covers the messages of the last week that this browser has loaded.
 - **Drafts stay in this browser.** The Drafts filter lists them with where they go. They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.

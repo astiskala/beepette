@@ -1,7 +1,15 @@
+import { naming, type ActivityQuery } from "../domain/activity.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import { SearchIndex } from "../domain/search.ts";
 import type { Message } from "../domain/types.ts";
-import type { Coverage, Found, SearchCare } from "../source/source.ts";
+import type { Activity, Coverage, Found, SearchCare } from "../source/source.ts";
+import { ME } from "./invented.ts";
+
+/** How the demo's messages relate to the person. */
+const aboutMe = ({ replyTo, body }: Message) => {
+    const names = naming(body, undefined, ME, false);
+    return { ...(replyTo ? { to: replyTo.id } : {}), ...(names ? { names } : {}) };
+};
 
 /** How long the demo pretends to read a chat, in milliseconds. */
 const PER_CHAT = 100;
@@ -10,6 +18,7 @@ const PER_CHAT = 100;
 export class DemoSearch implements SearchCare {
     private cleared = false;
     private progress: Coverage["progress"];
+    private readonly listeners = new Set<() => void>();
 
     constructor(private readonly all: ReadonlyMap<string, Message[]>) {}
 
@@ -18,7 +27,7 @@ export class DemoSearch implements SearchCare {
         const index = new SearchIndex();
         if (this.cleared) return index;
         for (const m of [...this.all.values()].flat()) {
-            const entry = entryOf(m);
+            const entry = entryOf(m, aboutMe(m));
             if (entry) index.put(entry);
         }
         return index;
@@ -34,6 +43,27 @@ export class DemoSearch implements SearchCare {
             whole: !this.cleared && !!chats?.size,
             ...(this.cleared ? { cleared: true } : {}),
         };
+    }
+
+    /** Collects the messages that mention the person or answer theirs. */
+    activity(query: ActivityQuery): Promise<Activity> {
+        const found = this.index().activity(query);
+        return Promise.resolve({
+            ...found,
+            ...{ whole: !this.cleared, locked: 0, pending: 0 },
+            ...(this.cleared ? { cleared: true } : {}),
+        });
+    }
+
+    /** Calls back when a message may have changed. Returns a way to stop that. */
+    watch(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => void this.listeners.delete(listener);
+    }
+
+    /** Tells everyone who listens that a message may have changed. */
+    changed(): void {
+        this.listeners.forEach((l) => l());
     }
 
     /** Counts the invented messages. */
@@ -60,6 +90,7 @@ export class DemoSearch implements SearchCare {
             progress.done++;
         }
         if (this.progress === progress) this.progress = undefined;
+        this.changed();
     }
 
     /** Ends what looks like reading. */
@@ -71,6 +102,7 @@ export class DemoSearch implements SearchCare {
     /** Finds nothing from now on, until a rebuild. */
     clear(): Promise<void> {
         this.cleared = true;
+        this.changed();
         return this.stop();
     }
 }

@@ -9,6 +9,8 @@ import type { MatrixEvent, Room } from "matrix-js-sdk";
 import { moment, callIn, deliveryOf, disappearing, num, obj, placeIn, str, type Json } from "../beeper/formats.ts";
 import { linkInfos } from "../beeper/links.ts";
 import { answersIn, POLL_END, pollIn, VOTE } from "../beeper/polls.ts";
+import { naming } from "../domain/activity.ts";
+import type { About } from "../domain/findable.ts";
 import { bare } from "../domain/emoji.ts";
 import { tally } from "../domain/polls.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
@@ -51,10 +53,18 @@ export function applyEdit(edit: MatrixEvent, page: MatrixEvent[]): void {
     if (target && !target.replacingEvent()) target.makeReplaced(edit);
 }
 
+/** Whether a message with this content names the person. */
+const namesIn = (content: Json, body: Body, me: string, reply: boolean) =>
+    naming(body, obj(content["m.mentions"]).user_ids, me, reply);
+
 /** What an edit makes of a message, for search. */
-export function editIn(e: MatrixEvent): { of: string; text: string } | undefined {
+export function editIn(e: MatrixEvent, me: string): { of: string; text: string; names: About["names"] } | undefined {
     const of = isEdit(e) && !e.isRedacted() && !isLocked(e) && e.getRelation()?.event_id;
-    return of ? { of, text: searchable(bodyOf(e.getType(), obj(e.getContent()["m.new_content"]))) ?? "" } : undefined;
+    if (!of) return undefined;
+    const content = obj(e.getContent()["m.new_content"]);
+    const body = bodyOf(e.getType(), content);
+    // An edit doesn't say whether its message is a reply, so what it lists counts for less.
+    return { of, text: searchable(body) ?? "", names: namesIn(content, body, me, true) };
 }
 
 /** Whether a message, or an edit of one, couldn't be unlocked. */
@@ -404,6 +414,18 @@ function repliedTo(e: MatrixEvent): string | undefined {
     const relation = obj(e.getWireContent()["m.relates_to"]);
     const fallback = relation.rel_type === "m.thread" && relation.is_falling_back === true;
     return (fallback ? str(relation.event_id) : undefined) ?? e.replyEventId;
+}
+
+/** How a message relates to the person, for Activity. */
+export function aboutMe(room: Room, e: MatrixEvent, me: string): About {
+    if (isLocked(e) || e.isRedacted()) return {};
+    const to = repliedTo(e);
+    const names = namesIn(contentOf(e), eventBody(e), me, to !== undefined);
+    return {
+        ...(to === undefined ? {} : { to }),
+        ...(to !== undefined && room.findEventById(to)?.getSender() === me ? { answers: true } : {}),
+        ...(names ? { names } : {}),
+    };
 }
 
 /** Reads an event as a message. `quick` skips the parts a chat list preview doesn't need. */

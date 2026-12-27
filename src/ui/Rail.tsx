@@ -2,16 +2,24 @@ import { Keyboard, Monitor, Moon, Settings, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { unreadTotals } from "../domain/inbox.ts";
 import { LabelBadge, NetworkBadge } from "./bits.tsx";
-import { useInbox, useOutbox } from "./data.ts";
+import { useInbox } from "./data.ts";
 import { useUi, type Theme } from "./state.ts";
 import { usePhone } from "./touch.ts";
-import { viewsFor } from "./views.ts";
+import { useViews } from "./useViews.ts";
+import type { ViewItem } from "./views.ts";
 
 /** How the theme button looks for each theme, and which theme it goes to next. */
 const THEMES: Record<Theme, { next: Theme; icon: typeof Sun; label: string }> = {
     system: { next: "light", icon: Monitor, label: "Theme: same as your computer" },
     light: { next: "dark", icon: Sun, label: "Theme: light" },
     dark: { next: "system", icon: Moon, label: "Theme: dark" },
+};
+
+/** What the number on a list counts, unless it is what waits there. */
+const COUNTED: Partial<Record<ViewItem["id"], "unread" | "new" | "not arrived">> = {
+    inbox: "unread",
+    outbox: "not arrived",
+    activity: "new",
 };
 
 /** A button in the rail. Its shortcut shows when someone points at it. */
@@ -29,8 +37,8 @@ function RailButton({
     shortcut?: string | undefined;
     active: boolean;
     count: number;
-    /** What the number counts. Only unread chats stand out. */
-    counts?: "unread" | "waiting" | "not arrived";
+    /** What the number counts. Only what is new stands out. */
+    counts?: "unread" | "new" | "waiting" | "not arrived";
     onClick: () => void;
     children: ReactNode;
 }) {
@@ -49,7 +57,7 @@ function RailButton({
             {children}
             {count > 0 && (
                 <span
-                    className={`absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-bold ring-2 ring-bg ${counts === "unread" ? "bg-accent text-on-accent" : "bg-line text-ink"}`}
+                    className={`absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-bold ring-2 ring-bg ${counts === "unread" || counts === "new" ? "bg-accent text-on-accent" : "bg-line text-ink"}`}
                 >
                     {count > 99 ? "99+" : count}
                 </span>
@@ -63,12 +71,18 @@ export function Rail() {
     const { all, networks, labels } = useInbox();
     const { view, network, label, theme, letterKeys, set } = useUi();
     const everywhere = !network && !label;
+    // Activity stays open for a network or label. The other lists give way to the inbox.
+    const within = view === "activity" ? view : "inbox";
     const totals = unreadTotals(all);
     const T = THEMES[theme];
     // On a phone the menu above the list has the rest, which leaves room for the networks.
     const phone = usePhone();
-    const views = viewsFor(all, {}, view, useOutbox().length).filter(
-        (v) => !phone || v.id === "inbox" || v.id === view || (["requests", "outbox"].includes(v.id) && v.count > 0),
+    const views = useViews().filter(
+        (v) =>
+            !phone ||
+            v.id === "inbox" ||
+            v.id === view ||
+            (["requests", "outbox", "activity"].includes(v.id) && v.count > 0),
     );
     return (
         <nav
@@ -85,7 +99,7 @@ export function Rail() {
                             shortcut={letterKeys ? v.key : undefined}
                             active={everywhere && view === v.id}
                             count={v.id === "inbox" ? totals.all : v.count}
-                            counts={v.id === "inbox" ? "unread" : v.id === "outbox" ? "not arrived" : "waiting"}
+                            counts={COUNTED[v.id] ?? "waiting"}
                             onClick={() => set({ view: v.id, network: undefined, label: undefined, filter: {} })}
                         >
                             <v.icon size={20} />
@@ -100,7 +114,7 @@ export function Rail() {
                         active={network === n.id}
                         count={totals.byNetwork.get(n.id) ?? 0}
                         onClick={() =>
-                            set({ view: "inbox", network: network === n.id ? undefined : n.id, label: undefined })
+                            set({ view: within, network: network === n.id ? undefined : n.id, label: undefined })
                         }
                     >
                         <NetworkBadge network={n} size={24} />
@@ -116,7 +130,7 @@ export function Rail() {
                         active={label === l.id}
                         count={totals.byLabel.get(l.id) ?? 0}
                         onClick={() =>
-                            set({ view: "inbox", label: label === l.id ? undefined : l.id, network: undefined })
+                            set({ view: within, label: label === l.id ? undefined : l.id, network: undefined })
                         }
                     >
                         <LabelBadge label={l} size={24} />

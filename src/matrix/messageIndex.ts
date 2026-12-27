@@ -3,6 +3,7 @@
  * through remoteDesk.ts.
  */
 
+import type { ActivityQuery, Collected } from "../domain/activity.ts";
 import { completed, type Entry, type Narrow } from "../domain/findable.ts";
 import { SearchIndex, type Edit } from "../domain/search.ts";
 import type { Records } from "../storage/vault.ts";
@@ -16,6 +17,11 @@ export interface Depth {
     pages: number;
     /** Messages and edits that were read but couldn't be unlocked. */
     locked?: string[];
+    /**
+     * It is known of each message whom it names and what it answers. Missing for a chat that was read before the index
+     * kept that.
+     */
+    related?: true;
     /** While the chat still has to be read afresh. */
     goal?: Goal;
 }
@@ -66,6 +72,8 @@ export interface SearchDesk {
     change(change: Change): void;
     /** Searches the messages of these chats, or of all of them. */
     find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Results>;
+    /** Collects the messages that mention the person or answer theirs. */
+    activity(query: ActivityQuery): Promise<Collected>;
     /** Tells what the index holds. */
     about(): Promise<Contents>;
     /** Tells when the oldest message of each chat was sent. */
@@ -196,6 +204,11 @@ export class MessageIndex implements SearchDesk {
             ...this.index.find(query, { ...(chats && { chats }), ...(narrow && { narrow }) }),
             count: this.index.reach(chats).count,
         };
+    }
+
+    async activity(query: ActivityQuery): Promise<Collected> {
+        await this.open();
+        return this.index.activity(query);
     }
 
     async about(): Promise<Contents> {

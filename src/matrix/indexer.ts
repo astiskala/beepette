@@ -6,8 +6,9 @@
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { obj, str } from "../beeper/formats.ts";
+import type { ActivityQuery, Collected } from "../domain/activity.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
-import { disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
+import { aboutMe, disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Goal, type Results, type SearchDesk } from "./messageIndex.ts";
 
 /** How many older messages to ask for at a time. */
@@ -60,6 +61,8 @@ export class Indexer {
     constructor(
         private readonly desk: SearchDesk,
         private readonly client: MatrixClient,
+        /** Called after the index was told of something new. */
+        private readonly told: () => void = () => undefined,
     ) {}
 
     /**
@@ -73,8 +76,15 @@ export class Indexer {
         for (const [id, saved] of Object.entries(depths))
             if (!this.restarted.has(id)) {
                 for (const e of saved.locked ?? []) this.lockedIn(id).add(e);
-                this.note(id, saved.from, saved.at, saved.pages);
+                this.note(id, saved);
             }
+        await this.relate();
+    }
+
+    /** Plans to read those chats afresh whose messages were kept without whom they name and what they answer. */
+    private async relate(): Promise<void> {
+        const old = [...this.depth].flatMap(([id, d]) => (d.related || this.goals.has(id) ? [] : id));
+        if (old.length) await this.plan(old);
     }
 
     /** Reads a chat's loaded messages soon, without holding up the page. */
@@ -110,14 +120,16 @@ export class Indexer {
         const events = timeline.getEvents();
         for (const e of events) this.take(room, e);
         const [first] = events;
-        if (first) this.note(room.roomId, timeline.getPaginationToken(sdk.EventTimeline.BACKWARDS), first.getTs());
+        if (!first) return;
+        const from = timeline.getPaginationToken(sdk.EventTimeline.BACKWARDS);
+        this.note(room.roomId, { from, at: first.getTs(), pages: 0, related: true });
     }
 
     /** Remembers how far back a chat was read. Never goes back to a shorter reach. */
-    private note(id: string, from: string | null, at: number, pages = 0): void {
+    private note(id: string, depth: Depth): void {
         const old = this.depth.get(id);
-        if (old && (old.from === null || (from !== null && old.at <= at))) return;
-        this.setDepth(id, { from, at, pages: Math.max(pages, old?.pages ?? 0) });
+        if (old && (old.from === null || (depth.from !== null && old.at <= depth.at))) return;
+        this.setDepth(id, { ...depth, pages: Math.max(depth.pages, old?.pages ?? 0) });
     }
 
     /** The messages of a chat that can't be decrypted yet. */
@@ -141,10 +153,11 @@ export class Indexer {
     private setDepth(id: string, given: Depth | null): void {
         const locked = [...(this.locked.get(id) ?? [])];
         const goal = this.goals.get(id);
-        const depth = given && {
+        const depth: Depth | null = given && {
             from: given.from,
             at: given.at,
             pages: given.pages,
+            ...(given.related ? { related: true } : {}),
             ...(locked.length ? { locked } : {}),
             ...(goal === undefined ? {} : { goal }),
         };
@@ -170,11 +183,13 @@ export class Indexer {
         }
         this.setLocked(chatId, id, isUnreadable(e));
         if (e.status !== null || this.gone.has(`${chatId} ${id}`)) return;
-        const edit = editIn(e);
+        const edit = editIn(e, this.client.getSafeUserId());
         if (edit) {
             if (!this.mayKeep(room, edit.of, e)) return;
             const by = e.getSender() ?? "";
-            this.change((c) => c.edit.push({ chatId, id: edit.of, by, text: edit.text, at: e.getTs(), edit: id }));
+            this.change((c) =>
+                c.edit.push({ chatId, id: edit.of, by, text: edit.text, names: edit.names, at: e.getTs(), edit: id }),
+            );
             return;
         }
         if (!isMessage(e)) return;
@@ -195,8 +210,9 @@ export class Indexer {
 
     /** Adds a message to the index. */
     private index(room: Room, e: MatrixEvent): void {
-        const m = toMessage(room, e, this.client.getSafeUserId(), true);
-        const entry = entryOf(m);
+        const me = this.client.getSafeUserId();
+        const m = toMessage(room, e, me, true);
+        const entry = entryOf(m, aboutMe(room, e, me));
         if (!entry) return;
         const version = m.edited && e.replacingEvent();
         if (version) entry.edit = { id: version.getId() ?? "", at: version.getTs() };
@@ -223,6 +239,7 @@ export class Indexer {
             const change = this.next;
             this.next = noChange();
             this.desk.change(change);
+            this.told();
         });
     }
 
@@ -253,6 +270,7 @@ export class Indexer {
         this.locked.clear();
         this.goals.clear();
         this.next = noChange();
+        this.told();
     }
 
     /** Fills the index again after it was cleared, beginning with what is loaded in these chats. */
@@ -273,8 +291,15 @@ export class Indexer {
      * than what the chat was read back to since.
      */
     async aim(): Promise<void> {
+        await this.plan([...this.depth.keys()]);
+    }
+
+    /** Plans to read these chats afresh. */
+    private async plan(chatIds: string[]): Promise<void> {
         const oldest = await this.desk.oldest();
-        for (const [id, depth] of [...this.depth]) {
+        for (const id of chatIds) {
+            const depth = this.depth.get(id);
+            if (!depth) continue;
             const at = depth.from === null ? 0 : Math.min(depth.at, oldest[id] ?? Infinity);
             this.goals.set(id, { at, begun: false });
             this.setDepth(id, depth);
@@ -359,6 +384,15 @@ export class Indexer {
         };
     }
 
+    /** Collects Activity from the index, and says how much of the chats it covers. */
+    async activity(query: ActivityQuery): Promise<Collected & { whole: boolean; locked: number; pending: number }> {
+        const found = await this.desk.activity(query);
+        const depths = query.chatIds.map((id) => this.depth.get(id));
+        const pending = depths.filter((d) => d && !d.related).length;
+        const whole = depths.length > 0 && depths.every((d) => d?.from === null && d.related);
+        return { ...found, whole, pending, locked: this.lockedCount(query.chatIds) };
+    }
+
     /** Whether a chat has older messages that weren't read yet. */
     private readonly hasOlder = (id: string) => typeof this.depth.get(id)?.from === "string";
 
@@ -424,6 +458,7 @@ export class Indexer {
             from: page.end ?? null,
             at: events.at(-1)?.getTs() ?? depth.at,
             pages: depth.pages + 1,
+            ...(depth.related ? { related: true } : {}),
         });
     }
 }

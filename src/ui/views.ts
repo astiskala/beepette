@@ -1,11 +1,11 @@
 /** @file The lists of chats that the rail and the menu offer. */
 
-import { Archive, Clock, Inbox, Send, SquareArrowDown, UserPlus, type LucideIcon } from "lucide-react";
+import { Archive, AtSign, Clock, Inbox, Send, SquareArrowDown, UserPlus, type LucideIcon } from "lucide-react";
 import { listFor, type Conversation, type Scope, type View } from "../domain/inbox.ts";
 
 /**
  * A list that the rail and the menu offer. The count is of chats, and only for the lists of snoozed ones and requests.
- * For the outbox it is of messages.
+ * For the outbox and Activity it is of messages.
  */
 export interface ViewItem {
     id: View;
@@ -24,6 +24,7 @@ const VIEWS: [View, string, LucideIcon, string][] = [
     ["requests", "Requests", UserPlus, "5"],
     ["archive", "Archive", Archive, "6"],
     ["outbox", "Outbox", Send, "7"],
+    ["activity", "Activity", AtSign, "8"],
 ];
 
 /** The list a number key opens. */
@@ -32,8 +33,11 @@ export const viewAt = (key: string): View | undefined => VIEWS.find(([, , , k]) 
 /** The lists that only have a place when there is something in them. */
 const RARE: View[] = ["snoozed", "requests", "outbox"];
 
-/** The lists to offer. `outbox` is how many messages that one holds. */
-export function viewsFor(all: Conversation[], scope: Scope, current: View, outbox: number): ViewItem[] {
+/** How many messages the lists of messages have to show: those that haven't arrived, and what is new in Activity. */
+export type MessageCounts = Record<"outbox" | "activity", number>;
+
+/** The lists to offer. */
+export function viewsFor(all: Conversation[], scope: Scope, current: View, messages: MessageCounts): ViewItem[] {
     const size = (view: View) => {
         const { pinned, rest } = listFor(all, view, scope);
         return pinned.length + rest.length;
@@ -41,7 +45,7 @@ export function viewsFor(all: Conversation[], scope: Scope, current: View, outbo
     const counts: Partial<Record<View, number>> = {
         snoozed: size("snoozed"),
         requests: size("requests"),
-        outbox,
+        ...messages,
     };
     return VIEWS.flatMap(([id, label, icon, key]) => {
         const count = counts[id] ?? 0;
