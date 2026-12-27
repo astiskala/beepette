@@ -3,7 +3,7 @@ import type { Wanted } from "../domain/alerts.ts";
 import { NetworkBadge } from "./bits.tsx";
 import { chime } from "./chime.ts";
 import { useInbox } from "./data.ts";
-import { Choice, Group, Toggle } from "./SettingParts.tsx";
+import { Choice, Fold, Group, Toggle } from "./SettingParts.tsx";
 import { useUi, type Alerts, type AlertSound } from "./state.ts";
 
 /** The choices for what a notification shows, in the order they are offered. */
@@ -34,12 +34,14 @@ function Networks() {
     const on = networks.filter((n) => !silent.includes(n.id)).length;
     return (
         <details className="text-sm">
-            <summary className="cursor-pointer px-3 py-2.5 font-medium">
-                Networks{" "}
-                <span className="font-normal text-soft">
-                    ({on === networks.length ? "all" : `${on} of ${networks.length}`})
+            <Fold className="min-h-11! flex-row-reverse px-3 touch:text-[0.9375rem]!">
+                <span className="flex flex-1 justify-between gap-4">
+                    Networks{" "}
+                    <span className="font-normal text-soft">
+                        {on === networks.length ? "All" : `${on} of ${networks.length}`}
+                    </span>
                 </span>
-            </summary>
+            </Fold>
             <div className="pb-1.5">
                 {networks.map((n) => (
                     <label key={n.id} className="flex min-h-9 items-center gap-2.5 px-3 touch:min-h-11">

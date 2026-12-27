@@ -37,9 +37,9 @@ test("starts with the intended defaults", async ({ page }) => {
     expect(on).toEqual([
         "Format messages when sent",
         "Show deleted messages",
-        "Use single-letter shortcuts",
         "Load photos automatically",
         "Play GIFs automatically",
+        "Use single-letter shortcuts",
     ]);
     await expect(settings(page).getByRole("radio", { name: "None" })).toBeChecked();
     await expect(settings(page).getByLabel("Double-click a message to react")).toHaveValue("");
@@ -78,16 +78,18 @@ test("notifications can keep to some networks and messages, also after a reload"
     await expect(settings(page).getByRole("alert")).toHaveCount(0);
     await settings(page).getByLabel("Notify about").selectOption("Mentions only");
     await settings(page).getByLabel("Sound").selectOption("Soft chime");
-    await settings(page).getByText("Networks (all)").focus();
+    const networks = settings(page).locator("summary", { hasText: "Networks" });
+    await expect(networks).toHaveText("Networks All");
+    await networks.focus();
     await page.keyboard.press("Enter");
     await settings(page).getByRole("checkbox", { name: "Discord" }).press("Space");
-    await expect(settings(page).getByText("Networks (7 of 8)")).toBeVisible();
+    await expect(networks).toHaveText("Networks 7 of 8");
 
     await again(page);
     await open();
     await expect(settings(page).getByLabel("Notify about")).toHaveValue("mentions");
     await expect(settings(page).getByLabel("Sound")).toHaveValue("chime");
-    await settings(page).getByText("Networks (7 of 8)").click();
+    await networks.click();
     await expect(settings(page).getByRole("checkbox", { name: "Discord" })).not.toBeChecked();
     await expect(settings(page).getByRole("checkbox", { name: "Signal" })).toBeChecked();
 });

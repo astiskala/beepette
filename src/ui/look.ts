@@ -3,13 +3,21 @@
  * the outcome on its root element, and app.css does the rest.
  */
 
+import { LIST } from "./layout.ts";
 import { useUi, type UiState } from "./state.ts";
 
 /** The display settings. Resetting them leaves all others alone. */
-type Look = Pick<UiState, "textSize" | "density" | "motion" | "contrast">;
+type Look = Pick<UiState, "theme" | "textSize" | "density" | "listWidth" | "motion" | "contrast">;
 
 /** How Beepette looks to someone who never changed anything. */
-export const USUAL: Look = { textSize: "usual", density: "comfortable", motion: "system", contrast: "system" };
+export const USUAL: Look = {
+    theme: "system",
+    textSize: "usual",
+    density: "comfortable",
+    listWidth: LIST.usual,
+    motion: "system",
+    contrast: "system",
+};
 
 const less = matchMedia("(prefers-reduced-motion: reduce)");
 const more = matchMedia("(prefers-contrast: more)");

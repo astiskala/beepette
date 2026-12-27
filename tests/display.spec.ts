@@ -65,6 +65,21 @@ test("change messages and lists at once, stay after a reload, and are reset with
     expect(await sizes(page)).toEqual(USUAL);
 });
 
+test("the theme and the width of the chat list are display settings too", async ({ page }) => {
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+    const width = page.getByRole("separator", { name: "Chat list width" });
+    await choose(page, { Theme: "Dark", "Chat list width": "Wide" });
+    expect(await theme()).toBe("dark");
+    await expect(page.getByRole("button", { name: "Theme: dark" })).toBeVisible();
+    await expect(width).toHaveAttribute("aria-valuenow", "400");
+    await openSettings(page);
+    await settings(page).getByRole("button", { name: "Reset display settings" }).click();
+    await expect(settings(page).getByLabel("Theme")).toHaveValue("system");
+    await closeSettings(page);
+    expect(await theme()).toBeUndefined();
+    await expect(width).toHaveAttribute("aria-valuenow", "312");
+});
+
 test("settings are on the page before anything is drawn", async ({ page }) => {
     await choose(page, { "Message text size": "Large", Contrast: "Higher", Motion: "Reduced" });
     await page.getByRole("button", { name: /theme/i }).click();

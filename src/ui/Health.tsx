@@ -7,6 +7,7 @@ import { useSnapshot } from "./data.ts";
 import { dateName, exact, fileSize } from "./format.ts";
 import { DialogHead, Modal } from "./Modal.tsx";
 import { Report } from "./Report.tsx";
+import { Fold } from "./SettingParts.tsx";
 import { SessionContext } from "./session.ts";
 import { useUi } from "./state.ts";
 import { useHealth, type Health as Known } from "./useHealth.ts";
@@ -116,7 +117,7 @@ function Line({
                 )}
                 {facts.length > 0 && (
                     <details className="mt-1">
-                        <summary className="cursor-pointer text-soft touch:py-2">Details</summary>
+                        <Fold className="min-h-7! font-normal! text-soft touch:min-h-10!">Details</Fold>
                         <dl className="mt-1 space-y-1">
                             {facts.map(([name, value]) => (
                                 <div key={name} className="flex justify-between gap-4">

@@ -44,7 +44,7 @@ function RowMenu({ c, order, children }: { c: Conversation; order: Conversation[
                     >
                         <i.icon size={15} className={i.danger ? "" : "text-soft"} />
                         <span className="flex-1">{i.label}</span>
-                        {i.key && letterKeys && <span className="text-xs text-soft touch:hidden">{i.key}</span>}
+                        {i.key && letterKeys && <kbd className="key touch:hidden">{i.key}</kbd>}
                     </ContextMenu.Item>
                 ))}
             </MenuPanel>

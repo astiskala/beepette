@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { reportOn } from "../domain/report.ts";
 import { ContactLink, ProjectLink } from "./About.tsx";
 import { useSnapshot } from "./data.ts";
+import { Fold } from "./SettingParts.tsx";
 
 /** Saves the report as a text file. */
 function save(text: string): void {
@@ -46,14 +47,8 @@ function ReportText() {
             <p className="mt-2 text-sm text-soft">
                 Review your browser details before sharing. Nothing is sent automatically.
             </p>
-            <textarea
-                readOnly
-                aria-label="Report"
-                value={text}
-                rows={8}
-                className="mt-2 w-full resize-none rounded-lg border border-edge bg-page p-2 text-xs"
-            />
-            <button type="button" className="side-btn mt-1" onClick={() => save(text)}>
+            <textarea readOnly aria-label="Report" value={text} rows={8} className="field mt-2 resize-none text-xs!" />
+            <button type="button" className="side-btn mt-2" onClick={() => save(text)}>
                 Save report
             </button>
         </>
@@ -67,8 +62,8 @@ function ReportText() {
 export function Report() {
     const [open, setOpen] = useState(false);
     return (
-        <details className="mt-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <summary className="cursor-pointer text-sm font-medium">Report a problem</summary>
+        <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
+            <Fold>Report a problem</Fold>
             {open && <ReportText />}
         </details>
     );

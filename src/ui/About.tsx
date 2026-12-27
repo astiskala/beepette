@@ -1,5 +1,7 @@
 /** @file Links to the project and its contact addresses, and what this build is. */
 
+import { Fold } from "./SettingParts.tsx";
+
 declare const __PROJECT__: { version: string; repository: string; sha: string | null };
 const { version, repository, sha } = __PROJECT__;
 
@@ -59,8 +61,8 @@ export function ProjectLinks() {
 /** The version of this build, with its exact revision if it has one, and where the source and licence are. */
 export function About() {
     return (
-        <details className="mt-2 text-sm">
-            <summary className="cursor-pointer font-medium">About</summary>
+        <details className="mt-1 text-sm">
+            <Fold>About</Fold>
             <p className="text-soft">
                 Beepette is an independent, unofficial client. It is not made or endorsed by Beeper.
             </p>

@@ -257,7 +257,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("combobox", { name: "Find a chat or action" })).toBeVisible();
         await check();
         await page.keyboard.press("Escape");
-        await page.getByRole("button", { name: "Shortcuts and about" }).click();
+        await page.getByRole("button", { name: "Shortcuts" }).click();
         await check();
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Settings" }).click();

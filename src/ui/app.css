@@ -293,6 +293,19 @@
     .choice {
         @apply h-8 w-44 max-w-[60%] min-w-0 shrink-0 rounded-lg border border-edge bg-page px-2 font-normal touch:h-10 touch:w-52;
     }
+    /* The line that opens and closes what is folded away under it. Its arrow turns. */
+    .fold {
+        @apply flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-medium touch:min-h-11;
+    }
+    .fold::-webkit-details-marker {
+        display: none;
+    }
+    .fold > svg {
+        @apply shrink-0 text-soft transition-transform;
+    }
+    details[open] > .fold > svg {
+        rotate: 90deg;
+    }
     /* A checkbox inside something larger that is pressed. */
     .tick {
         @apply grid size-4.5 shrink-0 place-items-center rounded-[5px] border border-edge bg-page;
