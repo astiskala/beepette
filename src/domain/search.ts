@@ -197,6 +197,13 @@ export class SearchIndex {
         return { count: all.length, ...(oldest ? { since: oldest.at } : {}) };
     }
 
+    /** When the oldest message of each chat was sent. */
+    oldest(): Record<string, number> {
+        const first = ([id, chat]: [string, Map<string, Kept>]) =>
+            [id, [...chat.values()].reduce((at, e) => Math.min(at, e.at), Infinity)] as const;
+        return Object.fromEntries([...this.chats].map(first));
+    }
+
     /** Every message with the newest first. Sorted once, and again only after a change. */
     private newestFirst(): Kept[] {
         return (this.order ??= [...this.chats.values()].flatMap((c) => [...c.values()]).sort((a, b) => b.at - a.at));

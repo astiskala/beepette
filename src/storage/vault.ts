@@ -118,6 +118,14 @@ export class Records {
         });
     }
 
+    /** How many bytes these records take together, without what the browser adds to them. */
+    async size(names: string[]): Promise<number> {
+        const sealed = await this.use((db) =>
+            Promise.all(names.map((name) => db.get(STORE, name) as Promise<Sealed | undefined>)),
+        );
+        return sealed.reduce((n, s) => n + (s?.data.byteLength ?? 0), 0);
+    }
+
     /** Files are sealed as they are, without the detour through JSON. */
     async putFile(name: string, file: Blob): Promise<void> {
         const sealed = await this.sealBytes(name, await file.arrayBuffer());

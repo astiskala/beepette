@@ -197,6 +197,72 @@ test("keeps the index after a reload, and drops a deleted message", async () => 
     await closeSearch();
 });
 
+const care = () => page.getByRole("region", { name: "Search", exact: true });
+const openCare = async () => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(care()).toContainText("Space usedAbout");
+};
+const closeSettings = () =>
+    page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+
+test("rebuilds the index as far back as before, also after an interruption", async () => {
+    await openCare();
+    proxy.history = "lose";
+    await care().getByRole("button", { name: "Rebuild index" }).click();
+    await expect(care().getByRole("alert")).toContainText("Couldn't get all messages");
+    await expect(care()).toContainText("A rebuild was interrupted");
+    proxy.history = undefined;
+    await page.reload();
+    await live();
+    await finds("lighthouse", 1);
+    await finds("walrus", 0);
+    await closeSearch();
+
+    await openCare();
+    proxy.history = "wait";
+    await care().getByRole("button", { name: "Rebuild index" }).click();
+    await expect(care()).toContainText(/Reading messages: \d of \d chats/);
+    proxy.history = undefined;
+    await expect(care().getByRole("button", { name: "Rebuild index" })).toBeVisible({ timeout: 20_000 });
+    await closeSettings();
+    await finds("lighthouse", 1);
+    await finds("otter", 1);
+    await closeSearch();
+});
+
+test("clears the index and nothing else, until it is rebuilt", async () => {
+    await row(world.chats.merged).click();
+    const box = page.getByRole("textbox", { name: /^Message / });
+    await box.fill("An unfinished thought");
+    // Drafts are saved a moment later. This one has to be there before the index goes.
+    await page.waitForTimeout(600);
+    await openCare();
+    const before = (await onDisk()).names.filter((n) => !n.startsWith("index"));
+    await care().getByRole("button", { name: "Clear index" }).click();
+    await care().getByRole("button", { name: "Clear the index" }).click();
+    await expect(care()).toContainText("The index was cleared");
+    await expect(care()).toContainText("Messages search can find0");
+    const after = (await onDisk()).names;
+    expect(after.filter((n) => n.startsWith("index"))).toEqual(["index cleared"]);
+    expect(after).toEqual(expect.arrayContaining(before));
+
+    await page.reload();
+    await live();
+    await expect(page.getByRole("region", { name: "Verify this browser" })).toHaveCount(0);
+    await row(world.chats.merged).click();
+    await say(world.friend, world.chats.signal, "A heron after the clear");
+    await expect(log().getByText("A heron after the clear")).toBeVisible();
+    await expect(box).toHaveValue("An unfinished thought");
+    await search("heron");
+    await expect(dialog()).toContainText("index of this browser was cleared");
+    await dialog().getByRole("button", { name: "Rebuild the index" }).click();
+    await expect(dialog().getByRole("button", { name: "Look further back" })).toBeVisible({ timeout: 20_000 });
+    await finds("heron", 1);
+    await finds("walrus", 0);
+    await closeSearch();
+    await box.fill("");
+});
+
 test("locks with a passphrase, and opens only with it", async () => {
     expect((await onDisk()).keyFields).toEqual(["data", "iv", "wrap"]);
     await page.getByRole("button", { name: "Settings" }).click();

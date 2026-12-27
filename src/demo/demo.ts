@@ -8,7 +8,7 @@ import { drawing, portrait, tone } from "./media.ts";
 import * as changes from "./changes.ts";
 import { invent, type Add } from "./chats.ts";
 import { olderChats } from "./older.ts";
-import { searchIn } from "./search.ts";
+import { DemoSearch } from "./search.ts";
 import { DemoOutbox } from "./unsent.ts";
 
 /** A source with invented people and chats, to try the app without an account. Nothing leaves the browser. */
@@ -16,6 +16,7 @@ export class DemoSource implements Source {
     private readonly listeners = new Set<() => void>();
     private snap: Snapshot;
     private readonly all = new Map<string, Message[]>();
+    readonly searchCare = new DemoSearch(this.all);
     private readonly outbox = new DemoOutbox();
     private readonly shown = new Map<string, number>();
     private readonly pages = new Map<string, MessagePage>();
@@ -283,7 +284,7 @@ export class DemoSource implements Source {
 
     /** Searches the invented messages. */
     search(...args: Parameters<Source["search"]>): Promise<Found> {
-        return Promise.resolve(searchIn([...this.all.values()].flat(), ...args));
+        return Promise.resolve(this.searchCare.find(...args));
     }
 
     /** Finds no more to read. The demo searches the messages it has made up so far. */

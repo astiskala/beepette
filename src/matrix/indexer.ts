@@ -8,7 +8,7 @@ import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { obj, str } from "../beeper/formats.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import { disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
-import { noChange, type Change, type Depth, type Results, type SearchDesk } from "./messageIndex.ts";
+import { noChange, type Change, type Depth, type Goal, type Results, type SearchDesk } from "./messageIndex.ts";
 
 /** How many older messages to ask for at a time. */
 const PAGE = 50;
@@ -27,6 +27,9 @@ export interface Reach {
     locked?: number;
 }
 
+/** Older messages of a chat, and the place in it that they were asked for from. */
+type Page = Awaited<ReturnType<MatrixClient["createMessagesRequest"]>> & { from: string };
+
 /** What to keep in mind about an event that was read. It is read again when any of it changes. */
 const stateOf = (e: MatrixEvent) =>
     [e.getId(), e.status, e.getType(), e.isRedacted(), e.isDecryptionFailure(), e.replacingEvent()?.getId()].join(" ");
@@ -44,12 +47,15 @@ export class Indexer {
     private readonly restarted = new Set<string>();
     /** Deleted while this page was open. The key of one that was locked can still arrive. */
     private readonly gone = new Set<string>();
-    private readonly seen = new WeakMap<MatrixEvent, string>();
+    /** How far back to read the chats that have to be read afresh, for as long as that isn't done. */
+    readonly goals = new Map<string, Goal>();
+    /** The person cleared the index, and nothing goes in until they want it again. */
+    cleared = false;
+    private seen = new WeakMap<MatrixEvent, string>();
     private readonly queue = new Set<string>();
     private working = false;
     private next = noChange();
     private sending = false;
-    private filling = false;
 
     constructor(
         private readonly desk: SearchDesk,
@@ -61,7 +67,10 @@ export class Indexer {
      * keeps what is known since.
      */
     async start(): Promise<void> {
-        for (const [id, saved] of Object.entries(await this.desk.open()))
+        const [depths, { cleared }] = await Promise.all([this.desk.open(), this.desk.about()]);
+        if (cleared) this.empty();
+        for (const [id, { goal }] of Object.entries(depths)) if (goal !== undefined) this.goals.set(id, goal);
+        for (const [id, saved] of Object.entries(depths))
             if (!this.restarted.has(id)) {
                 for (const e of saved.locked ?? []) this.lockedIn(id).add(e);
                 this.note(id, saved.from, saved.at, saved.pages);
@@ -74,6 +83,11 @@ export class Indexer {
         if (this.working) return;
         this.working = true;
         setTimeout(() => this.work());
+    }
+
+    /** Waits until the chats that changed were read. */
+    async caughtUp(): Promise<void> {
+        while (this.working) await new Promise((r) => setTimeout(r, 50));
     }
 
     /** Reads chats that changed for a short while, and goes on later so that the page stays quick. */
@@ -91,6 +105,7 @@ export class Indexer {
 
     /** Reads the loaded messages of a chat. */
     private readRoom(room: Room): void {
+        if (this.cleared) return;
         const timeline = room.getLiveTimeline();
         const events = timeline.getEvents();
         for (const e of events) this.take(room, e);
@@ -125,11 +140,13 @@ export class Indexer {
     /** Saves how far back a chat was read, along with its unreadable messages. Null forgets it. */
     private setDepth(id: string, given: Depth | null): void {
         const locked = [...(this.locked.get(id) ?? [])];
+        const goal = this.goals.get(id);
         const depth = given && {
             from: given.from,
             at: given.at,
             pages: given.pages,
             ...(locked.length ? { locked } : {}),
+            ...(goal === undefined ? {} : { goal }),
         };
         if (depth) this.depth.set(id, depth);
         else this.depth.delete(id);
@@ -138,6 +155,7 @@ export class Indexer {
 
     /** Looks at one event, and adds, changes or removes what the index holds of it. */
     private take(room: Room, e: MatrixEvent): void {
+        if (this.cleared) return;
         const state = stateOf(e);
         if (this.seen.get(e) === state) return;
         this.seen.set(e, state);
@@ -222,12 +240,116 @@ export class Indexer {
         this.change((c) => c.forget.push(chatId));
     }
 
+    /** Deletes everything the index holds. */
+    async clear(): Promise<void> {
+        await this.desk.clear();
+        this.empty();
+    }
+
+    /** Forgets what was read, as the cleared index did. */
+    private empty(): void {
+        this.cleared = true;
+        this.depth.clear();
+        this.locked.clear();
+        this.goals.clear();
+        this.next = noChange();
+    }
+
+    /** Fills the index again after it was cleared, beginning with what is loaded in these chats. */
+    wake(chatIds: string[]): void {
+        this.cleared = false;
+        this.seen = new WeakMap();
+        this.change((c) => (c.wake = true));
+        for (const id of chatIds) this.read(id);
+    }
+
+    /** How many messages can't be read yet, in these chats or in all of them. */
+    lockedCount(chatIds: string[] = [...this.locked.keys()]): number {
+        return chatIds.reduce((n, id) => n + (this.locked.get(id)?.size ?? 0), 0);
+    }
+
+    /**
+     * Plans to read every chat afresh, back to the oldest message that is kept of it. After a long gap that can be older
+     * than what the chat was read back to since.
+     */
+    async aim(): Promise<void> {
+        const oldest = await this.desk.oldest();
+        for (const [id, depth] of [...this.depth]) {
+            const at = depth.from === null ? 0 : Math.min(depth.at, oldest[id] ?? Infinity);
+            this.goals.set(id, { at, begun: false });
+            this.setDepth(id, depth);
+        }
+    }
+
+    /** Takes a chat off the plan. */
+    settle(chatId: string): void {
+        if (this.goals.delete(chatId)) this.setDepth(chatId, this.depth.get(chatId) ?? null);
+    }
+
+    /** Whether a chat reaches as far back as planned. */
+    private isThere(chatId: string): boolean {
+        const depth = this.depth.get(chatId);
+        return !depth || depth.from === null || depth.at <= (this.goals.get(chatId)?.at ?? Infinity);
+    }
+
+    /**
+     * Drops what is kept of a chat, and reads what is loaded of it. Without loaded messages nothing would lead back to
+     * the older ones, so then the chat stays as it is.
+     */
+    private renew(chatId: string): boolean {
+        const room = this.client.getRoom(chatId);
+        const events = room?.getLiveTimeline().getEvents() ?? [];
+        if (!room || !events.length) return false;
+        for (const e of events) this.seen.delete(e);
+        const goal = this.goals.get(chatId);
+        if (goal) this.goals.set(chatId, { ...goal, begun: true });
+        this.locked.delete(chatId);
+        this.setDepth(chatId, null);
+        this.change((c) => c.forget.push(chatId));
+        this.readRoom(room);
+        return true;
+    }
+
+    /** Where the loaded messages of a chat go on into the past, if it has to be read further than that. */
+    private wayBack(chatId: string): string | undefined {
+        const timeline = this.client.getRoom(chatId)?.getLiveTimeline();
+        const at = timeline?.getEvents()[0]?.getTs() ?? 0;
+        const token = timeline?.getPaginationToken(sdk.EventTimeline.BACKWARDS);
+        return at > (this.goals.get(chatId)?.at ?? Infinity) ? (token ?? undefined) : undefined;
+    }
+
+    /**
+     * Reads a planned chat afresh, or goes on where that was interrupted. What is kept of it is only dropped once the
+     * server has given its first page, so nothing is lost while there is no connection or if the server refuses. `ask`
+     * makes the requests, and gives nothing for one that was refused.
+     */
+    async refresh(chatId: string, ask: <T>(request: () => Promise<T>) => Promise<T | undefined>): Promise<void> {
+        const goal = this.goals.get(chatId);
+        if (goal && !goal.begun) {
+            const from = this.wayBack(chatId);
+            const first = from === undefined ? undefined : await ask(() => this.ask(chatId, from));
+            if ((from !== undefined && !first) || !this.renew(chatId)) {
+                this.settle(chatId);
+                return;
+            }
+            if (first) await this.takeIn(chatId, first);
+        }
+        await this.unlock(chatId);
+        while (!this.isThere(chatId)) {
+            const from = this.depth.get(chatId)?.from;
+            await ask(() => this.readPage(chatId));
+            // The server has no more of it, or doesn't say how to go on.
+            if (this.depth.get(chatId)?.from === from) break;
+        }
+        this.settle(chatId);
+    }
+
     /** Searches the index, and says how much of the chats it covers. */
     async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Results & Reach> {
         const found = await this.desk.find(query, chatIds, narrow);
         const depths = (chatIds ?? []).map((id) => this.depth.get(id));
         const whole = depths.length > 0 && depths.every((d) => d?.from === null);
-        const locked = (chatIds ?? [...this.locked.keys()]).reduce((n, id) => n + (this.locked.get(id)?.size ?? 0), 0);
+        const locked = this.lockedCount(chatIds);
         if (whole || !depths.length || depths.some((d) => !d)) return { ...found, whole, locked };
         return {
             ...found,
@@ -254,7 +376,7 @@ export class Indexer {
     }
 
     /** The SDK leaves loaded messages locked until someone looks at them. */
-    private async unlock(chatId: string): Promise<void> {
+    async unlock(chatId: string): Promise<void> {
         const room = this.client.getRoom(chatId);
         if (!room) return;
         const events = room
@@ -267,30 +389,27 @@ export class Indexer {
         this.readRoom(room);
     }
 
-    /** Unlocks what is loaded in each chat, and reads one page in those that have had none, one after another. */
-    async fill(chatIds: string[]): Promise<void> {
-        if (this.filling) return;
-        this.filling = true;
-        // How far each chat reaches is known once its loaded messages were read.
-        while (this.working) await new Promise((r) => setTimeout(r, 50));
-        try {
-            for (const id of chatIds) {
-                await this.unlock(id);
-                if (this.depth.get(id)?.pages === 0) await this.readPage(id);
-            }
-        } catch {
-            // The rest follows after the next start, or when the person asks for it.
-        } finally {
-            this.filling = false;
-        }
+    /** Whether search never read older messages of a chat by itself. */
+    isNew(chatId: string): boolean {
+        return this.depth.get(chatId)?.pages === 0;
+    }
+
+    /** Asks the server for the messages of a chat before a place in it. */
+    private async ask(chatId: string, from: string): Promise<Page> {
+        return { from, ...(await this.client.createMessagesRequest(chatId, from, PAGE, sdk.Direction.Backward)) };
     }
 
     /** Reads the next page of older messages in a chat, and adds them to the index. */
-    private async readPage(chatId: string): Promise<void> {
-        const depth = this.depth.get(chatId);
+    async readPage(chatId: string): Promise<void> {
+        const from = this.depth.get(chatId)?.from;
+        if (typeof from === "string" && this.client.getRoom(chatId))
+            await this.takeIn(chatId, await this.ask(chatId, from));
+    }
+
+    /** Adds a page to the index. The chat reaches further back if the page follows on from what was read. */
+    private async takeIn(chatId: string, page: Page): Promise<void> {
         const room = this.client.getRoom(chatId);
-        if (!room || typeof depth?.from !== "string") return;
-        const page = await this.client.createMessagesRequest(chatId, depth.from, PAGE, sdk.Direction.Backward);
+        if (!room) return;
         const map = this.client.getEventMapper();
         const events = page.chunk.map((raw) => map({ ...raw, room_id: chatId }));
         await Promise.all(events.map((e) => this.client.decryptEventIfNeeded(e)));
@@ -299,7 +418,8 @@ export class Indexer {
             // Its key can still arrive, from the backup or another device.
             if (e.isDecryptionFailure()) e.on(sdk.MatrixEventEvent.Decrypted, () => this.take(room, e));
         }
-        if (this.depth.get(chatId)?.from !== depth.from) return;
+        const depth = this.depth.get(chatId);
+        if (depth?.from !== page.from) return;
         this.setDepth(chatId, {
             from: page.end ?? null,
             at: events.at(-1)?.getTs() ?? depth.at,
