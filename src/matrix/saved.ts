@@ -62,6 +62,8 @@ const notYet = () => new Error("Still connecting. Try again in a moment.");
 const STILL_CONNECTING = () => Promise.reject(notYet());
 /** The search index before it is there. */
 const NO_INDEX: SearchCare = {
+    activity: STILL_CONNECTING,
+    watch: () => () => undefined,
     coverage: STILL_CONNECTING,
     rebuild: STILL_CONNECTING,
     stop: STILL_CONNECTING,

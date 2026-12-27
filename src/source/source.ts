@@ -3,6 +3,7 @@
  * implement it, and src/ui knows nothing else about either.
  */
 
+import type { ActivityQuery, Collected } from "../domain/activity.ts";
 import type { Entry, Narrow } from "../domain/findable.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type {
@@ -105,6 +106,18 @@ export interface Found {
     cleared?: boolean;
 }
 
+/** The messages that mention the person or answer theirs, and how much of the past they are from. */
+export interface Activity extends Collected {
+    /** Everything these chats ever held was looked through. */
+    whole: boolean;
+    /** How many messages can't be read yet, so weren't looked through. */
+    locked: number;
+    /** How many chats still have to be read again, because earlier versions didn't keep what this needs. */
+    pending: number;
+    /** The person cleared the index, so there was nothing to look through. */
+    cleared?: boolean;
+}
+
 /** What the search index holds, and what is being done with it. */
 export interface Coverage {
     /** How many messages can be found. */
@@ -125,6 +138,10 @@ export interface Coverage {
 
 /** The index that search looks through. Nothing here touches anything else that is saved. */
 export interface SearchCare {
+    /** Collects the messages that mention the person or answer theirs. Nothing is marked as read by it. */
+    activity(query: ActivityQuery): Promise<Activity>;
+    /** Calls back when the index was told of something new. Returns a way to stop that. */
+    watch(listener: () => void): () => void;
     /** Tells what the index holds now. */
     coverage(): Promise<Coverage>;
     /**

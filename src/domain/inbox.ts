@@ -38,8 +38,8 @@ export interface Conversation {
     preview: string;
 }
 
-/** A part of the inbox that can be shown on its own. The outbox lists messages, and the others chats. */
-export type View = "inbox" | "low" | "snoozed" | "requests" | "archive" | "outbox";
+/** A part of the inbox that can be shown on its own. Activity and the outbox list messages, and the others chats. */
+export type View = "inbox" | "low" | "snoozed" | "requests" | "archive" | "outbox" | "activity";
 
 /** The networks and accounts, by id, to look up what a chat belongs to. */
 export interface Directory {
@@ -179,9 +179,13 @@ function inView(c: Conversation, view: View): boolean {
         case "archive":
             return c.archived;
         case "outbox":
+        case "activity":
             return false;
     }
 }
+
+/** Whether a part of the inbox lists messages, and not chats. */
+export const listsMessages = (view: View): boolean => view === "outbox" || view === "activity";
 
 /** Only one network or one label. */
 export interface Scope {

@@ -1,7 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ListChecks, Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { listFor, type View } from "../domain/inbox.ts";
+import { listFor, listsMessages, type View } from "../domain/inbox.ts";
+import { Activity } from "./Activity.tsx";
 import { ChatRow, DraftedChat, PinnedChat } from "./ChatRows.tsx";
 import { useInbox, useList, useSnapshot } from "./data.ts";
 import { DraftsHead } from "./DraftRows.tsx";
@@ -27,6 +28,7 @@ const EMPTY: Record<View, [string, string]> = {
     requests: ["No requests", "People you haven't written with yet show here."],
     archive: ["Nothing archived", "Archived chats show here until something new arrives."],
     outbox: ["Nothing is waiting", "Messages that haven't arrived show here."],
+    activity: ["No activity", "Messages that mention you or reply to you show here."],
 };
 /** The height of a row in pixels. */
 const ROW = 60;
@@ -39,7 +41,7 @@ function Nothing() {
     const { view, network, label, filter, set } = useUi();
     const requests = listFor(all, "requests", { network, label }).rest.length;
     // The filter is for chats.
-    const name = view === "outbox" ? "" : filterName(filter);
+    const name = listsMessages(view) ? "" : filterName(filter);
     const caughtUp = view === "inbox" && filter.what === "unread" && !filter.who;
     const [title, text] = name
         ? [caughtUp ? "You're all caught up" : "No chats match", `The filter is on: ${name}.`]
@@ -174,8 +176,8 @@ export function ChatList() {
                     <>
                         <div className="flex min-w-0 items-center gap-1">
                             <ViewSwitcher trigger={switcher} />
-                            {view !== "outbox" && <FilterMenu />}
-                            {view !== "outbox" && changes === "on" && order.length > 0 && (
+                            {!listsMessages(view) && <FilterMenu />}
+                            {!listsMessages(view) && changes === "on" && order.length > 0 && (
                                 <button
                                     type="button"
                                     className="icon-btn"
@@ -200,6 +202,8 @@ export function ChatList() {
             </div>
             {view === "outbox" ? (
                 <Outbox otherwise={switcher} empty={<Nothing />} />
+            ) : view === "activity" ? (
+                <Activity empty={<Nothing />} />
             ) : (
                 /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
                 The arrow keys move between the buttons inside. */

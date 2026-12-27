@@ -2,7 +2,8 @@
  * @file Search over the messages that this browser has read. It is held in memory, and saved by whoever owns the index.
  */
 
-import { reworded, type Entry, type Narrow } from "./findable.ts";
+import { collect, type ActivityQuery, type Collected } from "./activity.ts";
+import { reworded, type About, type Entry, type Narrow } from "./findable.ts";
 import { termsOf } from "./query.ts";
 import { fold } from "./text.ts";
 
@@ -13,6 +14,7 @@ export interface Edit {
     id: string;
     by: string;
     text: string;
+    names?: About["names"];
     at: number;
     edit: string;
 }
@@ -34,6 +36,10 @@ const same = (a: Entry, b: Entry) =>
     a.by === b.by &&
     a.mine === b.mine &&
     a.kind === b.kind &&
+    a.to === b.to &&
+    a.answers === b.answers &&
+    a.names === b.names &&
+    a.spoils === b.spoils &&
     a.link === b.link;
 
 /** Every searchable message in memory. Reading through all of them is fast enough, and finds parts of words. */
@@ -69,8 +75,9 @@ export class SearchIndex {
         this.edits.delete(key);
         const old = this.chats.get(e.chatId)?.get(e.id);
         const at = e.edit?.at ?? -Infinity;
-        if (waiting && waiting.at > at) return reworded(e, waiting.text, { id: waiting.edit, at: waiting.at });
-        return old?.edit && old.edit.at > at ? reworded(e, old.text, old.edit) : e;
+        if (waiting && waiting.at > at)
+            return reworded(e, waiting.text, waiting.names, { id: waiting.edit, at: waiting.at });
+        return old?.edit && old.edit.at > at ? reworded(e, old.text, old.names, old.edit) : e;
     }
 
     /** Gives a message new words, or keeps them until it is read. Returns whether anything changed. */
@@ -79,7 +86,7 @@ export class SearchIndex {
         const old = this.chats.get(x.chatId)?.get(x.id);
         if (old) {
             if (old.by !== x.by || (old.edit && !isNewer(x, old.edit.at, old.text))) return false;
-            return this.put(reworded(plain(old), x.text, { id: x.edit, at: x.at }));
+            return this.put(reworded(plain(old), x.text, x.names, { id: x.edit, at: x.at }));
         }
         const key = keyOf(x.chatId, x.id, x.by);
         const waiting = this.edits.get(key);
@@ -190,6 +197,13 @@ export class SearchIndex {
         return { hits, more: false };
     }
 
+    /** Collects the messages that mention the person or answer theirs. */
+    activity(query: ActivityQuery, now = Date.now()): Collected {
+        const find = (chatId: string, id: string) => this.chats.get(chatId)?.get(id);
+        const all = collect(this.newestFirst(), find, query, now);
+        return { ...all, items: all.items.map((i) => ({ ...i, entry: plain(i.entry) })) };
+    }
+
     /** How many messages can be found, and when the oldest was sent. */
     reach(chats?: ReadonlySet<string>): { count: number; since?: number } {
         const all = chats ? this.newestFirst().filter((e) => chats.has(e.chatId)) : this.newestFirst();
@@ -217,7 +231,7 @@ const isNewer = (x: Edit, at: number, text: string) => x.at > at || (x.at === at
 const keyOf = (chatId: string, id: string, by: string) => [chatId, id, by].join("\n");
 
 /** An entry without what is only kept to search faster. */
-function plain(kept: Kept): Entry {
+function plain(kept: Entry): Entry {
     const e: Entry & { folded?: string } = { ...kept };
     delete e.folded;
     return e;
@@ -238,6 +252,7 @@ function fitting({ sender, mine, kinds, before }: Narrow): (e: Entry) => boolean
         return fits;
     };
     return (e) =>
+        !e.sticker &&
         (before === undefined || e.at < before) &&
         (mine === undefined || !!e.mine === mine) &&
         (!kinds || kinds.some((k) => (k === "link" ? e.link : e.kind === k))) &&

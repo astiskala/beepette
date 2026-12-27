@@ -186,7 +186,7 @@ export const plainText = (nodes: Rich[], spoiler?: string): string =>
     }).trim();
 
 /** Whether any part of a text is covered as a spoiler. */
-const holdsSpoiler = (nodes: Rich[]): boolean =>
+export const holdsSpoiler = (nodes: Rich[]): boolean =>
     nodes.some((n) => typeof n !== "string" && (n.tag === "spoiler" || holdsSpoiler(n.children)));
 
 /** The words for places where a spoiler can't be uncovered, such as previews and notifications. */

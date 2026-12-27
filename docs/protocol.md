@@ -96,6 +96,8 @@ A merged chat is a room of type `com.beeper.union`, with `com.beeper.union: true
 | `org.matrix.msc3381.poll.end`                                              | The end of a poll. Never sent                                                                                                | Published: [MSC3381][msc3381]                                                    | No                                    |
 | `m.receipt`, `m.typing`                                                    | Who has read and who is typing. Bridges pass both on                                                                         | Published: [Matrix][mx-receipts], [mautrix-go][go-portal]                        | No                                    |
 
+Activity reads `m.mentions` as [Matrix][mx-mentions] defines it. `room`, which mentions everyone, isn't used.
+
 Threads are shown as replies. Clients also point `m.in_reply_to` at the previous message, for apps that don't know threads, so Beepette quotes the start of the thread instead. A reply joins the thread because [the bridge puts it there][go-portal].
 
 ## Files
@@ -203,6 +205,7 @@ Beyond the rows marked "No":
 [mx-image]: https://spec.matrix.org/v1.13/client-server-api/#mimage
 [mx-location]: https://spec.matrix.org/v1.13/client-server-api/#mlocation
 [mx-push]: https://spec.matrix.org/v1.13/client-server-api/#put_matrixclientv3pushrulesglobalkindruleid
+[mx-mentions]: https://spec.matrix.org/v1.13/client-server-api/#user-and-room-mentions
 [mx-receipts]: https://spec.matrix.org/v1.13/client-server-api/#receipts
 [mx-sticker]: https://spec.matrix.org/v1.13/client-server-api/#sticker-messages
 [mx-tags]: https://spec.matrix.org/v1.13/client-server-api/#room-tagging

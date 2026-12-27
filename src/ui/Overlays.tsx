@@ -1,10 +1,10 @@
 import { CircleX, ListFilter, Search, MessagesSquare, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { searchConversations } from "../domain/inbox.ts";
+import { listsMessages, searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
-import { placesOf, useInbox, useList, useOutbox, useSnapshot, useSource } from "./data.ts";
+import { placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { MOD, SHORTCUTS } from "./keys.ts";
 import { useLayout } from "./layout.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
@@ -14,7 +14,7 @@ import { Modal } from "./Modal.tsx";
 import { SearchMessages } from "./SearchMessages.tsx";
 import { Settings } from "./Settings.tsx";
 import { FILTERS } from "./filters.ts";
-import { viewsFor } from "./views.ts";
+import { useViews } from "./useViews.ts";
 import { useUi } from "./state.ts";
 import { startPicking, usePicking } from "./picking.ts";
 import { useTouch } from "./touch.ts";
@@ -41,11 +41,7 @@ function Palette() {
     const { selected, letterKeys, set, network, label, view } = useUi();
     const input = useRef<HTMLInputElement>(null);
     const labelId = labels.find((l) => l.id === label)?.id;
-    const outbox = useOutbox({ network, label: labelId }).length;
-    const views = useMemo(
-        () => viewsFor(all, { network, label: labelId }, view, outbox),
-        [all, network, labelId, view, outbox],
-    );
+    const views = useViews({ network, label: labelId });
     const [query, setQuery] = useState("");
     const [index, setIndex] = useState(0);
     const list = useRef<HTMLDivElement>(null);
@@ -90,8 +86,8 @@ function Palette() {
                 id: `f-${name}`,
                 label: name,
                 hint: letterKeys ? (key ?? "") : "",
-                // The outbox holds messages, which have no filter.
-                run: () => set({ filter, ...(view === "outbox" && { view: "inbox" as const }) }),
+                // A list of messages has no filter.
+                run: () => set({ filter, ...(listsMessages(view) && { view: "inbox" as const }) }),
             })),
             ...(["light", "dark", "system"] as const).map((t) => ({
                 id: `t-${t}`,
@@ -99,7 +95,7 @@ function Palette() {
                 hint: "",
                 run: () => set({ theme: t }),
             })),
-            ...(changes === "on" && view !== "outbox"
+            ...(changes === "on" && !listsMessages(view)
                 ? [{ id: "select", label: "Select chats", hint: letterKeys ? "X" : "", run: startPicking }]
                 : []),
             { id: "settings", label: "Settings", hint: `${MOD} ,`, run: () => set({ dialog: "settings" }) },

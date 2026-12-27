@@ -90,6 +90,7 @@ export class DemoSource implements Source {
     private emit(): void {
         this.snap = { ...this.snap, outbox: this.outbox.list() };
         this.listeners.forEach((l) => l());
+        this.searchCare.changed();
     }
 
     /** Replaces what is shown. */

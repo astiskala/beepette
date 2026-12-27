@@ -13,6 +13,7 @@ import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
 import { backWithin, goBack, useBrowserHistory, useHasBefore } from "./trail.ts";
+import { useActivityFeed } from "./useActivity.ts";
 import { useAlerts } from "./useAlerts.ts";
 
 /** Ignores files dropped where nothing takes them. The browser would open them in place of Beepette. */
@@ -43,6 +44,7 @@ function Shell() {
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
     useAlerts(inbox);
+    useActivityFeed();
     useArchiveOnReply(inbox, order);
     useNoStrayDrop();
     useEffect(() => {

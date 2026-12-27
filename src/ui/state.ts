@@ -4,6 +4,7 @@
  */
 
 import { create } from "zustand";
+import type { Part } from "../domain/activity.ts";
 import type { Tone } from "../domain/emoji.ts";
 import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
@@ -71,6 +72,8 @@ export interface UiState {
     label: string | undefined;
     /** Leaves only some chats of the open list. Not kept for the next visit, when it would hide chats by surprise. */
     filter: Filter;
+    /** The part of Activity that is open. */
+    activity: Part;
     details: boolean;
     dialog: "palette" | "help" | "settings" | "search" | "date" | undefined;
     /** What the message search opens with. */
@@ -187,6 +190,7 @@ function load(): Partial<UiState> {
 export const useUi = create<UiState>()((set) => ({
     selected: undefined,
     view: "inbox",
+    activity: "all",
     network: undefined,
     label: undefined,
     filter: {},

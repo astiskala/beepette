@@ -35,6 +35,7 @@ const desk: SearchDesk = {
             ...index.find(query, ids && { chats: new Set(ids) }),
             count: index.reach(ids && new Set(ids)).count,
         }),
+    activity: (query) => Promise.resolve(index.activity(query)),
     about: () => Promise.resolve({ ...index.reach(), bytes: 0, cleared }),
     oldest: () => Promise.resolve(index.oldest()),
     clear: () => {
@@ -261,7 +262,7 @@ describe("reaching further back", () => {
         vi.spyOn(client, "decryptEventIfNeeded").mockImplementation(async (e) => {
             if (e.shouldAttemptDecryption()) await e.attemptDecryption(backend as never);
         });
-        saved = { [CHAT]: { from: null, at: 5, pages: 1 } };
+        saved = { [CHAT]: { from: null, at: 5, pages: 1, related: true } };
         await restart();
         await chatWith([raw("m.room.encrypted", FRIEND, { algorithm: "m.megolm.v1.aes-sha2" })]);
         await read();
@@ -360,6 +361,49 @@ describe("how far search reaches", () => {
     });
 });
 
+describe("what messages have to do with the person", () => {
+    const query = { chatIds: [CHAT], part: "all" as const, most: 9, unread: {} };
+    const replyTo = (of: Json) => ({ "m.relates_to": { "m.in_reply_to": { event_id: of.event_id } } });
+    it("notes mentions and replies, also in messages that were edited", async () => {
+        const mine = text(ME, "who cooks?");
+        const named = text(FRIEND, "you do", { "m.mentions": { user_ids: [ME] } });
+        const byName = text(FRIEND, "@Me you do");
+        const answer = text(FRIEND, "not me", { ...replyTo(mine), "m.mentions": { user_ids: [ME] } });
+        const later = text(FRIEND, "hm");
+        const room = await chatWith([mine, named, byName, answer, later]);
+        await read();
+        const kinds = async () =>
+            (await indexer.activity(query)).items.map((i) => [i.entry.text, i.mention, i.reply]).reverse();
+        expect(await kinds()).toEqual([
+            ["you do", true, false],
+            ["not me", false, true],
+        ]);
+        const change = edit(FRIEND, later, "you");
+        Object.assign((change.content as Json)["m.new_content"] as Json, { "m.mentions": { user_ids: [ME] } });
+        room.findEventById(String(later.event_id))?.makeReplaced(new sdk.MatrixEvent(change));
+        await receive(room, [text(FRIEND, "ok")]);
+        await read();
+        expect(await kinds()).toContainEqual(["you", true, false]);
+    });
+    it("reads chats again that were kept without that, and says how many are left", async () => {
+        const old = text(FRIEND, "you do", { "m.mentions": { user_ids: [ME] } });
+        saved = { [CHAT]: { from: "deep", at: 40, pages: 2 } };
+        index.put({ chatId: CHAT, id: String(old.event_id), at: 50, sender: "Dana", by: FRIEND, text: "you do" });
+        await restart();
+        await chatWith([text(FRIEND, "now")]);
+        await read();
+        expect(await indexer.activity(query)).toMatchObject({ items: [], pending: 1, whole: false });
+        // What is kept stays until the server has answered.
+        expect(texts()).toContain("you do");
+        answer = () => json({ chunk: [{ ...old, origin_server_ts: 40 }], start: "older" });
+        await filling.fill([CHAT]);
+        expect(await indexer.activity(query)).toMatchObject({ counts: { mentions: 1 }, pending: 0, whole: true });
+        expect(saved[CHAT]).toMatchObject({ related: true });
+        await restart();
+        expect(indexer.goals.size).toBe(0);
+    });
+});
+
 describe("rebuilding and clearing", () => {
     /** A chat whose older messages come on numbered pages, the newest first, and the last leads nowhere. */
     const older = (...pages: Json[][]) => {
@@ -431,7 +475,7 @@ describe("rebuilding and clearing", () => {
         room.getLiveTimeline().setPaginationToken("older", sdk.EventTimeline.BACKWARDS);
         indexer.read("!first:s");
         await settle();
-        saved["!first:s"] = { from: null, at: 1, pages: 1 };
+        saved["!first:s"] = { from: null, at: 1, pages: 1, related: true };
         await restart();
         answer = () => json({ errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 60_000 }, 429);
         const rebuilt = filling.rebuild(["!first:s"]);
@@ -443,7 +487,7 @@ describe("rebuilding and clearing", () => {
         await settle();
         expect(asked).toHaveLength(1);
         expect([filling.unfinished, filling.progress, texts().length]).toEqual([false, undefined, 3]);
-        expect(saved[CHAT]).toEqual({ from: null, at: expect.any(Number) as number, pages: 2 });
+        expect(saved[CHAT]).toEqual({ from: null, at: expect.any(Number) as number, pages: 2, related: true });
     });
     it("waits when the server wants a pause, and leaves a chat as it is that it refuses", async () => {
         await reachBack();

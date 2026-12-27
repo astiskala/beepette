@@ -10,7 +10,7 @@ import { pickedOf, startPicking, stopPicking, toggle, usePicking } from "./picki
 import { useUi } from "./state.ts";
 import { toggleUnreadOnly, UNREAD_KEY } from "./filters.ts";
 import { viewAt } from "./views.ts";
-import type { Conversation } from "../domain/inbox.ts";
+import { listsMessages, type Conversation } from "../domain/inbox.ts";
 import { focusComposer } from "./notice.ts";
 
 /** Whether this is a Mac, where Cmd does what Ctrl does elsewhere. */
@@ -22,7 +22,7 @@ export const MOD = MAC ? "⌘" : "Ctrl";
 export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["Mod", "K"], label: "Find a chat or action" },
     { keys: ["Mod", "Shift", "F"], label: "Search messages" },
-    { keys: ["1", "3", "–", "7"], label: "Inbox, Low priority, Snoozed, Requests, Archive, Outbox" },
+    { keys: ["1", "3", "–", "8"], label: "Inbox, Low priority, Snoozed, Requests, Archive, Outbox, Activity" },
     { keys: [UNREAD_KEY], label: "Show only unread chats, or all again" },
     { keys: ["J"], label: "Next chat" },
     { keys: ["K"], label: "Previous chat" },
@@ -84,9 +84,9 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
         return true;
     }
     if (key === UNREAD_KEY) {
-        // The outbox holds messages, so there it goes to the inbox.
+        // The filter is for chats, so from a list of messages it goes to the inbox.
         ui.set(
-            ui.view === "outbox"
+            listsMessages(ui.view)
                 ? { view: "inbox", filter: { what: "unread" } }
                 : { filter: toggleUnreadOnly(ui.filter) },
         );
