@@ -121,12 +121,7 @@ export function Shared({ c, onAction }: { c: Conversation; onAction: (() => void
             </Group>
             {none && <p className="text-sm text-soft">No photos, files or links in the messages loaded so far.</p>}
             {hasOlder && (
-                <button
-                    type="button"
-                    disabled={loading}
-                    className="side-btn mt-2 disabled:opacity-60"
-                    onClick={loadOlder}
-                >
+                <button type="button" disabled={loading} className="side-btn mt-2" onClick={loadOlder}>
                     {loading ? "Loading older messages" : "Look in older messages"}
                 </button>
             )}

@@ -103,7 +103,7 @@ function AddSomeone({ chat }: { chat: Chat }) {
                 placeholder="Find a person"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="mt-3 h-9 shrink-0 rounded-lg border border-edge bg-transparent px-3 text-sm placeholder:text-soft"
+                className="field mt-3 shrink-0"
             />
             <div role="radiogroup" aria-label="People" className="mt-2 min-h-24 flex-1 overflow-y-auto text-sm">
                 {options.slice(0, 100).map((p) => (

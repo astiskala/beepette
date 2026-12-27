@@ -272,7 +272,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                         found={found}
                         task={{ busy, run }}
                         further={further}
-                        className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-ink hover:bg-hover"
+                        className="btn -mx-2.5 px-2.5! text-xs! text-ink"
                     />
                 )}
             </div>

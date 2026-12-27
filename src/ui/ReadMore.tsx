@@ -24,7 +24,7 @@ export function ReadMore({
         run(cleared ? () => searchCare.rebuild() : further);
     };
     return (
-        <button type="button" disabled={busy} onClick={press} className={`${className} disabled:opacity-60`}>
+        <button type="button" disabled={busy} onClick={press} className={className}>
             {busy ? waiting : cleared ? "Rebuild the index" : "Look further back"}
         </button>
     );

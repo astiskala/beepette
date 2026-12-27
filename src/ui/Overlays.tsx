@@ -12,7 +12,7 @@ import { GroupDialogs } from "./GroupDialogs.tsx";
 import { Health } from "./Health.tsx";
 import { VerifyDialog } from "./VerifyDialog.tsx";
 import { MergeDialog } from "./MergeDialog.tsx";
-import { Modal } from "./Modal.tsx";
+import { DialogHead, Modal } from "./Modal.tsx";
 import { SearchMessages } from "./SearchMessages.tsx";
 import { Settings } from "./Settings.tsx";
 import { FILTERS } from "./filters.ts";
@@ -236,14 +236,15 @@ function Help() {
     return (
         <Modal label="Shortcuts" onClose={close} className="my-auto w-[min(26rem,calc(100vw-2rem))]">
             <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
-                <h2 className="px-5 pt-5 pb-3 text-title font-semibold">Shortcuts</h2>
+                <DialogHead title="Shortcuts" onClose={close} />
                 {/* It takes the focus so that the keys scroll it, starting at the top. */}
                 <div
                     role="region"
                     aria-label="All shortcuts"
                     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- a list that scrolls has to be reachable by keyboard
                     tabIndex={0}
-                    className="min-h-0 overflow-y-auto px-5 py-1"
+                    data-first
+                    className="dialog-body pt-4"
                 >
                     <dl className="space-y-1.5 text-sm">
                         {SHORTCUTS.filter(
@@ -264,15 +265,6 @@ function Help() {
                     {!letterKeys && (
                         <p className="mt-4 text-sm text-soft">Single-letter shortcuts are off in the settings.</p>
                     )}
-                </div>
-                <div className="px-5 pt-3 pb-5">
-                    <button
-                        type="button"
-                        onClick={close}
-                        className="h-8 touch:h-10 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent"
-                    >
-                        Close
-                    </button>
                 </div>
             </div>
         </Modal>

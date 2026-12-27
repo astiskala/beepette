@@ -52,7 +52,7 @@ export function TimerSetting({ chat }: { chat: Chat }) {
                     disabled={busy}
                     aria-describedby={`${id}-who`}
                     onChange={(e) => setPicked(e.target.value)}
-                    className="min-w-0 flex-1 rounded-md border border-edge bg-page px-2 py-1"
+                    className="field"
                 >
                     <option value="">Never</option>
                     {options.map((t) => (

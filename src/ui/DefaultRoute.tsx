@@ -23,7 +23,7 @@ export function DefaultRoute({ c }: { c: Conversation }) {
                 value={known ? preferred : ""}
                 aria-describedby={`${id}-how`}
                 onChange={(e) => choose(e.target.value)}
-                className="mt-1 w-full rounded-md border border-edge bg-page px-2 py-1"
+                className="field mt-1"
             >
                 <option value="">None, use the latest</option>
                 {membersOf(c, dir).map((chat) => (

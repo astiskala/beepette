@@ -102,7 +102,7 @@ export function EmojiPicker({
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Find an emoji"
                 placeholder="Find an emoji"
-                className="mb-2 h-8 touch:h-10 w-full rounded-lg border border-edge bg-transparent px-2.5 text-sm outline-none placeholder:text-soft focus:border-soft"
+                className="field mb-2"
             />
             <div ref={grid} className="grid max-h-56 grid-cols-8 overflow-y-auto [scrollbar-width:thin]">
                 {shown.map((e) => (
