@@ -231,8 +231,8 @@ export class MatrixSource implements Source {
     }
 
     /** Searches messages, in these chats or in all of them. */
-    search(query: string, chatIds?: string[]): Promise<Found> {
-        return this.searching.find(query, chatIds);
+    search(...args: Parameters<Source["search"]>): Promise<Found> {
+        return this.searching.find(...args);
     }
 
     /** Reads older messages into the search. Returns whether there are more. */

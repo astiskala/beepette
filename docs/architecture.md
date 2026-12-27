@@ -89,7 +89,7 @@ Within one chat, the server's order holds, whatever the clocks say. A merged tim
 
 `src/matrix/history.ts` loads older messages instead of the SDK's `scrollback`. When a long gap restarts a chat's timeline, `scrollback` can add a page that belonged to the old one, and the messages in the gap are then never requested.
 
-Beeper's server can't search encrypted messages, so a worker keeps an encrypted index of what this browser has read. Edits replace and deletions remove what it holds. A disappearing message is indexed only while its end is known and still to come. Results always say how far back they reach, and how many messages couldn't be read.
+Beeper's server can't search encrypted messages, so a worker keeps an encrypted index of what this browser has read. For filters it also keeps who sent a message and what it holds, so a photo without a caption can be found. Edits replace and deletions remove what it holds. A disappearing message is indexed only while its end is known and still to come. Results always say how far back they reach, and how many messages couldn't be read.
 
 ## Start-up and storage
 

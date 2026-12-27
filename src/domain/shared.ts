@@ -26,6 +26,9 @@ const linked = (nodes: Rich[]): string[] =>
         return n.tag === "a" && n.href ? [n.href] : linked(n.children);
     });
 
+/** Whether plain words hold a web address. */
+export const hasLink = (text: string): boolean => text.search(ADDRESS) >= 0;
+
 /** Every web address that a message holds. */
 export function linksIn(body: Body): string[] {
     const text =

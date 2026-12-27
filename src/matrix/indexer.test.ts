@@ -26,7 +26,10 @@ const desk: SearchDesk = {
         Object.assign(saved, c.depth);
     },
     find: (query, ids) =>
-        Promise.resolve({ ...index.find(query, ids && new Set(ids)), count: index.reach(ids && new Set(ids)).count }),
+        Promise.resolve({
+            ...index.find(query, ids && { chats: new Set(ids) }),
+            count: index.reach(ids && new Set(ids)).count,
+        }),
     flush: () => Promise.resolve(),
     close: () => Promise.resolve(),
 };
@@ -328,6 +331,7 @@ describe("how far search reaches", () => {
         await indexer.further([CHAT], 1);
         await settle();
         expect(await indexer.find("x", [CHAT])).toMatchObject({ whole: true, locked: 1 });
+        expect(await indexer.find("x")).toMatchObject({ whole: false, locked: 1 });
         expect(saved[CHAT]?.locked).toEqual([locked.event_id]);
         const clearEvent = { type: "m.room.message", content: { msgtype: "m.text", body: "found" } };
         crypto.decryptEvent = () => Promise.resolve({ clearEvent }) as never;

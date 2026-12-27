@@ -23,7 +23,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do.
 - **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
-- **Search:** full-text search of the messages this browser has read.
+- **Search:** full-text search of the messages this browser has read, with filters for network, account, kind of chat, sender, dates, and photos, videos, files, voice messages or links.
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
 - **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.

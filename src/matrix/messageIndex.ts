@@ -3,7 +3,8 @@
  * through remoteDesk.ts.
  */
 
-import { SearchIndex, type Edit, type Entry } from "../domain/search.ts";
+import { completed, type Entry, type Narrow } from "../domain/findable.ts";
+import { SearchIndex, type Edit } from "../domain/search.ts";
 import type { Records } from "../storage/vault.ts";
 import { partOf, PARTS } from "./parts.ts";
 
@@ -42,7 +43,7 @@ export interface SearchDesk {
     /** Takes in what happened to messages. Saved a little later. */
     change(change: Change): void;
     /** Searches the messages of these chats, or of all of them. */
-    find(query: string, chatIds?: string[]): Promise<Results>;
+    find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Results>;
     /** Saves now, after any save that is under way. */
     flush(): Promise<void>;
     /** Saves and lets go of the storage. */
@@ -51,7 +52,9 @@ export interface SearchDesk {
 
 /** How long to collect changes before saving them, in milliseconds. */
 const SAVE_EVERY = 10_000;
-const DEPTH = "index depth";
+const DEPTH = "index reach";
+/** Its name before files without words were kept. What it says was read has to be read again to find them. */
+const OLD_DEPTH = "index depth";
 const EDITS = "index edits";
 /** The name under which one part of the index is saved. */
 const nameOf = (part: number) => `index ${part}`;
@@ -86,7 +89,10 @@ export class MessageIndex implements SearchDesk {
             get<Edit[]>(EDITS),
             ...Array.from({ length: PARTS }, (_, i) => get<Entry[]>(nameOf(i))),
         ]);
-        const all = parts.flatMap((p) => p ?? []);
+        // Without a reach these can be from before search knew of files, so they are completed as far as possible.
+        const all = parts.flatMap((p) => p ?? []).map((e) => (depth ? e : completed(e)));
+        if (!depth) for (const e of all) this.changed.add(partOf(e.chatId));
+        this.depthChanged ||= !depth && all.length > 0;
         // Saved before the author was, so edits of it can't be checked. Its chat is read again.
         const old = new Set(all.flatMap((e) => (e.by === undefined ? e.chatId : [])));
         for (const id of old) this.changed.add(partOf(id));
@@ -135,10 +141,13 @@ export class MessageIndex implements SearchDesk {
     }
 
     /** Searches the messages of these chats, or of all of them. */
-    async find(query: string, chatIds?: string[]): Promise<Results> {
+    async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Results> {
         await this.open();
         const chats = chatIds && new Set(chatIds);
-        return { ...this.index.find(query, chats), count: this.index.reach(chats).count };
+        return {
+            ...this.index.find(query, { ...(chats && { chats }), ...(narrow && { narrow }) }),
+            count: this.index.reach(chats).count,
+        };
     }
 
     /** Drops messages whose time is up. */
@@ -166,7 +175,9 @@ export class MessageIndex implements SearchDesk {
         for (const p of new Set([...this.depth.keys()].map(partOf))) if (!this.present.has(p)) changed.add(p);
         const entries = new Map([...changed].map((p) => [p, [] as Entry[]]));
         for (const id of this.index.chatIds()) entries.get(partOf(id))?.push(...this.index.in(id));
-        const records: Record<string, unknown> = depthChanged ? { [DEPTH]: Object.fromEntries(this.depth) } : {};
+        const records: Record<string, unknown> = depthChanged
+            ? { [DEPTH]: Object.fromEntries(this.depth), [OLD_DEPTH]: undefined }
+            : {};
         if (editsChanged) records[EDITS] = this.index.waiting();
         for (const [p, list] of entries) records[nameOf(p)] = list;
         try {

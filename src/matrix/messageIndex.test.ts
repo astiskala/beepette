@@ -1,8 +1,9 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Entry } from "../domain/search.ts";
+import type { Entry } from "../domain/findable.ts";
 import { eraseAll, Records, Vault } from "../storage/vault.ts";
 import { MessageIndex, noChange, type SearchDesk } from "./messageIndex.ts";
+import { partOf } from "./parts.ts";
 import { callDesk, serveDesk } from "./remoteDesk.ts";
 
 let vault: Vault;
@@ -118,6 +119,22 @@ describe("the saved search index", () => {
         desk = new MessageIndex(records);
         expect(await desk.open()).toEqual({});
     });
+    it("completes what was saved before it knew of files, and has the chats read again", async () => {
+        const records = await Records.join(vault.key);
+        const part = `index ${partOf("!a:s")}`;
+        const old = [entry("1", "https://a.example/b", { sender: "You" }), entry("2", "plain")];
+        await records.put({ [part]: old, "index edits": [], "index depth": { "!a:s": depth } });
+        await desk.close();
+        desk = new MessageIndex(await Records.join(vault.key));
+        expect(await desk.open()).toEqual({});
+        expect((await desk.find("", undefined, { mine: true, kinds: ["link"] })).hits).toHaveLength(1);
+        desk.change({ ...noChange(), depth: { "!a:s": depth } });
+        expect(await reopen()).toEqual({ "!a:s": depth });
+        expect((await desk.find("", undefined, { mine: true })).hits).toHaveLength(1);
+        expect((await desk.find("plain", undefined, { mine: false })).hits).toHaveLength(1);
+        expect(await records.get("index depth")).toBeUndefined();
+        records.close();
+    });
     it("never names a chat in the clear", async () => {
         await desk.open();
         desk.change({ ...noChange(), put: [entry("1", "x")] });
@@ -146,6 +163,7 @@ describe("the index in a worker", () => {
         far.change({ ...noChange(), put: [entry("1", "the van")] });
         expect((await far.find("van", ["!a:s"])).hits).toHaveLength(1);
         expect((await far.find("van", ["!b:s"])).hits).toHaveLength(0);
+        expect((await far.find("van", ["!a:s"], { mine: true })).hits).toHaveLength(0);
         await far.close();
         port1.close();
         const broken = new MessageChannel();

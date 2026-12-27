@@ -58,6 +58,13 @@ describe("search", () => {
         read();
         await vi.waitFor(() => expect(asked).toEqual(["!a:s", "!b:s"]));
     });
+    it("reads further back in the latest of many chats only", async () => {
+        const chats = Array.from({ length: 101 }, (_, i) => chat(`!${i}:s`, 101 - i));
+        const { search, client, asked } = await searching(chats, { keys: false });
+        search.attach(client);
+        await search.further(chats.map((c) => c.id));
+        expect([asked.length, asked[0], asked.includes("!0:s")]).toEqual([100, "!100:s", false]);
+    });
     it("waits for the keys before it reads anything by itself", async () => {
         const { search, client, asked, read } = await searching([chat(CHAT, 1)], { keys: false });
         search.attach(client);

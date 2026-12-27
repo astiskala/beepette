@@ -87,7 +87,7 @@ export function callDesk(port: MessagePort, { patience = PATIENCE, broken }: Lin
     return {
         open: () => ask("open"),
         change: (change) => void ask("change", change).catch(() => undefined),
-        find: (query, chatIds) => ask("find", query, chatIds),
+        find: (query, chatIds, narrow) => ask("find", query, chatIds, narrow),
         flush: () => askBriefly("flush"),
         close: () => askBriefly("close").finally(() => port.close()),
     };
