@@ -127,6 +127,8 @@ export interface Activity extends Collected {
     locked: number;
     /** How many chats still have to be read again, for a rebuild or because earlier versions didn't keep what this needs. */
     pending: number;
+    /** In how many chats threads may be missing, because earlier versions didn't keep which thread a message is in. */
+    unsorted: number;
     /** The person cleared the index, so there was nothing to look through. */
     cleared?: boolean;
 }

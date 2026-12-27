@@ -48,7 +48,7 @@ describe("activity", () => {
             mine("own", { names: "surely", to: "question" }),
         ]);
         expect(found.ids).toEqual(["mention", "both", "answer"]);
-        expect(found.counts).toEqual({ all: 3, mentions: 2, replies: 2 });
+        expect(found.counts).toEqual({ all: 3, mentions: 2, replies: 2, threads: 0 });
         expect(found.count).toBe(6);
     });
     it("takes a reply that lists the person for a reply, unless it answers someone else", () => {
@@ -139,5 +139,95 @@ describe("activity", () => {
         const index = new SearchIndex();
         if (kept) index.put(kept);
         expect(index.find("", { narrow: { sender: "Dana" } }).hits).toEqual([]);
+    });
+});
+
+describe("threads in activity", () => {
+    const reply = (id: string, more: Partial<Entry> = {}) => entry(id, { thread: "root", to: "root", ...more });
+    const threads = (entries: Entry[], query: Partial<ActivityQuery> = {}, now?: number) => {
+        const found = activity(entries, { part: "threads", ...query }, now);
+        return found.threads.map((t) => [t.chatId, t.root, t.last.id, t.count, t.why]);
+    };
+    it("lists those the person started, replied in or is mentioned in, the latest reply first", () => {
+        const all = [
+            mine("own"),
+            entry("theirs"),
+            entry("naming"),
+            entry("about me", { names: "surely" }),
+            entry("other"),
+            reply("1", { thread: "other", to: "other" }),
+            reply("2", { thread: "about me", to: "about me" }),
+            reply("3", { thread: "naming", to: "naming", names: "surely" }),
+            mine("4", { thread: "theirs", to: "theirs" }),
+            reply("5", { thread: "theirs", to: "theirs" }),
+            reply("6", { thread: "own", to: "own" }),
+        ];
+        const known = [
+            ["a", "own", "6", 1, "started"],
+            ["a", "theirs", "5", 2, "replied"],
+            ["a", "naming", "3", 1, "mentioned"],
+            ["a", "about me", "2", 1, "mentioned"],
+        ];
+        expect(threads(all)).toEqual(known);
+        expect(threads(all, { everyThread: true })).toEqual([...known, ["a", "other", "1", 1, undefined]]);
+        expect(activity(all).counts.threads).toBe(4);
+        expect(activity(all).threads).toEqual([]);
+        expect(activity(all, { part: "threads", most: 1 })).toMatchObject({ threads: [{ root: "own" }], items: [] });
+    });
+    it("makes no thread of ordinary replies, and tells threads with the same name in two chats apart", () => {
+        const all = [
+            mine("root"),
+            entry("answer", { to: "root" }),
+            mine("root", { chatId: "b" }),
+            reply("in a"),
+            reply("in b", { chatId: "b" }),
+            reply("also in b", { chatId: "b" }),
+        ];
+        expect(threads(all)).toEqual([
+            ["b", "root", "also in b", 2, "started"],
+            ["a", "root", "in a", 1, "started"],
+        ]);
+        expect(threads(all, { chatIds: ["a"] })).toHaveLength(1);
+        expect(threads([mine("root"), entry("answer", { to: "root" })])).toEqual([]);
+    });
+    it("keeps a thread whose first message isn't known, and finds it whatever its time", () => {
+        const known = activity([mine("mine", { thread: "root" })], { part: "threads" }).threads[0];
+        expect(known).toMatchObject({ root: "root", why: "replied" });
+        expect(known).not.toHaveProperty("first");
+        const answered = activity([reply("1", { answers: true })], { part: "threads" }).threads[0];
+        expect(answered).toMatchObject({ why: "started" });
+        const early = [reply("early", { at: 5 }), mine("root", { at: 9 })];
+        expect(activity(early, { part: "threads" }).threads[0]?.first?.id).toBe("root");
+    });
+    it("leaves out what was deleted or has disappeared, and says what goes next", () => {
+        const index = new SearchIndex();
+        for (const e of [mine("root"), reply("1", { until: 700 }), reply("2", { until: 500 }), reply("3")])
+            index.put(e);
+        const query: ActivityQuery = { chatIds: ["a"], part: "threads", most: 9, unread: {} };
+        const now = (at: number) => index.activity(query, at).threads[0];
+        expect(now(499)).toMatchObject({ count: 3, ending: { id: "2" } });
+        expect(now(500)).toMatchObject({ count: 2, ending: { id: "1" } });
+        index.remove("a", "3");
+        expect(now(500)).toMatchObject({ count: 1, last: { id: "1" } });
+        index.remove("a", "root");
+        expect(now(500)).toBeUndefined();
+        expect(now(700)).toBeUndefined();
+    });
+    it("counts only the replies that are known to be unread, and none of the person's own", () => {
+        const all = [mine("root"), reply("read"), reply("new"), mine("own", { thread: "root" })];
+        const found = activity(all, { part: "threads", unread: { a: ["new", "own", "elsewhere"] } });
+        expect(found.threads[0]?.fresh).toBe(1);
+        // The badge stays about mentions and replies.
+        expect(found.fresh).toEqual({ a: 1 });
+    });
+    it("copes with thousands of threads", () => {
+        const all = Array.from({ length: 5000 }, (_, i) => [
+            mine(`r${i}`),
+            reply(`x${i}`, { thread: `r${i}`, to: `r${i}` }),
+        ]).flat();
+        const start = performance.now();
+        const found = activity(all, { part: "threads", most: 50 });
+        expect(performance.now() - start).toBeLessThan(1000);
+        expect([found.threads.length, found.counts.threads]).toEqual([50, 5000]);
     });
 });

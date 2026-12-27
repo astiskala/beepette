@@ -23,6 +23,8 @@ interface Place {
     /** Where they were reading when they left. Missing until the messages have moved. */
     spot?: Target;
     results?: UiState["results"];
+    /** The thread that was open beside the messages. */
+    thread?: UiState["thread"];
     /** They came from another place, without the list of chats in between. */
     within: boolean;
 }
@@ -74,6 +76,14 @@ function leave(): void {
     reading = undefined;
 }
 
+/** Keeps what goes with the open chat at this place: the thread and the search that led there. */
+function noteBeside(now: UiState, before: UiState, opened: boolean): void {
+    // Opening another chat closes the thread, but the place where it was open keeps it.
+    if (now.thread !== before.thread && !opened) amend({ thread: now.thread });
+    const { results } = now;
+    if (results !== before.results && (!results || results.convo === now.selected)) amend({ results });
+}
+
 // Watching the state covers every way to a chat: the list, the keys, a search, a quote, a notification or a merge.
 useUi.subscribe((now, before) => {
     if (going) return;
@@ -96,8 +106,7 @@ useUi.subscribe((now, before) => {
             if (entries) history.pushState({ place: (stood = place.n) }, "");
         }
     }
-    const { results } = now;
-    if (results !== before.results && (!results || results.convo === now.selected)) amend({ results });
+    noteBeside(now, before, opened);
 });
 
 /** Finds the conversation of a place. A chat that was merged since is found in the merged one. */
@@ -121,6 +130,8 @@ function goTo(at: number, place: Place, c: Conversation | undefined): void {
         // A chat opens at its end by itself.
         const spot = place.spot?.end && selected !== c.id ? undefined : (place.spot ?? place.target);
         show(c, spot && { ...spot });
+        if (place.thread && c.chats.some((x) => x.id === place.thread?.chatId))
+            useUi.setState({ thread: { ...place.thread } });
         if (place.results) useUi.setState({ results: { ...place.results, convo: c.id } });
     } finally {
         going = false;

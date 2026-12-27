@@ -37,6 +37,7 @@ const same = (a: Entry, b: Entry) =>
     a.mine === b.mine &&
     a.kind === b.kind &&
     a.to === b.to &&
+    a.thread === b.thread &&
     a.answers === b.answers &&
     a.names === b.names &&
     a.spoils === b.spoils &&
@@ -197,11 +198,20 @@ export class SearchIndex {
         return { hits, more: false };
     }
 
-    /** Collects the messages that mention the person or answer theirs. */
+    /** Collects the messages that mention the person or answer theirs, and the threads they have to do with. */
     activity(query: ActivityQuery, now = Date.now()): Collected {
         const find = (chatId: string, id: string) => this.chats.get(chatId)?.get(id);
         const all = collect(this.newestFirst(), find, query, now);
-        return { ...all, items: all.items.map((i) => ({ ...i, entry: plain(i.entry) })) };
+        return {
+            ...all,
+            items: all.items.map((i) => ({ ...i, entry: plain(i.entry) })),
+            threads: all.threads.map(({ first, last, ending, ...t }) => ({
+                ...t,
+                last: plain(last),
+                ...(first ? { first: plain(first) } : {}),
+                ...(ending ? { ending: plain(ending) } : {}),
+            })),
+        };
     }
 
     /** How many messages can be found, and when the oldest was sent. */

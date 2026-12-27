@@ -9,7 +9,7 @@ import type { Conversation } from "../domain/inbox.ts";
 import { isUnread } from "../domain/inbox.ts";
 import type { Organise, Source } from "../source/source.ts";
 import { fitsBeside } from "./layout.ts";
-import { useUi, type Target } from "./state.ts";
+import { useUi, type OpenThread, type Target } from "./state.ts";
 import { say, withReason } from "./notice.ts";
 
 /** A change to one chat. */
@@ -142,6 +142,12 @@ export function open(source: Source, c: Conversation): void {
 
 /** Opens a chat at one of its messages. It counts as read once the person gets to its end. */
 export const openAt = (c: Conversation, target: Target): void => show(c, target);
+
+/** Opens a chat with one of its threads, at a reply in it. */
+export function openThreadAt(c: Conversation, thread: OpenThread): void {
+    show(c, { chatId: thread.chatId, id: thread.from });
+    useUi.setState({ thread });
+}
 
 /** The row to go to once this one leaves the list. */
 export function neighbour(order: Conversation[], id: string): string | undefined {
