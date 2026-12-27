@@ -32,6 +32,13 @@ export function startOf(day: string | undefined, later = 0): number | undefined 
     return date.getTime();
 }
 
+/** How a date field names the day of a moment. */
+export function fieldOf(at: number): string {
+    const d = new Date(at);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${String(d.getFullYear()).padStart(4, "0")}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 /** What the index has to look at in each message. Undefined if everything fits. */
 export function narrowOf({ by, sender, kinds, from, to }: SearchFilter): Narrow | undefined {
     const [first, end] = [startOf(from), startOf(to, 1)];

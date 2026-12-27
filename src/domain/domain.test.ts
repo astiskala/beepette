@@ -12,7 +12,8 @@ import {
     type View,
 } from "./inbox.ts";
 import { resolveRoute, type RouteInput } from "./route.ts";
-import { dayFrom, fieldOf, firstNew, joinPages, layoutTimeline, messageOn, withoutDeleted } from "./timeline.ts";
+import { fieldOf } from "./searchFilter.ts";
+import { dayFrom, firstNew, joinPages, layoutTimeline, messageOn, withoutDeleted } from "./timeline.ts";
 import type { Chat, Message } from "./types.ts";
 
 const dir: Directory = {

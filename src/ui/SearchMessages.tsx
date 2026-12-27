@@ -1,6 +1,7 @@
 import { Search, X, CircleX } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Narrow } from "../domain/findable.ts";
+import { adjusted, combined, completed } from "../domain/query.ts";
 import { chatsToSearch, narrowOf, type SearchFilter } from "../domain/searchFilter.ts";
 import type { Found } from "../source/source.ts";
 import { openAt } from "./actions.ts";
@@ -9,8 +10,10 @@ import { dayName } from "./format.ts";
 import { Modal } from "./Modal.tsx";
 import { ActiveFilters, FilterButton, FilterControls } from "./SearchFilters.tsx";
 import { partsOf } from "./searchParts.ts";
-import { SearchHit } from "./SearchHit.tsx";
+import { SearchList } from "./SearchList.tsx";
 import { useUi } from "./state.ts";
+import { useChoice } from "./useChoice.ts";
+import { useTyped } from "./useTyped.ts";
 import { useTask } from "./useTask.ts";
 import { rowId } from "./useTarget.ts";
 import { wordsOf } from "./notice.ts";
@@ -91,39 +94,67 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     const current = byId.get(useUi((s) => s.selected) ?? "");
     const [query, setQuery] = useState(start.query);
     const [here, setHere] = useState(start.here);
-    const [filter, setFilter] = useState<SearchFilter>(start.filter ?? {});
+    const [cursor, setCursor] = useState(start.query.length);
+    /** What the controls were set to. What was typed goes on top. */
+    const [set, setSet] = useState<SearchFilter>(start.filter ?? {});
     const [choosing, setChoosing] = useState(false);
-    // By its id at first, since the list may have changed since it was chosen.
-    const [at, setAt] = useState<{ id?: string; index: number }>(start.at ?? { index: 0 });
-    const setIndex = (n: number) => setAt({ index: n });
     const [round, setRound] = useState(0);
-    const [finished, setFinished] = useState(false);
+    /** The chats that hold nothing older. */
+    const [finished, setFinished] = useState<string>();
     const { busy, error, run } = useTask();
     const input = useRef<HTMLInputElement>(null);
-    const list = useRef<HTMLDivElement>(null);
     const scope = here ? current : undefined;
+    const searched = useMemo(() => (scope ? [scope] : all), [scope, all]);
+    const { words, typed, places, suggested } = useTyped(query, cursor, searched);
+    const filter = useMemo(() => combined(set, typed), [set, typed]);
     // Within one chat it doesn't matter which kind it is.
     const { who, ...rest } = filter;
     const applied = scope ? rest : filter;
-    const chatIds = (chatsToSearch(applied, scope ? [scope] : all, dir) ?? scope?.chats.map((c) => c.id))?.join("\n");
+    const chatIds = (chatsToSearch(applied, searched, dir) ?? scope?.chats.map((c) => c.id))?.join("\n");
     const narrow = useMemo(() => narrowOf(filter), [filter]);
-    const answer = useAnswer(query, chatIds, narrow, round);
+    const answer = useAnswer(words, chatIds, narrow, round);
     const filtered = partsOf(applied, inbox).length;
     const refilter = (f: SearchFilter) => {
-        setFilter(scope && who ? { ...f, who } : f);
-        setFinished(false);
-        setIndex(0);
+        const next = adjusted(query, set, scope && who ? { ...f, who } : f, places);
+        setQuery(next.query);
+        setCursor(next.query.length);
+        setSet(next.filter);
+        reset();
     };
     const owners = useMemo(() => new Map(all.flatMap((c) => c.chats.map((x) => [x.id, c] as const))), [all]);
     const hits = (answer?.found?.hits ?? []).flatMap((hit) => {
         const c = owners.get(hit.chatId);
         return c ? [{ hit, c }] : [];
     });
-    const same = at.id === undefined ? -1 : hits.findIndex(({ hit }) => rowId(hit) === at.id);
-    const active = Math.min(same < 0 ? at.index : same, hits.length - 1);
-    useEffect(() => {
-        list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-    }, [active]);
+    // Below an empty box they are the help. With a filter on, the results belong there.
+    const hints = !query.trim() && filtered ? [] : suggested.list;
+    const { active, point, reset, step } = useChoice(
+        hints.length,
+        hits.map(({ hit }) => rowId(hit)),
+        // Whoever typed a whole search wants its first result.
+        suggested.unfinished ? -hints.length : 0,
+        start.at,
+    );
+
+    const write = (text: string, to = text.length) => {
+        setQuery(text);
+        setCursor(to);
+        reset();
+    };
+    /** Where the cursor goes with the text that is about to be shown. Any later, and it would jump while they type on. */
+    const jump = useRef<number>(undefined);
+    useLayoutEffect(() => {
+        if (jump.current !== undefined) input.current?.setSelectionRange(jump.current, jump.current);
+        jump.current = undefined;
+    }, [query]);
+    const complete = (n: number) => {
+        const hint = hints[n];
+        if (!hint) return;
+        const next = completed(query, suggested, hint);
+        write(next.query, next.cursor);
+        input.current?.focus();
+        jump.current = next.cursor;
+    };
 
     const go = (n: number) => {
         const chosen = hits[n];
@@ -132,11 +163,14 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
         openAt(chosen.c, { chatId: chosen.hit.chatId, id: chosen.hit.id });
         // Afterwards, so that they belong to where the search led and not to where it began.
         useUi.setState({
-            results: { query, here: !!scope, filter, convo: chosen.c.id, at: { id: rowId(chosen.hit), index: n } },
+            results: { query, here: !!scope, filter: set, convo: chosen.c.id, at: { id: rowId(chosen.hit), index: n } },
         });
     };
+    const choose = (n: number | undefined) => {
+        if (n !== undefined) (n < 0 ? complete : go)(n < 0 ? n + hints.length : n);
+    };
     const further = async () => {
-        setFinished(!(await source.searchFurther(idsIn(chatIds))));
+        if (!(await source.searchFurther(idsIn(chatIds)))) setFinished(chatIds ?? "all");
         setRound((n) => n + 1);
     };
     const found = answer?.found;
@@ -150,24 +184,20 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                     role="combobox"
                     aria-expanded
                     aria-controls="hits"
-                    aria-activedescendant={hits[active] ? `hit-${active}` : undefined}
+                    aria-activedescendant={active === undefined ? undefined : `hit-${active}`}
                     aria-label="Search messages"
                     value={query}
                     placeholder="Search messages"
                     className="min-w-0 flex-1 bg-transparent py-3 text-[15px] outline-none placeholder:text-soft"
-                    onChange={(e) => {
-                        setQuery(e.target.value);
-                        setIndex(0);
-                    }}
+                    onChange={(e) => write(e.target.value, e.target.selectionStart ?? undefined)}
+                    onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
                     onKeyDown={(e) => {
                         if (e.nativeEvent.isComposing) return;
-                        const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-                        if (step && hits.length) {
+                        const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : undefined;
+                        if (by && step(by)) e.preventDefault();
+                        else if (e.key === "Enter") {
                             e.preventDefault();
-                            setIndex((active + step + hits.length) % hits.length);
-                        } else if (e.key === "Enter") {
-                            e.preventDefault();
-                            go(active);
+                            choose(active);
                         }
                     }}
                 />
@@ -178,8 +208,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                         aria-label="Clear search"
                         title="Clear search"
                         onClick={() => {
-                            setQuery("");
-                            setIndex(0);
+                            write("");
                             input.current?.focus();
                         }}
                     >
@@ -216,44 +245,29 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                         disabled={busy}
                         onChange={(e) => {
                             setHere(e.target.checked);
-                            setFinished(false);
-                            setIndex(0);
+                            reset();
                         }}
                         className="size-4 accent-(--accent)"
                     />
                     <span className="truncate">Only in {current.name}</span>
                 </label>
             )}
-            <div
-                ref={list}
-                id="hits"
-                role="listbox"
-                aria-busy={!answer}
-                aria-label="Results"
-                className="max-h-[52vh] overflow-y-auto p-1.5"
-            >
-                {hits.map(({ hit, c }, n) => (
-                    /* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus --
-                       Focus stays in the text box, which names the active option. */
-                    <div
-                        key={rowId(hit)}
-                        id={`hit-${n}`}
-                        role="option"
-                        aria-selected={n === active}
-                        onMouseMove={() => setIndex(n)}
-                        onClick={() => go(n)}
-                        className="pick flex items-center gap-3.5 rounded-lg px-2.5 py-2 aria-selected:bg-tint"
-                    >
-                        <SearchHit scoped={!!scope} hit={hit} c={c} query={query} />
-                    </div>
-                ))}
-            </div>
-
+            <SearchList
+                hints={hints}
+                hits={hits}
+                active={active}
+                query={words}
+                scoped={!!scope}
+                busy={!answer}
+                onPoint={point}
+                onChoose={choose}
+            />
             <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft">
                 <p className="min-w-48 flex-1" role="status">
-                    {error || searchStatus(answer, { query, filtered: filtered > 0, here: !!scope }, hits.length)}
+                    {error ||
+                        searchStatus(answer, { query: words, filtered: filtered > 0, here: !!scope }, hits.length)}
                 </p>
-                {found && !found.whole && !finished && (
+                {found && !found.whole && finished !== (chatIds ?? "all") && (
                     <button
                         type="button"
                         disabled={busy}
