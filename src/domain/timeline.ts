@@ -59,13 +59,6 @@ export function dayFrom(field: string): Day | undefined {
     return from === undefined || to === undefined ? undefined : { from, to };
 }
 
-/** How a date field names the day of a moment. */
-export function fieldOf(at: number): string {
-    const d = new Date(at);
-    const two = (n: number) => String(n).padStart(2, "0");
-    return `${String(d.getFullYear()).padStart(4, "0")}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
-
 /**
  * The first message of a day, or else the nearest one: the next after it, or the last there is. Nothing while older
  * messages could still belong to that day, or if there are no messages at all.

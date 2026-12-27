@@ -3,6 +3,7 @@
  */
 
 import { reworded, type Entry, type Narrow } from "./findable.ts";
+import { termsOf } from "./query.ts";
 import { fold } from "./text.ts";
 
 /** New words for a message, which may not have been read yet. */
@@ -16,15 +17,13 @@ export interface Edit {
     edit: string;
 }
 
-/** An entry together with its words as `fold` makes them, so that they are only folded once. */
+/** An entry together with its words as `fold` makes them, on one line, so that this happens only once. */
 interface Kept extends Entry {
     folded: string;
 }
 
 /** The most messages that one search returns. */
 const MOST = 100;
-/** The words to look for, without differences in case or accents. */
-const wordsOf = (query: string) => fold(query).split(/\s+/).filter(Boolean);
 /** Whether two entries say the same, so nothing has to be saved again. */
 const same = (a: Entry, b: Entry) =>
     a.text === b.text &&
@@ -58,7 +57,7 @@ export class SearchIndex {
         const old = chat.get(e.id);
         if (old && same(old, e)) return false;
         if (!old) this.count++;
-        chat.set(e.id, { ...e, folded: fold(e.text) });
+        chat.set(e.id, { ...e, folded: fold(e.text).replace(/\s+/g, " ") });
         this.order = undefined;
         return true;
     }
@@ -169,22 +168,22 @@ export class SearchIndex {
     }
 
     /**
-     * Finds the messages that contain every word of a query and fit what it is narrowed to, newest first. Without
+     * Finds the messages that contain every word and phrase of a query and fit what it is narrowed to, newest first. Without
      * either it finds nothing. `more` means there were too many to return.
      */
     find(
         query: string,
         { chats, narrow = {}, now = Date.now() }: { chats?: ReadonlySet<string>; narrow?: Narrow; now?: number } = {},
     ): { hits: Entry[]; more: boolean } {
-        const words = wordsOf(query);
+        const terms = termsOf(query);
         const hits: Entry[] = [];
-        if (!words.length && !Object.keys(narrow).length) return { hits, more: false };
+        if (!terms.length && !Object.keys(narrow).length) return { hits, more: false };
         const fits = fitting(narrow);
         for (const e of this.newestFirst()) {
             if (narrow.from !== undefined && e.at < narrow.from) break;
             if ((chats && !chats.has(e.chatId)) || !fits(e)) continue;
             if (e.until !== undefined && e.until <= now) continue;
-            if (!words.every((w) => e.folded.includes(w))) continue;
+            if (!terms.every((w) => e.folded.includes(w))) continue;
             if (hits.length === MOST) return { hits, more: true };
             hits.push(plain(e));
         }
@@ -220,7 +219,9 @@ function plain(kept: Kept): Entry {
 /** Tells whether a message fits, apart from its words and the earliest time. Each name is only looked at once. */
 function fitting({ sender, mine, kinds, before }: Narrow): (e: Entry) => boolean {
     const names = new Map<string, boolean>();
-    const words = wordsOf(sender ?? "");
+    const words = fold(sender ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
     const isFrom = (name: string) => {
         const known = names.get(name);
         if (known !== undefined) return known;
@@ -251,11 +252,11 @@ function foldWithPlaces(text: string): { folded: string; from: number[]; to: num
     return { folded, from, to };
 }
 
-/** Where the words of the query are, in order and without overlaps. */
+/** Where the words and phrases of the query are, in order and without overlaps. */
 function matches(text: string, query: string): [number, number][] {
     const { folded, from, to } = foldWithPlaces(text);
     const found: [number, number][] = [];
-    for (const w of wordsOf(query))
+    for (const w of termsOf(query))
         for (let at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + w.length))
             found.push([from[at] ?? 0, to[at + w.length - 1] ?? text.length]);
     const joined: [number, number][] = [];

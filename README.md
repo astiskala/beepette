@@ -24,7 +24,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Several at once:** select chats to archive, mute or mark them as read together, or to move them to low priority.
-- **Search:** full-text search of the messages this browser has read, with filters for network, account, kind of chat, sender, dates, and photos, videos, files, voice messages or links.
+- **Search:** full-text search of the messages this browser has read, with filters for network, account, kind of chat, sender, dates, and photos, videos, files, voice messages or links. Type them if you like, as in `from:me has:file after:2026-01-01 "hotel reservation"`; the empty search box lists what there is.
 - **Go to a date:** press `G` in a chat, or use its menu, to read the messages of any day that Beeper still has.
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.

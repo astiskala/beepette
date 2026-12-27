@@ -7,7 +7,7 @@ import type { SearchFilter } from "../domain/searchFilter.ts";
 import { fold } from "../domain/text.ts";
 import { accountName, useInbox } from "./data.ts";
 import { WHO } from "./filters.ts";
-import { KINDS, only, partsOf } from "./searchParts.ts";
+import { KINDS, namesIn, only, partsOf } from "./searchParts.ts";
 
 const BY = [
     { id: "me", label: "Me" },
@@ -103,16 +103,7 @@ function Places({ filter, change }: { filter: SearchFilter; change: Change }) {
 
 /** Suggests names of people who are in the chats that are searched. Any part of a name works too. */
 function Sender({ filter, scope, change }: { filter: SearchFilter; scope: Conversation[]; change: Change }) {
-    const names = useMemo(
-        () => [
-            ...new Set(
-                scope.flatMap((c) =>
-                    c.chats.flatMap((x) => x.participants.filter((p) => p.role === "person").map((p) => p.name)),
-                ),
-            ),
-        ],
-        [scope],
-    );
+    const names = useMemo(() => namesIn(scope), [scope]);
     const typed = fold(filter.sender ?? "").trim();
     const fitting = typed ? names.filter((n) => fold(n).includes(typed)).slice(0, NAMES) : names.slice(0, NAMES);
     return (

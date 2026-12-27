@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Conversation } from "../domain/inbox.ts";
-import { dayFrom, fieldOf } from "../domain/timeline.ts";
+import { fieldOf } from "../domain/searchFilter.ts";
+import { dayFrom } from "../domain/timeline.ts";
 import { Modal } from "./Modal.tsx";
 import { useUi } from "./state.ts";
 import { goToDay } from "./useJump.ts";

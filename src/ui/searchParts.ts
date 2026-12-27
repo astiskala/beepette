@@ -2,6 +2,7 @@
 
 import { File, Image, Link, Mic, Video, type LucideIcon } from "lucide-react";
 import type { Kind } from "../domain/findable.ts";
+import type { Conversation } from "../domain/inbox.ts";
 import { startOf, type SearchFilter } from "../domain/searchFilter.ts";
 import { accountName, type Inbox } from "./data.ts";
 import { WHO } from "./filters.ts";
@@ -17,6 +18,15 @@ export const KINDS: { id: Kind; one: string; label: string; icon: LucideIcon }[]
 const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 /** A chosen day in words. */
 const dayText = (day: string) => date.format(startOf(day));
+
+/** The people in these chats, by name. */
+export const namesIn = (scope: Conversation[]): string[] => [
+    ...new Set(
+        scope.flatMap((c) =>
+            c.chats.flatMap((x) => x.participants.filter((p) => p.role === "person").map((p) => p.name)),
+        ),
+    ),
+];
 
 /** Without the parts that are off. */
 export const only = (f: { [K in keyof SearchFilter]: SearchFilter[K] | undefined }): SearchFilter =>
