@@ -61,6 +61,9 @@ export function About() {
     return (
         <details className="mt-2 text-sm">
             <summary className="cursor-pointer font-medium">About</summary>
+            <p className="text-soft">
+                Beepette is an independent, unofficial client. It is not made or endorsed by Beeper.
+            </p>
             <div className="text-soft">
                 Beepette {version} {sha && <ProjectLink path={"/commit/" + sha} label={"Commit " + sha.slice(0, 8)} />}
             </div>

@@ -103,8 +103,8 @@ const Reading = ({ done, total, onStop }: { done: number; total: number; onStop:
 const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () => void; onCancel: () => void }) => (
     <div className="mt-3" role="group" aria-label="Clear the search index">
         <p>
-            Search will find nothing, and new messages won&apos;t be added, until you rebuild the index. A rebuild after
-            clearing starts with recent messages only. Your chats, drafts, unsent messages, keys and settings stay.
+            Search will find nothing until you rebuild the index, which starts with recent messages only. Your chats,
+            drafts and unsent messages stay.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={`${quiet} text-danger`} onClick={onClear}>
@@ -118,12 +118,10 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
 );
 
 /** What to know about the index in the state it is in. */
-function noteOn({ cleared, unfinished }: Coverage, live: boolean): string {
-    if (unfinished)
-        return `A rebuild was interrupted. ${live ? "Continue it here, or it goes on" : "It goes on"} by itself once Beepette connects again. Until then search may find less.`;
-    if (cleared)
-        return "The index was cleared. Search finds nothing, and new messages aren't added until you rebuild it.";
-    return "Rebuilding reads the same messages again, which helps if search misses some. It can take a while, and search may find less until it is done.";
+function noteOn({ cleared, unfinished }: Coverage): string {
+    if (unfinished) return "A rebuild was interrupted. Until it is done, search may find less.";
+    if (cleared) return "The index was cleared. Search finds nothing until you rebuild it.";
+    return "Rebuild it if search misses messages. Until that is done, search may find less.";
 }
 
 /** Shows what search covers in this browser, and rebuilds or clears its index. */
@@ -158,7 +156,7 @@ export function SearchSetting() {
                     now &&
                     !now.progress && (
                         <>
-                            <p className="mt-2 text-soft">{noteOn(now, live)}</p>
+                            <p className="mt-2 text-soft">{noteOn(now)}</p>
                             <div className="mt-2 flex flex-wrap gap-2">
                                 <button
                                     type="button"

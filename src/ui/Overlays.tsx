@@ -224,7 +224,7 @@ function Palette() {
 }
 
 /** Whether a shortcut is a letter, a number or a question mark by itself, which can be turned off. */
-const isLetter = (keys: string[]) => /^[A-Z?12]$/.test(keys[0] ?? "");
+const isLetter = (keys: string[]) => /^[A-Z?1]$/.test(keys[0] ?? "");
 
 /** The list of keyboard shortcuts. */
 function Help() {
@@ -261,9 +261,6 @@ function Help() {
                     {!letterKeys && (
                         <p className="mt-4 text-sm text-soft">Single-letter shortcuts are off in the settings.</p>
                     )}
-                    <p className="mt-4 border-t border-line pt-3 text-xs text-soft">
-                        Beepette is an independent, unofficial client. It is not made or endorsed by Beeper.
-                    </p>
                 </div>
                 <div className="px-5 pt-3 pb-5">
                     <button

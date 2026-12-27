@@ -135,7 +135,6 @@ export function DraftsHead({ order }: { order: Conversation[] }) {
                 >
                     <p className="mt-2 text-sm text-soft">
                         What you wrote{files ? ` and ${countFiles(files)}` : ""} will be deleted from this browser.
-                        Nothing is sent.
                     </p>
                 </Confirm>
             )}

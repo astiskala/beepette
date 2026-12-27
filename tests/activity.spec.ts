@@ -90,7 +90,7 @@ test("keeps to a network or label, and back to everything", async ({ page }) => 
 });
 
 test("works from the keyboard", async ({ page }) => {
-    await page.keyboard.press("8");
+    await page.keyboard.press("2");
     await expect(items(page)).toHaveCount(4);
     await items(page).first().getByRole("button").focus();
     await page.keyboard.press("ArrowDown");
@@ -98,7 +98,7 @@ test("works from the keyboard", async ({ page }) => {
     await page.keyboard.press("Enter");
     await expect(title(page)).toContainText("Sunday lunch");
     await page.keyboard.press("Escape");
-    await page.keyboard.press("2");
+    await page.keyboard.press("f");
     await expect(page.getByRole("button", { name: /^Showing Inbox/ })).toBeVisible();
     await page.getByRole("button", { name: "Find a chat or action" }).click();
     await page.getByRole("combobox").fill("go to activity");

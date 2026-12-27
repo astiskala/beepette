@@ -356,6 +356,7 @@ test("project links use the build revision and open safely from the keyboard", a
     await about.focus();
     await page.keyboard.press("Enter");
     await expect(dialog).toContainText("Beepette " + version);
+    await expect(dialog).toContainText("It is not made or endorsed by Beeper");
     const check = async (name: string, path: string) => {
         const link = page.getByRole("link", { name, exact: true });
         await expect(link).toBeFocused();
