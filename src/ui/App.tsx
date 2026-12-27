@@ -12,6 +12,7 @@ import { useLayout } from "./layout.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
+import { backWithin } from "./trail.ts";
 import { useAlerts } from "./useAlerts.ts";
 
 /** Ignores files dropped where nothing takes them. The browser would open them in place of Beepette. */
@@ -50,7 +51,8 @@ function Shell() {
     }, [theme]);
     const c = selected ? inbox.byId.get(selected) : undefined;
     useBackButton();
-    useBack(!!c && !split, () => set({ selected: undefined }), true);
+    // Someone who came from another chat, or from further down in this one, goes back there first.
+    useBack(!!c && !split, () => backWithin(inbox) || set({ selected: undefined }), true);
     return (
         <div className="flex h-full">
             <div className={`${c ? "hidden md:flex" : "flex flex-1 md:flex-none"} min-w-0 phone:flex-col-reverse`}>

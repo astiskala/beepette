@@ -121,6 +121,25 @@ test("Back closes one thing at a time, and the page's own buttons leave no steps
     await expect.poll(() => steps(page)).toBe(0);
 });
 
+test("Back from a message that a quote led to goes to where the person was, and then to the list", async ({ page }) => {
+    await chat(page, "Nadia Haddad").tap();
+    await expect(conversation(page)).toBeVisible();
+    const top = () => page.getByRole("log").evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    await page
+        .getByRole("button", { name: /^Go to the message from/ })
+        .last()
+        .tap();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.matches("[data-msg]"))).toBe(true);
+    await expect.poll(() => steps(page)).toBe(1);
+    await back(page);
+    await expect(conversation(page)).toBeVisible();
+    await expect.poll(top).toBeLessThan(2);
+    await expect.poll(() => steps(page)).toBe(1);
+    await back(page);
+    await expect(conversation(page)).toHaveCount(0);
+    await expect.poll(() => steps(page)).toBe(0);
+});
+
 test("a reload with a chat open leaves no dead step Back", async ({ page }) => {
     await chat(page, "Studio move").tap();
     await expect.poll(() => steps(page)).toBe(1);

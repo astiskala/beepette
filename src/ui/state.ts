@@ -39,6 +39,16 @@ type Asking =
     | { what: "add"; chatId: string }
     | { what: "take out"; chatId: string; person: Person };
 
+/** A message to go to in the open chat. */
+export interface Target {
+    chatId: string;
+    id: string;
+    /** How far below the top of the messages it stood, in pixels, when the person goes back to where they were. */
+    top?: number;
+    /** They were at the end of the chat. */
+    end?: boolean;
+}
+
 /** What the page itself remembers, apart from the chats and their messages. */
 export interface UiState {
     selected: string | undefined;
@@ -56,8 +66,8 @@ export interface UiState {
     search: Search;
     /** The search that led to the open chat, to go back to. Kept in memory only. */
     results: (Search & { convo: string }) | undefined;
-    /** The search result to show in the open chat. */
-    target: { chatId: string; id: string } | undefined;
+    /** The message to show in the open chat, such as a search result. */
+    target: Target | undefined;
     /** What was unread in the open chat when it was opened. */
     unreadAtOpen: { unread: Record<string, number>; until: number } | undefined;
     theme: Theme;

@@ -132,10 +132,11 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
         const chosen = hits[n];
         if (!chosen) return;
         onClose();
+        openAt(chosen.c, { chatId: chosen.hit.chatId, id: chosen.hit.id });
+        // Afterwards, so that they belong to where the search led and not to where it began.
         useUi.setState({
             results: { query, here: !!scope, convo: chosen.c.id, at: { id: rowId(chosen.hit), index: n } },
         });
-        openAt(chosen.c, { chatId: chosen.hit.chatId, id: chosen.hit.id });
     };
     const further = async () => {
         setFinished(!(await source.searchFurther(chatIds?.split("\n"))));

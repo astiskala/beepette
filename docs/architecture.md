@@ -122,7 +122,7 @@ Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github
 - `src/ui/chatActions.ts` lists what can be done to a chat, for menus, the palette and shortcuts alike. `src/ui/outgoing.ts` builds the messages and the notes that describe them from the same rules, so that they can't disagree.
 - What is made for fingers depends on the main way of pointing (`src/ui/touch.ts` and the `touch` and `phone` variants in `app.css`), never on the width alone. A small window on a computer keeps its layout.
 - A swipe is only a shortcut. Everything it does is also in the menu that a long press opens, because nothing on screen gives a swipe away.
-- By touch, Back closes what is on top (`src/ui/back.ts`). The browser's history only gets a count of open layers, never which chat is open, because it is stored unencrypted and may be synced.
+- By touch, Back closes what is on top (`src/ui/back.ts`). The browser's history only gets a count of open layers, never which chat is open, because it is stored unencrypted and may be synced. The way back and forward between chats (`src/ui/trail.ts`) is kept in memory for the same reason, and by touch Back follows it before it closes the chat.
 
 ## Dependencies
 

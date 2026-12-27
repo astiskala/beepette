@@ -17,6 +17,7 @@ import { useUi } from "./state.ts";
 import { focusRow, nearest } from "./rowFocus.ts";
 import { rowId } from "./useTarget.ts";
 import { Timeline } from "./Timeline.tsx";
+import { useWays } from "./trail.ts";
 import { addFiles } from "./tray.ts";
 import { Viewer } from "./Viewer.tsx";
 import { MenuPanel } from "./Panel.tsx";
@@ -191,6 +192,31 @@ function Typing({ c }: { c: Convo }) {
     );
 }
 
+/** The ways back and forward, once there are any. A phone has a Back button or gesture of its own. */
+function TrailButtons() {
+    const ways = useWays(useInbox());
+    const { letterKeys } = useUi();
+    if (!ways.some((w) => w.to)) return null;
+    return (
+        <span className="-ml-2 hidden shrink-0 md:flex">
+            {ways.map((w) => (
+                <button
+                    key={w.id}
+                    type="button"
+                    className="icon-btn aria-disabled:opacity-40"
+                    aria-label={w.name}
+                    // It keeps the focus at the last place, where a disabled button would lose it.
+                    aria-disabled={!w.to || undefined}
+                    title={w.to && letterKeys ? `${w.label} (${w.key})` : w.label}
+                    onClick={w.run}
+                >
+                    <w.icon size={18} />
+                </button>
+            ))}
+        </span>
+    );
+}
+
 /** The open chat, with its header, messages and composer. */
 export function Conversation({ c }: { c: Convo }) {
     const { dir } = useInbox();
@@ -213,6 +239,7 @@ export function Conversation({ c }: { c: Convo }) {
                 >
                     <ArrowLeft size={18} />
                 </button>
+                <TrailButtons />
                 <ConversationFace c={c} size={32} />
                 <div className="min-w-0 flex-1">
                     <h2 className="truncate text-title leading-tight font-semibold">{c.name}</h2>
