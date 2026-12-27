@@ -14,6 +14,7 @@ import { useUi } from "./state.ts";
 import { useChoice } from "./useChoice.ts";
 import { useIndexed } from "./useIndexed.ts";
 import { useTyped } from "./useTyped.ts";
+import { ReadMore } from "./ReadMore.tsx";
 import { useTask } from "./useTask.ts";
 import { rowId } from "./useTarget.ts";
 
@@ -77,38 +78,6 @@ function searchStatus(
     if (!count) return `${filtered ? "No message fits" : "No message with those words"}. ${reach}`;
     if (answer.found.more) return `Showing the newest ${count}. ${reach}`;
     return `${count} ${count === 1 ? "result" : "results"}. ${reach}`;
-}
-
-/** The button to search through more: older messages, or any at all after the index was cleared. */
-function More({
-    found,
-    busy,
-    run,
-    further,
-    rebuild,
-}: {
-    found: Found;
-    further: () => Promise<void>;
-    rebuild: () => Promise<void>;
-} & Pick<ReturnType<typeof useTask>, "busy" | "run">) {
-    if (found.whole) return null;
-    const label = found.cleared
-        ? busy
-            ? "Reading messages"
-            : "Rebuild the index"
-        : busy
-          ? "Getting older messages"
-          : "Look further back";
-    return (
-        <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(found.cleared ? rebuild : further)}
-            className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-ink hover:bg-hover disabled:opacity-60"
-        >
-            {label}
-        </button>
-    );
 }
 
 /** The dialog to search the words of messages, in one chat or in all of them. */
@@ -200,7 +169,6 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     const further = async () => {
         if (!(await source.searchFurther(idsIn(chatIds)))) setFinished(chatIds ?? "all");
     };
-    const rebuild = () => source.searchCare.rebuild();
     const found = answer?.found;
     return (
         <Modal label="Search messages" onClose={onClose} className="mt-[10vh] w-[min(40rem,calc(100vw-2rem))]">
@@ -300,7 +268,12 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                         )}
                 </p>
                 {found && (found.cleared ?? (!chatless && finished !== (chatIds ?? "all"))) && (
-                    <More {...{ found, busy, run, further, rebuild }} />
+                    <ReadMore
+                        found={found}
+                        task={{ busy, run }}
+                        further={further}
+                        className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-ink hover:bg-hover"
+                    />
                 )}
             </div>
         </Modal>

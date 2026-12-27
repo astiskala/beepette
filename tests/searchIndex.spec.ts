@@ -48,7 +48,12 @@ test("clears only after asking, with the keyboard alone, and search says so", as
     await openSettings(page);
     const clear = care(page).getByRole("button", { name: "Clear index" });
     await clear.press("Enter");
-    await expect(care(page)).toContainText("Your chats, drafts and unsent messages stay.");
+    for (const words of [
+        "empties search and Activity",
+        "won't appear in either until you rebuild the index, which starts with recent messages only",
+        "Your chats, drafts, unsent messages and encryption keys stay.",
+    ])
+        await expect(care(page)).toContainText(words);
     await expect(care(page).getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(care(page).getByRole("button", { name: "Rebuild index" })).toBeFocused();
@@ -60,6 +65,7 @@ test("clears only after asking, with the keyboard alone, and search says so", as
     await page.keyboard.press("Enter");
     await expect(fact(page, "Messages search can find")).toHaveText("0");
     await expect(clear).toHaveCount(0);
+    await expect(care(page)).toContainText("Search and Activity stay empty until you rebuild it.");
     await expect(care(page).getByRole("button", { name: "Rebuild index" })).toBeFocused();
     await page.keyboard.press("Escape");
 

@@ -388,8 +388,8 @@ export class Indexer {
     async activity(query: ActivityQuery): Promise<Collected & { whole: boolean; locked: number; pending: number }> {
         const found = await this.desk.activity(query);
         const depths = query.chatIds.map((id) => this.depth.get(id));
-        const pending = depths.filter((d) => d && !d.related).length;
-        const whole = depths.length > 0 && depths.every((d) => d?.from === null && d.related);
+        const pending = depths.filter((d) => d && (!d.related || d.goal)).length;
+        const whole = depths.length > 0 && !pending && depths.every((d) => d?.from === null);
         return { ...found, whole, pending, locked: this.lockedCount(query.chatIds) };
     }
 

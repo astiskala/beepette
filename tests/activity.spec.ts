@@ -112,7 +112,12 @@ test("says when the index was cleared, and fills up again", async ({ page }) => 
     await page.getByRole("button", { name: "Clear index" }).click();
     await page.getByRole("button", { name: "Clear the index" }).click();
     await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
-    await expect(page.getByText("The search index of this browser was cleared")).toBeVisible();
+    await expect(
+        page.getByText(
+            "The search index of this browser was cleared. Activity comes from it, so nothing shows here until you rebuild it.",
+        ),
+    ).toBeVisible();
+    await expect(page.getByText("No activity")).toHaveCount(0);
     await expect(items(page)).toHaveCount(0);
     await expect(activity(page)).toHaveAccessibleName("Activity");
     await page.getByRole("button", { name: "Rebuild the index" }).click();
