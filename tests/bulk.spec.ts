@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { isNoise } from "./browsers.ts";
+import { command, isNoise, mod } from "./browsers.ts";
 
 const row = (page: Page, id: string) => page.locator(`[data-chat="${id}"]`);
 const list = (page: Page) => page.getByRole("region", { name: "Chats", exact: true });
@@ -8,7 +8,6 @@ const all = (page: Page) => page.getByRole("checkbox", { name: /^Select all/ });
 const actions = (page: Page) => page.getByRole("group", { name: "Change the selected chats" });
 const counted = (page: Page, n: number) => expect(list(page).getByText(`${n} selected`)).toBeVisible();
 const title = (page: Page) => page.getByRole("heading", { level: 2 });
-const mod = "ControlOrMeta" as const;
 
 let problems: string[];
 test.beforeEach(async ({ page }) => {
@@ -49,11 +48,11 @@ test("picks chats without opening them, and archives them together", async ({ pa
 });
 
 test("picks with a modifier and with Shift, and clicks open chats again afterwards", async ({ page }) => {
-    await row(page, "studio").click({ modifiers: [mod] });
+    await row(page, "studio").click({ modifiers: [mod(page)] });
     await expect(title(page)).toHaveCount(0);
     await row(page, "jonah").click({ modifiers: ["Shift"] });
     await counted(page, 4);
-    await row(page, "kavya").click({ modifiers: [mod] });
+    await row(page, "kavya").click({ modifiers: [mod(page)] });
     await counted(page, 3);
     // A pinned chat is picked like the others.
     await row(page, "family").click();
@@ -88,7 +87,7 @@ test("works with the keyboard alone", async ({ page }) => {
     await expect(row(page, "kavya").getByLabel("Muted")).toHaveCount(0);
     await expect(row(page, "jonah").getByLabel("Muted")).toBeVisible();
     await page.locator("[data-chat]:focus").press("x");
-    await page.keyboard.press("ControlOrMeta+a");
+    await command(page, "a");
     await expect(all(page)).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-chat]:focus")).toHaveCount(1);
@@ -130,7 +129,7 @@ test("the menu of a picked chat is for all that are picked", async ({ page }) =>
 for (const colorScheme of ["light", "dark"] as const)
     test(`is readable while chats are picked, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
-        await row(page, "studio").click({ modifiers: [mod] });
+        await row(page, "studio").click({ modifiers: [mod(page)] });
         await row(page, "family").click();
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });

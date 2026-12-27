@@ -13,6 +13,7 @@ import { Row } from "./Row.tsx";
 import { focusRow, nearest } from "./rowFocus.ts";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
+import { noteSpot } from "./trail.ts";
 import { useMessageTouch } from "./useMessageTouch.ts";
 import { useNow } from "./useNow.ts";
 import { rowId, useTarget } from "./useTarget.ts";
@@ -94,16 +95,20 @@ export function Timeline({ c }: { c: Convo }) {
     /** The words that were selected when the pointer went down. */
     const pressedOn = useRef<string>(undefined);
     const focused = useRef<string[] | undefined>(undefined);
-    const toEnd = (el: HTMLElement) => {
+    const toEnd = useCallback((el: HTMLElement) => {
         el.scrollTop = el.scrollHeight;
         last.current = { top: el.scrollTop, range: el.scrollHeight - el.clientHeight };
-    };
+    }, []);
     const leaveEnd = useCallback(() => {
         atEnd.current = false;
         anchor.current = undefined;
     }, []);
+    const goToEnd = useCallback(() => {
+        atEnd.current = true;
+        if (box.current) toEnd(box.current);
+    }, [toEnd]);
     useForgetQuote(c, all, gone);
-    const target = useTarget(c, { ...timeline, messages }, box, leaveEnd);
+    const target = useTarget(c, { ...timeline, messages }, box, leaveEnd, goToEnd);
     // A search result far back widens the window, with some messages above it.
     const size = Math.max(WINDOW + extra, target.index < 0 ? 0 : messages.length - target.index + 20);
     const shown = useMemo(() => layoutTimeline(messages).slice(-size), [messages, size]);
@@ -143,7 +148,7 @@ export function Timeline({ c }: { c: Convo }) {
         const [own] = focused.current ?? [];
         const lost = own !== undefined && !shown.some((r) => rowId(r.message) === own);
         if (lost && document.activeElement === document.body) focusRow(focused.current ?? []);
-    }, [shown]);
+    }, [shown, toEnd]);
 
     useEffect(() => {
         const el = box.current;
@@ -155,7 +160,7 @@ export function Timeline({ c }: { c: Convo }) {
         // A reaction or a loaded file can make the last message taller.
         if (content.current) keep.observe(content.current);
         return () => keep.disconnect();
-    }, []);
+    }, [toEnd]);
 
     const onScroll = () => {
         const el = box.current;
@@ -172,6 +177,12 @@ export function Timeline({ c }: { c: Convo }) {
             (r) => r.getBoundingClientRect().bottom > top,
         );
         if (row) anchor.current = { id: row.dataset.msg ?? "", top: row.getBoundingClientRect().top };
+        const first = at(row ?? null);
+        if (row && first)
+            noteSpot({
+                ...{ chatId: first.chatId, id: first.id, end: atEnd.current },
+                top: row.getBoundingClientRect().top - top,
+            });
         if (el.scrollTop < 300 && !failed) older();
         read();
     };
@@ -245,8 +256,7 @@ export function Timeline({ c }: { c: Convo }) {
     const toLatest = () => {
         const el = box.current;
         if (!el) return;
-        atEnd.current = true;
-        toEnd(el);
+        goToEnd();
         setAway(false);
         // The button goes away, so the focus needs another place.
         el.focus({ preventScroll: true });

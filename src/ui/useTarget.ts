@@ -20,13 +20,17 @@ interface Loaded {
     loadOlder: () => void;
 }
 
-/** Goes to a search result in the open chat, loading older messages until it is there. */
+/**
+ * Goes to a message in the open chat, loading older ones until it is there. When the person goes back to where they were,
+ * it takes the place on screen that it had, without a mark or the focus.
+ */
 export function useTarget(
     c: Conversation,
     { messages, hasOlder, loading, failed, loadOlder }: Loaded,
     box: RefObject<HTMLDivElement | null>,
     /** Lets go of the end of the chat, which otherwise stays in view. */
     leaveEnd: () => void,
+    goToEnd: () => void,
 ): { id: string | undefined; index: number; searching: boolean } {
     const target = useUi((s) => (c.chats.some((x) => x.id === s.target?.chatId) ? s.target : undefined));
     const id = target && rowId(target);
@@ -34,16 +38,29 @@ export function useTarget(
     const shown = useRef<object | undefined>(undefined);
     useEffect(() => {
         if (!target || shown.current === target) return;
+        if (target.end) {
+            shown.current = target;
+            goToEnd();
+            return;
+        }
         if (index < 0 && loading) return;
         if (index >= 0) {
             shown.current = target;
             leaveEnd();
-            const row = box.current?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(rowId(target))}"]`);
-            row?.focus({ preventScroll: true });
-            row?.scrollIntoView({ block: "center" });
+            const el = box.current;
+            const row = el?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(rowId(target))}"]`);
+            if (!el || !row) return;
+            if (target.top !== undefined) {
+                el.scrollBy(0, row.getBoundingClientRect().top - el.getBoundingClientRect().top - target.top);
+                return;
+            }
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({ block: "center" });
         } else if (failed) giveUp("Couldn't load older messages. Try again.");
         else if (hasOlder) loadOlder();
+        else if (target.top !== undefined) useUi.setState({ target: undefined });
         else giveUp("That message is no longer in this chat.");
-    }, [target, index, loading, failed, hasOlder, loadOlder, box, leaveEnd]);
-    return { id, index, searching: !!target && index < 0 };
+    }, [target, index, loading, failed, hasOlder, loadOlder, box, leaveEnd, goToEnd]);
+    const back = target?.top !== undefined;
+    return { id: back ? undefined : id, index, searching: !!target && !target.end && index < 0 };
 }

@@ -69,7 +69,7 @@ export function useBackButton(): void {
 }
 
 /**
- * Lets Back close something while it is open. On a computer Back keeps its usual meaning. `under` is for the open chat,
+ * Lets Back close something while it is open. On a computer Back leads to the place before (`trail.ts`). `under` is for the open chat,
  * which can change while something lies on top of it.
  */
 export function useBack(open: boolean, close: () => void, under = false): void {

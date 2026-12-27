@@ -95,7 +95,8 @@ test("can be installed", async ({ page }) => {
     const address = await page.locator('link[rel="manifest"]').getAttribute("href");
     const answer = await page.request.get(address ?? "");
     const manifest = (await answer.json()) as { icons: { src: string; type: string }[]; display: string };
-    expect(manifest.display).toBe("standalone");
+    // The window then has the browser's own Back button.
+    expect(manifest.display).toBe("minimal-ui");
     for (const { src, type } of manifest.icons)
         expect((await page.request.get(src)).headers()["content-type"]).toContain(type);
 });
