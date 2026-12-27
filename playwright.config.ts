@@ -47,7 +47,15 @@ const projects: NonNullable<PlaywrightTestConfig["projects"]> = [
 export default defineConfig({
     testDir: "tests",
     testIgnore: ["matrix/**", ...(process.env.SPEED ? [] : ["speed.spec.ts"])],
-    use: { baseURL: DEMO, timezoneId, viewport: { width: 1280, height: 800 } },
+    use: {
+        baseURL: DEMO,
+        timezoneId,
+        viewport: { width: 1280, height: 800 },
+        // GitHub's machines are gone after a run. What a failed test asked for and got back is kept with its results.
+        trace: process.env.CI
+            ? { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: false }
+            : "off",
+    },
     projects,
     globalSetup: "./tests/setup.ts",
     webServer: demoServers(),
