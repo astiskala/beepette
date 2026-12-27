@@ -177,6 +177,15 @@ function Connection() {
                         {status.text}
                         {waits && ". What you send now waits until Beeper can be reached."}
                     </span>
+                    {bad && (
+                        <button
+                            type="button"
+                            className="shrink-0 font-medium text-ink underline underline-offset-2 touch:-my-2 touch:min-h-9"
+                            onClick={() => useUi.getState().set({ dialog: "health" })}
+                        >
+                            Connection health
+                        </button>
+                    )}
                 </p>
             )}
         </div>

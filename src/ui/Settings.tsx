@@ -1,4 +1,5 @@
 import { About } from "./About.tsx";
+import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { QUICK, TONES, toned } from "../domain/emoji.ts";
 import { DisplaySetting } from "./DisplaySetting.tsx";
@@ -164,6 +165,16 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <DoubleClick />
                     </Group>
                     <SearchSetting />
+                    <Group title="Problems">
+                        <button
+                            type="button"
+                            onClick={() => useUi.getState().set({ dialog: "health" })}
+                            className="flex min-h-11 w-full items-center justify-between gap-4 rounded-xl px-3 text-left text-sm font-medium hover:bg-hover"
+                        >
+                            Connection health
+                            <ChevronRight size={16} className="shrink-0 text-soft" />
+                        </button>
+                    </Group>
                     <LockSetting />
                     <Report />
                     <About />

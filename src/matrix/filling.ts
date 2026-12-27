@@ -29,7 +29,11 @@ export class Filling {
     /** Set while a job has chats to read. */
     progress: Progress | undefined;
 
-    constructor(private readonly indexer: Indexer) {}
+    constructor(
+        private readonly indexer: Indexer,
+        /** Called when a job is over, also if it was interrupted. */
+        private readonly ended: () => void = () => undefined,
+    ) {}
 
     /** Whether chats still have to be read afresh, and nothing is doing so. */
     get unfinished(): boolean {
@@ -74,6 +78,7 @@ export class Filling {
             .finally(() => {
                 this.job = undefined;
                 this.progress = undefined;
+                this.ended();
             });
         this.job = { stopper, ended };
         return ended;

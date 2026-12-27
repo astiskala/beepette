@@ -19,7 +19,8 @@ import { Pictures } from "./pictures.ts";
 import { smallOf } from "./queue.ts";
 import { callDesk } from "./remoteDesk.ts";
 import type { Saved } from "./saved.ts";
-import { CANT_SAVE, MatrixSource } from "./source.ts";
+import { MatrixSource } from "./source.ts";
+import { CANT_SAVE } from "./status.ts";
 import { EncryptedSyncStore } from "./syncStore.ts";
 
 /** What signing in gives, which is all that is needed to connect again. */
@@ -209,14 +210,14 @@ export class Connection {
             }
             if (state === sdk.SyncState.Syncing) this.upToDate();
             else if (state === sdk.SyncState.Prepared || state === sdk.SyncState.Catchup)
-                this.source.setStatus({ kind: "connecting", text: "Catching up" });
+                this.source.setStatus({ kind: "connecting", text: "Catching up", syncing: true });
             else if (state === sdk.SyncState.Reconnecting || state === sdk.SyncState.Error)
                 this.source.setStatus({ kind: "offline", text: "Offline. Trying again" });
         });
         this.client.on(CryptoEvent.KeysChanged, () => void this.checkVerified());
         const token = await this.store.getSavedSyncToken();
         if (this.ended()) return;
-        if (!token) this.source.setStatus({ kind: "connecting", text: "Getting your chats" });
+        if (!token) this.source.setStatus({ kind: "connecting", text: "Getting your chats", syncing: true });
         await this.client.startClient({ initialSyncLimit: 1, lazyLoadMembers: true, disablePresence: true });
     }
 

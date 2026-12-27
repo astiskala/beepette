@@ -69,7 +69,7 @@ const permitted = (): boolean => "Notification" in window && Notification.permis
 
 /** What notifies on this device, what it shows and how it sounds. It also asks the browser for permission. */
 export function Notifications() {
-    const { alerts, alertsFor, alertSound, set } = useUi();
+    const { alerts, alertsFor, alertSound, settingsAt, set } = useUi();
     const [refused, setRefused] = useState(false);
     const choose = async (value: Alerts) => {
         const allowed =
@@ -84,7 +84,7 @@ export function Notifications() {
                 note="Only while Beepette is open in this browser."
                 value={alerts}
                 from={ALERTS}
-                first
+                {...(settingsAt ? {} : { first: true })}
                 onChoose={(v) => void choose(v)}
             />
             {/* The browser can also take its permission back later. */}

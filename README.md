@@ -31,6 +31,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
 - **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.
 - **Display:** set the size of message text, the spacing, a higher contrast and less motion in the settings. They apply to this browser.
+- **Connection health:** shows whether a problem is in the connection, encryption, this browser's storage, search or the outbox. Open it from the line under the chat list.
 - **Offline and private:** opens without a connection, keeps its saved data encrypted, and can lock with a passphrase.
 
 What you can do in a chat depends on its network. Beepette only offers what the network says it supports.
