@@ -385,6 +385,36 @@ describe("what messages have to do with the person", () => {
         await read();
         expect(await kinds()).toContainEqual(["you", true, false]);
     });
+    it("keeps which thread a message is in, and knows when no reply is missing", async () => {
+        const inThread = (root: unknown) => ({ "m.relates_to": { rel_type: "m.thread", event_id: root } });
+        const mine = text(ME, "who cooks?");
+        const room = await chatWith([mine, text(FRIEND, "me", inThread(mine.event_id)), text(FRIEND, "ok")]);
+        await read();
+        const threads = async () => await indexer.activity({ ...query, part: "threads" });
+        expect(await threads()).toMatchObject({
+            unsorted: 0,
+            threads: [{ root: mine.event_id, first: { text: "who cooks?" }, count: 1, why: "started", complete: true }],
+        });
+        // The start of this one is further back.
+        await receive(room, [text(ME, "sure", inThread("$older"))]);
+        await read();
+        const [older] = (await threads()).threads;
+        expect(older).toMatchObject({ root: "$older", why: "replied" });
+        expect(older).not.toHaveProperty("complete");
+    });
+    it("asks for nothing to find the threads of chats that were kept without them", async () => {
+        saved = { [CHAT]: { from: null, at: 5, pages: 1, related: true } };
+        await restart();
+        const mine = text(ME, "who cooks?");
+        await chatWith([mine]);
+        await filling.fill([CHAT]);
+        await settle();
+        expect(asked).toEqual([]);
+        expect(await indexer.activity({ ...query, part: "threads" })).toMatchObject({ unsorted: 1, pending: 0 });
+        await filling.rebuild([CHAT]);
+        await settle();
+        expect(await indexer.activity({ ...query, part: "threads" })).toMatchObject({ unsorted: 0 });
+    });
     it("reads chats again that were kept without that, and says how many are left", async () => {
         const old = text(FRIEND, "you do", { "m.mentions": { user_ids: [ME] } });
         saved = { [CHAT]: { from: "deep", at: 40, pages: 2 } };
@@ -548,7 +578,13 @@ describe("rebuilding and clearing", () => {
         await settle();
         expect(asked).toHaveLength(1);
         expect([filling.unfinished, filling.progress, texts().length]).toEqual([false, undefined, 3]);
-        expect(saved[CHAT]).toEqual({ from: null, at: expect.any(Number) as number, pages: 2, related: true });
+        expect(saved[CHAT]).toEqual({
+            from: null,
+            at: expect.any(Number) as number,
+            pages: 2,
+            related: true,
+            threaded: true,
+        });
     });
     it("waits when the server wants a pause, and leaves a chat as it is that it refuses", async () => {
         await reachBack();

@@ -20,8 +20,8 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 ## Features
 
 - **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unread or unanswered chats, drafts, direct chats or groups.
-- **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do. **Why?** on such a message in its chat, or **About this message** in the menu of any you sent, says the same.
-- **Activity:** messages that mention you and replies to yours, from all chats, one network or one label. Looking at them doesn't mark a chat as read.
+- **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do. The same opens from the message in its chat.
+- **Activity:** messages that mention you, replies to yours and the threads you are in, from all chats, one network or one label. Looking at them doesn't mark a chat as read.
 - **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, threads (to read), reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Several at once:** select chats to archive, mute or mark them as read together, or to move them to low priority.
@@ -30,6 +30,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
 - **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.
+- **Display:** set the size of message text, the spacing, a higher contrast and less motion in the settings. They apply to this browser.
 - **Connection health:** shows whether a problem is in the connection, encryption, this browser's storage, search or the outbox. Open it from the line under the chat list.
 - **Offline and private:** opens without a connection, keeps its saved data encrypted, and can lock with a passphrase.
 

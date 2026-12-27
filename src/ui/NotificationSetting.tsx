@@ -3,7 +3,7 @@ import type { Wanted } from "../domain/alerts.ts";
 import { NetworkBadge } from "./bits.tsx";
 import { chime } from "./chime.ts";
 import { useInbox } from "./data.ts";
-import { Group, Line, Toggle } from "./SettingParts.tsx";
+import { Choice, Group, Toggle } from "./SettingParts.tsx";
 import { useUi, type Alerts, type AlertSound } from "./state.ts";
 
 /** The choices for what a notification shows, in the order they are offered. */
@@ -24,47 +24,6 @@ const SOUNDS: [AlertSound, string][] = [
     ["chime", "Soft chime"],
     ["none", "None"],
 ];
-
-/** A setting with a few choices. */
-function Choice<T extends string>({
-    label,
-    note,
-    value,
-    from,
-    first,
-    onChoose,
-}: {
-    label: string;
-    note?: string;
-    value: T;
-    from: [T, string][];
-    /** It gets the focus when the settings open. */
-    first?: true;
-    onChoose: (value: T) => void;
-}) {
-    return (
-        <Line label={label} {...(note ? { note } : {})}>
-            {(noteId) => (
-                <select
-                    data-first={first}
-                    value={value}
-                    aria-describedby={noteId}
-                    onChange={(e) => {
-                        const chosen = from.find(([v]) => v === e.target.value)?.[0];
-                        if (chosen) onChoose(chosen);
-                    }}
-                    className="choice"
-                >
-                    {from.map(([v, name]) => (
-                        <option key={v} value={v}>
-                            {name}
-                        </option>
-                    ))}
-                </select>
-            )}
-        </Line>
-    );
-}
 
 /** A switch for each network, for someone with chats on several. */
 function Networks() {

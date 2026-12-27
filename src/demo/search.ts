@@ -6,9 +6,9 @@ import type { Activity, Coverage, Found, SearchCare } from "../source/source.ts"
 import { ME } from "./invented.ts";
 
 /** How the demo's messages relate to the person. */
-const aboutMe = ({ replyTo, body }: Message) => {
+const aboutMe = ({ replyTo, body, thread }: Message) => {
     const names = naming(body, undefined, ME, false);
-    return { ...(replyTo ? { to: replyTo.id } : {}), ...(names ? { names } : {}) };
+    return { ...(replyTo ? { to: replyTo.id } : {}), ...(names ? { names } : {}), ...(thread ? { thread } : {}) };
 };
 
 /** How long the demo pretends to read a chat, in milliseconds. */
@@ -62,8 +62,8 @@ export class DemoSearch implements SearchCare {
         const unread = Object.fromEntries(request.unread.map((id) => [id, last(id)]));
         const found = this.index().activity({ ...request, unread });
         return Promise.resolve({
-            ...found,
-            ...{ whole: !this.cleared, locked: 0, pending: 0 },
+            ...{ ...found, threads: found.threads.map((t) => ({ ...t, complete: true })) },
+            ...{ whole: !this.cleared, locked: 0, pending: 0, unsorted: 0 },
             ...(this.cleared ? { cleared: true } : {}),
         });
     }

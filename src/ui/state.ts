@@ -15,6 +15,14 @@ import type { Media, Message, Person, Small } from "../domain/types.ts";
 
 /** The colours that the person chose, or those of their device. */
 export type Theme = "system" | "light" | "dark";
+/** How large the words of messages are. */
+export type TextSize = "small" | "usual" | "large" | "largest";
+/** How much room messages and chats get. */
+export type Density = "compact" | "comfortable" | "spacious";
+/** Whether things move as the device says, or as little as possible. */
+export type Motion = "system" | "less";
+/** Whether colours stand out as the device says, or more. */
+export type Contrast = "system" | "more";
 /** What a notification may show: nothing, only who wrote, or the message too. */
 export type Alerts = "off" | "name" | "text";
 /** What a notification sounds like: whatever the device does, notes made by the page, or nothing. */
@@ -86,6 +94,8 @@ export interface UiState {
     filter: Filter;
     /** The part of Activity that is open. */
     activity: Part;
+    /** Lists all threads there, and not only those the person has something to do with. */
+    everyThread: boolean;
     details: boolean;
     dialog: "palette" | "help" | "settings" | "search" | "date" | "health" | "verify" | undefined;
     /** The part of the settings to open them at. */
@@ -102,6 +112,10 @@ export interface UiState {
     /** What was unread in the open chat when it was opened. */
     unreadAtOpen: { unread: Record<string, number>; until: number } | undefined;
     theme: Theme;
+    textSize: TextSize;
+    density: Density;
+    motion: Motion;
+    contrast: Contrast;
     alerts: Alerts;
     listWidth: number;
     letterKeys: boolean;
@@ -172,6 +186,10 @@ const KEY = "beepette-ui";
 /** The settings that stay between visits. */
 const kept = [
     "theme",
+    "textSize",
+    "density",
+    "motion",
+    "contrast",
     "alerts",
     "requestAlerts",
     "alertsFor",
@@ -214,6 +232,7 @@ export const useUi = create<UiState>()((set) => ({
     selected: undefined,
     view: "inbox",
     activity: "all",
+    everyThread: false,
     network: undefined,
     label: undefined,
     filter: {},
@@ -228,6 +247,10 @@ export const useUi = create<UiState>()((set) => ({
     thread: undefined,
     unreadAtOpen: undefined,
     theme: "system",
+    textSize: "usual",
+    density: "comfortable",
+    motion: "system",
+    contrast: "system",
     alerts: "off",
     listWidth: 312,
     letterKeys: true,

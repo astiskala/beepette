@@ -144,3 +144,127 @@ test.describe("on a phone", () => {
         await expect(items(page)).toHaveCount(4);
     });
 });
+
+test.describe("threads", () => {
+    const thread = (page: Page) => page.getByRole("complementary", { name: "Thread" });
+    const others = (page: Page) => page.getByRole("checkbox", { name: "Include threads you aren't in" });
+    const openThreads = async (page: Page) => {
+        await activity(page).click();
+        await tab(page, "Threads").click();
+        await expect(items(page)).toHaveCount(1);
+    };
+    const HOSTING = "Who can host in January?";
+
+    test("lists those the person is in, and others when asked", async ({ page }) => {
+        await openThreads(page);
+        const hosting = item(page, HOSTING);
+        await expect(hosting).toContainText("Board game night");
+        await expect(hosting).toContainText("Discord");
+        await expect(hosting).toContainText(`Zofia: ${HOSTING}`);
+        await expect(hosting).toContainText("Latest reply, Zofia: Then it's settled");
+        await expect(hosting).toContainText("3 replies · You replied");
+        await others(page).check();
+        await expect(items(page)).toHaveCount(2);
+        await expect(tab(page, "Threads")).toHaveAccessibleName("Threads 2");
+        await expect(item(page, "Found it!")).toContainText("1 reply");
+        await expect(item(page, "Found it!")).not.toContainText("You replied");
+        // Another network has no threads.
+        await rail(page)
+            .getByRole("button", { name: /^WhatsApp/ })
+            .click();
+        await expect(page.getByText("No threads")).toBeVisible();
+        await expect(items(page)).toHaveCount(0);
+    });
+
+    test("shows every part in the narrowest list", async ({ page }) => {
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("combobox", { name: "Chat list width" }).selectOption("Narrow");
+        await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+        await openThreads(page);
+        const list = await page.getByRole("region", { name: "Chats" }).boundingBox();
+        const last = await tab(page, "Threads").boundingBox();
+        expect((last?.x ?? 999) + (last?.width ?? 0)).toBeLessThan((list?.x ?? 0) + (list?.width ?? 0));
+        const top = (await tab(page, "All").boundingBox())?.y ?? 0;
+        // Large numbers may take a second line, but not a third.
+        expect((last?.y ?? 999) - top).toBeLessThan(40);
+    });
+
+    test("opens one in its chat for reading, and Back and Forward lead there again", async ({ page }) => {
+        await openThreads(page);
+        await expect(activity(page)).toHaveAccessibleName("Activity, 3 new");
+        await item(page, HOSTING).getByRole("button").focus();
+        await page.keyboard.press("Enter");
+        await expect(title(page).first()).toContainText("Board game night");
+        await expect(thread(page).locator("[data-msg]")).toHaveCount(4);
+        await expect(thread(page).locator("[data-msg]").last()).toBeFocused();
+        await expect(item(page, HOSTING).getByRole("button")).toHaveAttribute("aria-current", "true");
+        await expect(thread(page).getByRole("textbox")).toHaveCount(0);
+        await expect(tab(page, "Threads")).toHaveAttribute("aria-selected", "true");
+        await page.locator("[data-activity]").first().focus();
+        await tab(page, "All").click();
+        await item(page, CELERY).getByRole("button").click();
+        await expect(title(page).first()).toContainText("Sunday lunch");
+        await expect(thread(page)).toHaveCount(0);
+        await page.goBack();
+        await expect(title(page).first()).toContainText("Board game night");
+        await expect(thread(page).locator("[data-msg]")).toHaveCount(4);
+        await page.goForward();
+        await expect(title(page).first()).toContainText("Sunday lunch");
+        await expect(thread(page)).toHaveCount(0);
+    });
+
+    test("follows what is deleted, and a cleared index", async ({ page }) => {
+        await openThreads(page);
+        await item(page, HOSTING).getByRole("button").click();
+        const mine = thread(page).locator("[data-msg]").filter({ hasText: "three folding ones" });
+        await mine.click({ button: "right" });
+        await page.getByRole("menuitem", { name: /^Delete/ }).click();
+        await page
+            .getByRole("dialog")
+            .getByRole("button", { name: /^Delete/ })
+            .click();
+        // Nothing of the person's is left in it.
+        await expect(items(page)).toHaveCount(0);
+        await others(page).check();
+        await expect(item(page, HOSTING)).toContainText("2 replies");
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("button", { name: "Clear index" }).click();
+        await page.getByRole("button", { name: "Clear the index" }).click();
+        await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+        await expect(items(page)).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Rebuild the index" })).toBeVisible();
+    });
+
+    test.describe("on a phone", () => {
+        test.use({ hasTouch: true, viewport: { width: 360, height: 740 } });
+
+        test("fits, and Back leads from the thread to the list as it was", async ({ page }) => {
+            await openThreads(page);
+            await others(page).check();
+            await expect(items(page)).toHaveCount(2);
+            for (const colorScheme of ["light", "dark"] as const) {
+                await page.emulateMedia({ colorScheme });
+                expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual(
+                    [],
+                );
+            }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+            const panel = page.getByRole("tabpanel", { name: /^Threads/ });
+            await page.setViewportSize({ width: 360, height: 420 });
+            await panel.evaluate((el) => (el.scrollTop = 40));
+            const at = await panel.evaluate((el) => el.scrollTop);
+            expect(at).toBeGreaterThan(0);
+            // A tap by the test would scroll the row into view first.
+            await item(page, HOSTING).getByRole("button").dispatchEvent("click");
+            const sheet = page.getByRole("dialog", { name: "Thread" });
+            await expect(sheet.locator("[data-msg]")).toHaveCount(4);
+            await page.goBack();
+            await expect(sheet).toHaveCount(0);
+            await expect(log(page)).toBeVisible();
+            await page.goBack();
+            await expect(items(page)).toHaveCount(2);
+            await expect(others(page)).toBeChecked();
+            expect(Math.abs((await panel.evaluate((el) => el.scrollTop)) - at)).toBeLessThan(10);
+        });
+    });
+});

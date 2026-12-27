@@ -19,6 +19,8 @@ export interface About {
      * answers on that list.
      */
     names?: "surely" | "perhaps";
+    /** The message that started the thread it is in. */
+    thread?: string;
 }
 
 /** One message as search keeps it. */
@@ -33,7 +35,7 @@ export interface Entry extends About {
     mine?: true;
     /** What it is, if it is a file. */
     kind?: Exclude<Kind, "link">;
-    /** A sticker has nothing to search for. It is only kept if it has to do with the person. */
+    /** A sticker has nothing to search for. It is only kept if it answers something, names the person or is in a thread. */
     sticker?: true;
     /** Holds a web address. */
     link?: true;
@@ -76,7 +78,7 @@ export function entryOf(m: Message, about: About = {}): Entry | undefined {
     const text = searchable(m.body);
     const kind = kindOf(m.body);
     const sticker = m.body.kind === "sticker" && text === undefined;
-    const relates = about.to !== undefined || about.names !== undefined;
+    const relates = about.to !== undefined || about.names !== undefined || about.thread !== undefined;
     if (text === undefined && !kind && !(sticker && relates)) return undefined;
     const until = m.disappears?.at;
     return {

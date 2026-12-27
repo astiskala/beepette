@@ -114,7 +114,7 @@ export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }
                 data-chat={c.id}
                 aria-current={active || undefined}
                 {...press}
-                className="swipe-moves flex h-14.5 w-full items-center gap-3.5 pick rounded-lg touch:active:bg-hover px-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
+                className="swipe-moves flex h-(--row) w-full items-center gap-3.5 pick rounded-lg touch:active:bg-hover px-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
             >
                 {picks && <Tick on={on} />}
                 <ConversationFace c={c} size={38} />

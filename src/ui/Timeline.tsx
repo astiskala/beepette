@@ -103,6 +103,7 @@ export function Timeline({ c }: { c: Convo }) {
         if (box.current) toEnd(box.current);
     }, [toEnd]);
     useForgetQuote(c, all, gone);
+    const look = useUi((s) => `${s.textSize} ${s.density}`);
     const target = useTarget(c, { ...timeline, messages }, box, leaveEnd, goToEnd);
     useJump(
         c,
@@ -126,7 +127,7 @@ export function Timeline({ c }: { c: Convo }) {
         else if (hasOlder) loadOlder();
     }, [loading, hidden, hasOlder, loadOlder]);
 
-    // Hold the message being read in place when older ones arrive above it.
+    // Hold the message being read in place when older ones arrive above it, or all of them change in size.
     useLayoutEffect(() => {
         const el = box.current;
         if (!el) return;
@@ -145,7 +146,7 @@ export function Timeline({ c }: { c: Convo }) {
         const [own] = focused.current ?? [];
         const lost = own !== undefined && !shown.some((r) => rowId(r.message) === own);
         if (lost && document.activeElement === document.body) focusRow(focused.current ?? []);
-    }, [shown, toEnd]);
+    }, [shown, look, toEnd]);
 
     useEffect(() => {
         const el = box.current;

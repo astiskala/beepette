@@ -9,6 +9,7 @@ import type { Media, Message } from "../domain/types.ts";
 import { useSource } from "./data.ts";
 import { download, useFile } from "./files.ts";
 import { fileSize, minutes } from "./format.ts";
+import { wantsLessMotion } from "./look.ts";
 import { useUi } from "./state.ts";
 import { useSeen } from "./useSeen.ts";
 
@@ -68,8 +69,8 @@ const sizeOf = ({ bytes }: Media, wrong: boolean) =>
 /** Whether a moving picture waits for a click, as the person or their device asked. */
 const useStill = (): boolean => {
     const autoplay = useUi((s) => s.autoplay);
-    const [less] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-    return !autoplay || less;
+    const motion = useUi((s) => s.motion);
+    return !autoplay || wantsLessMotion(motion);
 };
 
 /** Whether files load by themselves. The person's own always do, or a photo would hide right after it was sent. */

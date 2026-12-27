@@ -416,8 +416,10 @@ export function aboutMe(room: Room, e: MatrixEvent, me: string): About {
     if (isLocked(e) || e.isRedacted()) return {};
     const to = repliedTo(e);
     const names = namesIn(contentOf(e), eventBody(e), me, to !== undefined);
+    const thread = threadIn(e);
     return {
         ...(to === undefined ? {} : { to }),
+        ...(thread === undefined ? {} : { thread }),
         ...(to !== undefined && room.findEventById(to)?.getSender() === me ? { answers: true } : {}),
         ...(names ? { names } : {}),
     };

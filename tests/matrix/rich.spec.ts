@@ -817,4 +817,34 @@ test("shows an encrypted thread, and follows what is added and deleted", async (
     await expect(thread.locator("[data-msg]")).toHaveCount(2);
     await thread.getByRole("button", { name: "Close thread" }).click();
     await expect(thread).toHaveCount(0);
+
+    // Activity finds it from the index, once it has to do with the person.
+    await page
+        .getByRole("navigation")
+        .getByRole("button", { name: /^Activity/ })
+        .click();
+    await page.getByRole("tab", { name: /^Threads/ }).click();
+    const listed = page.getByRole("list", { name: "Activity" }).getByRole("listitem").filter({ hasText: "lanterns" });
+    await expect(page.getByText("No threads")).toBeVisible();
+    await page.getByRole("checkbox", { name: "Include threads you aren't in" }).check();
+    await expect(listed).toContainText("1 reply");
+    await page.getByRole("checkbox", { name: "Include threads you aren't in" }).uncheck();
+    const me = world.owner.getSafeUserId();
+    const last = await world.friend.sendEvent(
+        chat(),
+        "m.room.message" as never,
+        { msgtype: "m.text", body: "Can you?", "m.mentions": { user_ids: [me] }, "m.relates_to": inThread } as never,
+    );
+    await expect(listed).toContainText("Can you?");
+    await expect(listed).toContainText("2 replies");
+    await expect(listed).toContainText("Mentioned you");
+    await listed.getByRole("button").click();
+    await expect(thread.locator("[data-msg]")).toHaveCount(3);
+    await world.friend.redactEvent(chat(), last.event_id);
+    await expect(listed).toHaveCount(0);
+    await thread.getByRole("button", { name: "Close thread" }).click();
+    await page
+        .getByRole("navigation")
+        .getByRole("button", { name: /^Inbox/ })
+        .click();
 });
