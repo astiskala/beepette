@@ -38,7 +38,7 @@ for (const width of [390, 800])
         await expect(sheet(page)).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Details" })).toBeFocused();
         await expect(box(page)).toHaveValue("Half a thought");
-        expect(await bubbles(page).count()).toBe(before);
+        await expect(bubbles(page)).toHaveCount(before);
         await box(page).press("Control+Enter");
         await expect(bubbles(page).filter({ hasText: "Half a thought" })).toHaveCount(1);
     });

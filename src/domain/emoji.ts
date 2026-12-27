@@ -6,7 +6,7 @@ export const TONES = ["🏻", "🏼", "🏽", "🏾", "🏿"] as const;
 /** The person's skin tone, or nothing for plain yellow. */
 export type Tone = "" | (typeof TONES)[number];
 
-const ANY = new RegExp(TONES.join("|"), "gu");
+const ANY = /\p{Emoji_Modifier}/gu;
 /** Whether everyone in an emoji has this tone. */
 const isAll = (emoji: string, tone: Tone): boolean => {
     const found = emoji.match(ANY);

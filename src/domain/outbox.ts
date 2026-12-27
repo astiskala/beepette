@@ -69,9 +69,9 @@ export const UNSAVED = "This browser couldn't save it, so keep this page open. I
  */
 export class Outbox {
     private items: Queued[] = [];
-    private busy = new Set<string>();
+    private readonly busy = new Set<string>();
     /** Chats the server asked to wait with. */
-    private paused = new Set<string>();
+    private readonly paused = new Set<string>();
     private online = false;
     private saving = Promise.resolve();
     private lost = false;

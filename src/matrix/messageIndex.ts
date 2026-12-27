@@ -49,8 +49,8 @@ const nameOf = (part: number) => `index ${part}`;
 
 /** Keeps the index and its encrypted copy together. */
 export class MessageIndex implements SearchDesk {
-    private index = new SearchIndex();
-    private depth = new Map<string, Depth>();
+    private readonly index = new SearchIndex();
+    private readonly depth = new Map<string, Depth>();
     private dropped: Set<string> | undefined = new Set();
     private changed = new Set<number>();
     private depthChanged = false;
@@ -59,9 +59,9 @@ export class MessageIndex implements SearchDesk {
     private opening: Promise<void> | undefined;
     private saving: Promise<void> = Promise.resolve();
     /** The parts storage holds, even if they are empty. */
-    private present = new Set<number>();
+    private readonly present = new Set<number>();
 
-    constructor(private records: Records) {}
+    constructor(private readonly records: Records) {}
 
     async open(): Promise<Record<string, Depth>> {
         await (this.opening ??= this.load());

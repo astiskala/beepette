@@ -113,7 +113,7 @@ export function Shared({ c, onAction }: { c: Conversation; onAction: (() => void
                     <li key={href}>
                         <a href={href} title={href} target="_blank" rel="noreferrer noopener" className={line}>
                             <LinkIcon size={16} className="shrink-0 text-soft" />
-                            <span className="truncate">{href.replace(/^https?:\/\/(www\.)?/, "")}</span>
+                            <span className="truncate">{href.replace(/^https?:\/\/(?:www\.)?/, "")}</span>
                         </a>
                     </li>
                 )}

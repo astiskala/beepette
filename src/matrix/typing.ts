@@ -18,7 +18,7 @@ function forbidden(client: MatrixClient, chatId: string): string | undefined {
 
 /** Tells the others in a chat that the person is typing there. A notice that fails is let go. */
 export class TypingNotices {
-    private since = new Map<string, number>();
+    private readonly since = new Map<string, number>();
     private last: Promise<unknown> = Promise.resolve();
 
     constructor(private readonly guard: GuardState) {}

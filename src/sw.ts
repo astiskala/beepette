@@ -26,8 +26,8 @@ async function dropOld(): Promise<void> {
 }
 listen("activate", (e: Work) => e.waitUntil(dropOld()));
 
-/** Fetches one of the app's own files from the network. The request guard doesn't cover those. */
-// eslint-disable-next-line no-restricted-globals
+/** Fetches one of the app's own files from the network. */
+// eslint-disable-next-line no-restricted-globals -- the request guard only covers requests to the homeserver
 const load = (request: Request) => fetch(request);
 
 /** Some servers say an answer varies with who asks. These files don't. */

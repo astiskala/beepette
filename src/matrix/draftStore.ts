@@ -24,8 +24,8 @@ export class DraftStore {
     private failed = false;
 
     constructor(
-        private vault: Pick<Vault, "get" | "put">,
-        private settled: () => Promise<boolean>,
+        private readonly vault: Pick<Vault, "get" | "put">,
+        private readonly settled: () => Promise<boolean>,
     ) {}
 
     /** Whether drafts couldn't be read or saved last time. */

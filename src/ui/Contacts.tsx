@@ -52,8 +52,7 @@ export function Contacts({ m, media }: { m: Message; media: Media }) {
             () => undefined,
         );
         return () => stop.abort();
-        // The id stands for the message, which can be a new object each time.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- the id stands for the message, which can be a new object
     }, [source, m.id, seen]);
     return (
         <div ref={box}>

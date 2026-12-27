@@ -27,7 +27,7 @@ export function roomKind(create: Json): RoomKind {
 }
 
 /** A server's name or address, with or without a port. */
-const HOST = /^(\[[\da-f:.]+\]|[\w.-]+)(:\d{1,5})?$/i;
+const HOST = /^(?:\[[\da-f:.]+\]|[\w.-]+)(?::\d{1,5})?$/i;
 /** Whether a child event names servers to reach the room through, which is what links the two. */
 const isRoute = (via: unknown): boolean =>
     Array.isArray(via) && via.length > 0 && via.every((host) => typeof host === "string" && HOST.test(host));
@@ -126,7 +126,7 @@ export interface BridgeRecord {
 }
 
 /** The Google Messages bridge marks each chat as SMS or RCS, but it is one connection, and a chat can move between them. */
-const networkIdFrom = (id: string): string => id.replace(/^gmessages-(sms|rcs)$/, "gmessages");
+const networkIdFrom = (id: string): string => id.replace(/^gmessages-(?:sms|rcs)$/, "gmessages");
 
 /** Reads `m.bridge` state, newest first. An empty record means the bridge has gone. */
 export function bridgeRecords(events: { at: number; content: Json }[]): BridgeRecord[] {

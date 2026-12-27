@@ -30,12 +30,12 @@ interface Host {
 
 /** The messages of the chats that are open. Each page is kept until something in its chat changes. */
 export class Pages {
-    private pages = new Map<string, MessagePage>();
+    private readonly pages = new Map<string, MessagePage>();
     /** What a dropped page showed. */
-    private before = new Map<string, Message[]>();
-    private loading = new Set<string>();
-    private failed = new Set<string>();
-    private members = new Set<string>();
+    private readonly before = new Map<string, Message[]>();
+    private readonly loading = new Set<string>();
+    private readonly failed = new Set<string>();
+    private readonly members = new Set<string>();
 
     constructor(private readonly host: Host) {}
 

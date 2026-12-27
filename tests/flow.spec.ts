@@ -63,7 +63,7 @@ test("goes back to the results of a search and on to the next one", async ({ pag
     await expect(words).toHaveValue("the");
     const active = page.getByRole("dialog").getByRole("option", { selected: true });
     await expect(active).toHaveCount(1);
-    expect(await active.innerText()).toBe(chosen);
+    await expect(active).toHaveText(chosen, { useInnerText: true });
     await expect(active).toBeInViewport();
     await words.press("ArrowDown");
     await expect(hits.nth(4)).toHaveAttribute("aria-selected", "true");

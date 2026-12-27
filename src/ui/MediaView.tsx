@@ -311,8 +311,7 @@ export function Player({
                 </span>
             </span>
             {url && (
-                // Voice messages come without a transcript.
-                // eslint-disable-next-line jsx-a11y-x/media-has-caption
+                // eslint-disable-next-line jsx-a11y-x/media-has-caption -- voice messages come without a transcript
                 <audio
                     ref={audio}
                     src={url}

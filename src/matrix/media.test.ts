@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { initAsync } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +23,7 @@ const locked = async () => (await upload(client, words.buffer, "text/plain", to(
 
 beforeAll(async () => {
     const wasm = createRequire(import.meta.url).resolve("@matrix-org/matrix-sdk-crypto-wasm");
-    expect(await readFile(wasm)).toBeTruthy();
+    await access(wasm);
     await initAsync();
 });
 beforeEach(() => {

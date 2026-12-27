@@ -11,6 +11,7 @@ import {
     type StateRecord,
 } from "../beeper/formats.ts";
 import type { GuardState } from "./guard.ts";
+import { raw } from "./rawClient.ts";
 import { Blocked } from "./writer.ts";
 
 const CHILD = "m.space.child";
@@ -92,7 +93,7 @@ export async function create(client: MatrixClient, guard: GuardState, records: N
 
 /** Writes the record that links or unlinks a chat, and allows only that one request. */
 const putChild = (client: MatrixClient, guard: GuardState, id: string, chatId: string, content: Json) =>
-    during(guard, `child ${id} ${chatId}`, () => client.sendStateEvent(id, CHILD as never, content as never, chatId));
+    during(guard, `child ${id} ${chatId}`, () => raw(client).sendStateEvent(id, CHILD, content, chatId));
 
 /** Whether one more chat still fits, or one can still go. */
 function checkSize(members: string[], adding: boolean): void {

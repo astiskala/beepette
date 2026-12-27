@@ -6,6 +6,7 @@ import { Unseen } from "../source/source.ts";
 import { settingOf, type GuardState } from "./guard.ts";
 import { deliveryIn } from "./messages.ts";
 import { untilSeen } from "./patience.ts";
+import { raw, type SettingType } from "./rawClient.ts";
 import * as rooms from "./rooms.ts";
 import { Blocked, react, signal } from "./writer.ts";
 
@@ -61,7 +62,7 @@ const fits = (room: Room, timer: ChatTimer | undefined): boolean => {
 
 /** One setting of a chat, kept as a Matrix state event. */
 interface Setting {
-    type: string;
+    type: SettingType;
     /** Whose membership it is, for that kind of setting. */
     person?: string;
     content: Json;
@@ -80,7 +81,7 @@ export async function put(at: At, { type, person = "", content, stop, isThere }:
     guard.setting.set(key, stop);
     let id: string;
     try {
-        ({ event_id: id } = await client.sendStateEvent(room.roomId, type as never, content as never, person));
+        ({ event_id: id } = await raw(client).sendStateEvent(room.roomId, type, content, person));
     } finally {
         guard.setting.delete(key);
     }

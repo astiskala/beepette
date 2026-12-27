@@ -159,7 +159,7 @@ export default defineConfig({
             // The interface is covered by the browser tests, which this can't see.
             include: ["src/{beeper,domain,matrix,storage}/**/*.ts"],
             exclude: ["src/**/*.test.ts", "src/matrix/testing.ts"],
-            thresholds: { statements: 88, branches: 80, functions: 85, lines: 90 },
+            thresholds: { statements: 93, branches: 87, functions: 91, lines: 95 },
         },
     },
 });

@@ -71,8 +71,8 @@ export function EmojiPicker({
         else buttons[i < 0 ? 0 : Math.min(i + step, buttons.length - 1)]?.focus();
     };
     return (
-        // Arrow keys move between the emoji, which are ordinary buttons.
-        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
+        /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
+           Arrow keys move between the emoji, which are ordinary buttons. */
         <div className="w-76 p-2 phone:w-full" onKeyDown={move}>
             <div className="mb-2 flex gap-1 border-b border-line pb-2">
                 {QUICK.filter((k) => !only || only.includes(k))

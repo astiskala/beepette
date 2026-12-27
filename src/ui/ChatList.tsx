@@ -256,8 +256,7 @@ export function ChatList() {
     useEffect(() => {
         const i = rest.findIndex((c) => c.id === selected);
         if (i >= 0) rows.scrollToIndex(i);
-        // Follow the selection, not every reorder caused by new messages.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the selection, not every reorder
     }, [selected]);
 
     const focusRow = (id: string) => {
@@ -272,8 +271,7 @@ export function ChatList() {
         if (!landing) return;
         if (landing.id) focusRow(landing.id);
         else requestAnimationFrame(() => switcher.current?.focus());
-        // Once for each chat that leaves, whatever happens to the list later.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each chat that leaves, not for each new list
     }, [landing]);
 
     const move = (e: React.KeyboardEvent) => {
@@ -305,8 +303,8 @@ export function ChatList() {
                     <kbd className="key leading-4 touch:hidden">{MOD === "⌘" ? MOD : "Ctrl "}K</kbd>
                 </button>
             </div>
-            {/* The arrow keys move between the buttons inside. */}
-            {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions */}
+            {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
+                The arrow keys move between the buttons inside. */}
             <div
                 ref={scroller}
                 onKeyDown={move}

@@ -7,8 +7,8 @@ export function MentionList({ mentions: { options, active, pick } }: { mentions:
     return (
         <div role="listbox" id="mentions" aria-label="People to mention" className="border-b border-line p-1.5">
             {options.map((p, i) => (
-                // Focus stays in the text box, which names the active option.
-                // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus
+                /* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus --
+                   Focus stays in the text box, which names the active option. */
                 <div
                     key={p.id}
                     id={optionId(i)}

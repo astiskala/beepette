@@ -114,7 +114,7 @@ export function startProxy(target: string, port: number): Proxy {
             return fault;
         }
         if (method !== "GET") {
-            const what = `${method} ${url.replace(/\?.*/, "").replace(/%[24]0?[^/]*|[!@$][^/]+/g, "…")}`;
+            const what = `${method} ${url.replace(/\?.*/, "").replace(/%[24][^/]*|[!@$][^/]+/g, "…")}`;
             proxy.writes.set(what, (proxy.writes.get(what) ?? 0) + 1);
         }
         return undefined;
@@ -163,7 +163,7 @@ export function startProxy(target: string, port: number): Proxy {
         cut();
         const type = upstream.headers.get("content-type") ?? "application/json";
         res.writeHead(upstream.status, { ...CORS, "Content-Type": type });
-        res.end(/\/(sync|messages)\?/.test(url) ? numbered(data.toString()) : data);
+        res.end(/\/(?:sync|messages)\?/.test(url) ? numbered(data.toString()) : data);
     }
 
     const server = createServer((req, res) => {

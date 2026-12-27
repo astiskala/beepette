@@ -33,21 +33,21 @@ const lasts = (e: MatrixEvent): boolean => {
 
 /** Hands messages to search as they are unlocked, and reads older ones for it. */
 export class Indexer {
-    private depth = new Map<string, Depth>();
-    private locked = new Map<string, Set<string>>();
-    private restarted = new Set<string>();
+    private readonly depth = new Map<string, Depth>();
+    private readonly locked = new Map<string, Set<string>>();
+    private readonly restarted = new Set<string>();
     /** Deleted while this page was open. The key of one that was locked can still arrive. */
-    private gone = new Set<string>();
-    private seen = new WeakMap<MatrixEvent, string>();
-    private queue = new Set<string>();
+    private readonly gone = new Set<string>();
+    private readonly seen = new WeakMap<MatrixEvent, string>();
+    private readonly queue = new Set<string>();
     private working = false;
     private next = noChange();
     private sending = false;
     private filling = false;
 
     constructor(
-        private desk: SearchDesk,
-        private client: MatrixClient,
+        private readonly desk: SearchDesk,
+        private readonly client: MatrixClient,
     ) {}
 
     /** Reads the saved index, then every message that is loaded already. */
@@ -239,7 +239,7 @@ export class Indexer {
     }
 
     /** Whether a chat has older messages that weren't read yet. */
-    private hasOlder = (id: string) => typeof this.depth.get(id)?.from === "string";
+    private readonly hasOlder = (id: string) => typeof this.depth.get(id)?.from === "string";
 
     /** Reads older messages in these chats, and says whether there are more to read. */
     async further(chatIds: string[], pages: number): Promise<boolean> {

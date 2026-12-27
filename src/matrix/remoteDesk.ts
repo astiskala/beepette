@@ -44,9 +44,19 @@ const UNAVAILABLE = "Search isn't available right now.";
 /** Locking and signing out wait for the worker, but never longer than this. */
 const PATIENCE = 5000;
 
+interface Line {
+    patience?: number;
+    /** Aborted when the worker couldn't start, since it will never answer then. */
+    broken?: AbortSignal;
+}
+
 /** The page's end. Calls are carried out in the order they are made. */
-export function callDesk(port: MessagePort, patience = PATIENCE): SearchDesk {
+export function callDesk(port: MessagePort, { patience = PATIENCE, broken }: Line = {}): SearchDesk {
     const waiting = new Map<number, (a: Answer) => void>();
+    broken?.addEventListener("abort", () => {
+        for (const [id, answer] of waiting) answer({ n: id, failed: true });
+        waiting.clear();
+    });
     let n = 0;
     port.onmessage = ({ data }: MessageEvent<Answer>) => {
         waiting.get(data.n)?.(data);
@@ -54,6 +64,10 @@ export function callDesk(port: MessagePort, patience = PATIENCE): SearchDesk {
     };
     const ask = <T>(call: Call["call"], ...args: unknown[]) =>
         new Promise<T>((resolve, reject) => {
+            if (broken?.aborted) {
+                reject(new Error(UNAVAILABLE));
+                return;
+            }
             const id = n++;
             waiting.set(id, (a) => (a.failed ? reject(new Error(UNAVAILABLE)) : resolve(a.value as T)));
             port.postMessage({ n: id, call, args });

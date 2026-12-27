@@ -1,22 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heartbeat } from "./smoke.mjs";
-import { fresh, learn, limitKey, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
+import { heartbeat } from "./smoke.ts";
+import { fresh, learn, limitKey, origin, parse, probe, record, releaseOf, take, type Counters } from "./events.ts";
 
-const post = (type, body, resource = "csp", from = origin) =>
+const post = (type: string, body: string, resource = "csp", from = origin) =>
     new Request(origin + "/_reports/" + resource + "/0123abcd", {
         method: "POST",
         headers: { "Content-Type": type, origin: from, "user-agent": "Synthetic Windows Firefox/132.1" },
         body,
     });
-const app = (body, from) => parse(post("text/plain;charset=UTF-8", body, "app", from));
-const report = (blocked, more = {}) => ({
+const app = (body: string, from?: string) => parse(post("text/plain;charset=UTF-8", body, "app", from));
+const report = (blocked: string, more = {}) => ({
     type: "csp-violation",
     url: origin + "/?private",
     body: { blockedURL: blocked, effectiveDirective: "connect-src", sample: "never transmit", ...more },
 });
-const reports = (...items) => parse(post("application/reports+json", JSON.stringify(items)));
-const state = () => ({ groups: {}, pending: [], releases: ["0123abcd"] });
+const reports = (...items: unknown[]) => parse(post("application/reports+json", JSON.stringify(items)));
+const state = (): Counters => ({ groups: {}, pending: [], releases: ["0123abcd"] });
+const fault = (kind: string, release = "0123abcd") => ({ kind, release, browser: "Firefox 132", os: "Windows" });
 
 test("accepts only fixed same-origin fault codes, with no attached payload", async () => {
     assert.deepEqual(await app("crypto"), [
@@ -49,15 +50,15 @@ test("discards URLs, code, samples and extension noise from both CSP formats", a
         },
     };
     const event = await parse(post("application/csp-report", JSON.stringify(legacy)));
-    assert.equal(event[0].kind, "script-src/inline");
+    assert.equal(event[0]?.kind, "script-src/inline");
     assert.deepEqual(await reports({ ...one, url: "https://other.invalid" }), []);
     assert.deepEqual(await reports(report("inline", { effectiveDirective: "private" })), []);
-    assert.equal((await reports(report("https://matrix.beeper.com/secret")))[0].kind, "connect-src/homeserver");
+    assert.equal((await reports(report("https://matrix.beeper.com/secret")))[0]?.kind, "connect-src/homeserver");
 });
 
 test("urgent, repeated and expired faults have separate thresholds and cooldowns", () => {
     const s = state();
-    const add = (kind, t) => record(s, { kind, release: "0123abcd" }, t * 60000);
+    const add = (kind: string, t: number) => record(s, fault(kind), t * 60000);
     add("script-src-elem/external", 0);
     add("script-src-elem/external", 1);
     assert.equal(s.pending.length, 1);
@@ -78,32 +79,32 @@ test("two failed probes page once, then send recovery and only non-empty daily s
     assert.equal(s.pending.length, 0);
     probe(s, false, 300000);
     probe(s, false, 600000);
-    assert.equal(s.outages.length, 1);
+    assert.equal(s.outages?.length, 1);
     probe(s, true, 900000);
     probe(s, true, 1200000);
-    assert.match(s.outages[1], /recovered/);
-    record(s, { kind: "render", release: "0123abcd" }, 1500000);
-    assert.match(take(s)[0], /^render/);
+    assert.match(s.outages[1] ?? "", /recovered/);
+    record(s, fault("render"), 1500000);
+    assert.match(take(s)[0] ?? "", /^render/);
     probe(s, true, 86400000);
     probe(s, true, 172800000);
     assert.equal(s.outages.length, 2);
     assert.equal(s.pending.length, 1);
-    assert.match(s.pending[0], /1 x render/);
+    assert.match(s.pending[0] ?? "", /1 x render/);
 });
 
 test("counts only builds that the site has served, and mentions the rest once a day", () => {
-    const s = { groups: {}, pending: [] };
+    const s: Counters = { groups: {}, pending: [] };
     probe(s, true, 0);
-    record(s, { kind: "script-src/inline", release: "0123abcd" }, 0);
+    record(s, fault("script-src/inline"), 0);
     assert.deepEqual([s.groups, s.pending], [{}, []]);
     const headers = new Headers({ "Reporting-Endpoints": `faults="${origin}/_reports/csp/0123abcd"` });
     learn(s, releaseOf(headers));
     learn(s, releaseOf(new Headers()));
     assert.deepEqual(s.releases, ["0123abcd"]);
-    record(s, { kind: "script-src/inline", release: "0123abcd" }, 1);
+    record(s, fault("script-src/inline"), 1);
     assert.equal(s.pending.length, 1);
     probe(s, true, 86400000);
-    assert.match(s.pending[1], /1 x script-src\/inline.*\n1 x ignored/);
+    assert.match(s.pending[1] ?? "", /1 x script-src\/inline.*\n1 x ignored/);
     for (let i = 0; i < 9; i++) learn(s, "0000000" + i);
     assert.equal(s.releases.length, 8);
     assert.ok(!s.releases.includes("0123abcd"));
@@ -111,8 +112,8 @@ test("counts only builds that the site has served, and mentions the rest once a 
 
 test("blocked inline styles wait for the daily summary, and nothing else does", () => {
     const s = state();
-    const add = (kind) => {
-        for (let i = 0; i < 20; i++) record(s, { kind, release: "0123abcd" }, i);
+    const add = (kind: string) => {
+        for (let i = 0; i < 20; i++) record(s, fault(kind), i);
     };
     probe(s, true, 0);
     for (const kind of ["style-src/inline", "style-src-elem/inline", "style-src-attr/inline"]) add(kind);
@@ -120,37 +121,37 @@ test("blocked inline styles wait for the daily summary, and nothing else does", 
     for (const kind of ["style-src-elem/external", "script-src-elem/inline", "img-src/external"]) {
         s.pending = [];
         add(kind);
-        assert.ok(s.pending[0].startsWith(kind));
+        assert.ok(s.pending[0]?.startsWith(kind));
     }
     s.pending = [];
     probe(s, true, 86400000);
-    assert.match(s.pending[0], /20 x style-src-elem\/inline/);
+    assert.match(s.pending[0] ?? "", /20 x style-src-elem\/inline/);
 });
 
 test("a forged report can't silence a real fault", () => {
     const s = state();
     learn(s, "4567cdef");
-    const add = (release, times, t) => {
-        for (let i = 0; i < times; i++) record(s, { kind: "script-src/inline", release }, t);
+    const add = (release: string, times: number, t: number) => {
+        for (let i = 0; i < times; i++) record(s, fault("script-src/inline", release), t);
     };
     add("0123abcd", 1, 0);
     add("0123abcd", 9, 1);
     assert.equal(s.pending.length, 1);
     add("0123abcd", 1, 2);
-    assert.match(s.pending[1], /10 more/);
+    assert.match(s.pending[1] ?? "", /10 more/);
     add("0123abcd", 89, 3);
     assert.equal(s.pending.length, 2);
     add("0123abcd", 1, 4);
-    assert.match(s.pending[2], /100 more/);
+    assert.match(s.pending[2] ?? "", /100 more/);
     add("4567cdef", 1, 5);
-    assert.match(s.pending[3], /4567cdef/);
+    assert.match(s.pending[3] ?? "", /4567cdef/);
 });
 
 test("a flood of one kind can't crowd out the other, and no alert is lost", () => {
-    const many = (kind) => Array.from({ length: 50 }, (_, i) => kind + "/" + i);
-    for (const [flood, real] of [
-        [many("img-src"), "script-src/inline"],
-        [many("script-src"), "startup"],
+    const many = (kind: string) => Array.from({ length: 50 }, (_, i) => kind + "/" + i);
+    for (const { flood, real } of [
+        { flood: many("img-src"), real: "script-src/inline" },
+        { flood: many("script-src"), real: "startup" },
     ]) {
         const s = state();
         s.pending = [...flood, real];
@@ -159,31 +160,31 @@ test("a flood of one kind can't crowd out the other, and no alert is lost", () =
             parts.map((x) => x.length),
             [20, 20, 11],
         );
-        assert.ok(parts[0].includes(real));
+        assert.ok(parts[0]?.includes(real));
         assert.deepEqual(parts.flat().sort(), [...flood, real].sort());
         assert.deepEqual(s.pending, []);
 
         const day = state();
         probe(day, true, 0);
-        for (const kind of [...flood, ...flood, real]) record(day, { kind, release: "0123abcd" }, 0);
+        for (const kind of [...flood, ...flood, real]) record(day, fault(kind), 0);
         day.pending = [];
         probe(day, true, 86400000);
-        assert.ok(day.pending[0].includes("1 x " + real));
-        assert.match(day.pending[0], /and 31 more categories$/);
+        assert.ok(day.pending[0]?.includes("1 x " + real));
+        assert.match(day.pending[0] ?? "", /and 31 more categories$/);
     }
 });
 
 test("critical application faults alert once immediately and retryable faults need a cluster", () => {
-    for (const [kinds, count] of [
-        [["storage", "startup", "crypto", "import", "render"], 1],
-        [["delivery", "script", "rejection"], 2],
-        [["sync"], 3],
-        [["service-worker"], 5],
+    for (const { kinds, count } of [
+        { kinds: ["storage", "startup", "crypto", "import", "render"], count: 1 },
+        { kinds: ["delivery", "script", "rejection"], count: 2 },
+        { kinds: ["sync"], count: 3 },
+        { kinds: ["service-worker"], count: 5 },
     ]) {
         for (const kind of kinds) {
             const s = state();
             for (let i = 1; i <= count + 1; i++) {
-                record(s, { kind, release: "0123abcd" }, i);
+                record(s, fault(kind), i);
                 assert.equal(s.pending.length, i >= count ? 1 : 0, kind);
             }
         }
@@ -204,7 +205,7 @@ test("reports cannot refresh a missing or stale heartbeat or mask a confirmed ou
     assert.equal(fresh(undefined, 0), false);
     assert.equal(fresh(s, 0), false);
     probe(s, true, 0);
-    record(s, { kind: "render", release: "0123abcd" }, 899999);
+    record(s, fault("render"), 899999);
     assert.equal(fresh(s, 899999), true);
     assert.equal(fresh(s, 900000), false);
     probe(s, false, 900000);
@@ -215,14 +216,14 @@ test("reports cannot refresh a missing or stale heartbeat or mask a confirmed ou
 });
 
 test("the external check rejects redirects, stale probes and a fallback app page", async () => {
-    await heartbeat(async (url, options) => {
+    await heartbeat((url, options) => {
         assert.equal(url, origin + "/_reports/health");
         assert.equal(options.redirect, "manual");
-        return new Response(null, { status: 204 });
+        return Promise.resolve(new Response(null, { status: 204 }));
     });
     for (const status of [200, 302, 503])
         await assert.rejects(
-            heartbeat(async () => new Response(null, { status })),
+            heartbeat(() => Promise.resolve(new Response(null, { status }))),
             /heartbeat/,
         );
 });

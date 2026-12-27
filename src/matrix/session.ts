@@ -87,7 +87,10 @@ function openDesk(vault: Vault): SearchDesk | undefined {
     const worker = new Worker(new URL("./search.worker.ts", import.meta.url), { type: "module" });
     const { port1, port2 } = new MessageChannel();
     worker.postMessage(vault.key, [port2]);
-    const desk = callDesk(port1);
+    const broken = new AbortController();
+    // The worker answers for its own errors, so this only means that it couldn't be loaded.
+    worker.addEventListener("error", () => broken.abort());
+    const desk = callDesk(port1, { broken: broken.signal });
     return { ...desk, close: () => desk.close().finally(() => worker.terminate()) };
 }
 
@@ -95,19 +98,19 @@ function openDesk(vault: Vault): SearchDesk | undefined {
 export class Connection {
     private readonly guard = newGuard();
     private key: { id: string; bytes: Uint8Array<ArrayBuffer> } | undefined;
-    private client: MatrixClient;
-    private store: EncryptedSyncStore;
-    private desk: SearchDesk | undefined;
+    private readonly client: MatrixClient;
+    private readonly store: EncryptedSyncStore;
+    private readonly desk: SearchDesk | undefined;
     private stopped = false;
     private saves = true;
     readonly source: MatrixSource;
 
     constructor(
         homeserver: string,
-        private who: Credentials,
-        private vault: Vault,
+        private readonly who: Credentials,
+        private readonly vault: Vault,
         saved: Saved | undefined,
-        private on: { verification: (v: Verification) => void; changed: () => void },
+        private readonly on: { verification: (v: Verification) => void; changed: () => void },
     ) {
         this.desk = openDesk(vault);
         this.source = new MatrixSource(

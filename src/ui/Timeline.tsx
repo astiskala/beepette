@@ -137,8 +137,8 @@ export function Timeline({ c }: { c: Convo }) {
         }
         // A message that goes away takes the focus with it, and the keyboard would start again at the top of the page.
         const [own] = focused.current ?? [];
-        const gone = own !== undefined && !shown.some((r) => rowId(r.message) === own);
-        if (gone && document.activeElement === document.body) focusRow(focused.current ?? []);
+        const lost = own !== undefined && !shown.some((r) => rowId(r.message) === own);
+        if (lost && document.activeElement === document.body) focusRow(focused.current ?? []);
     }, [shown]);
 
     useEffect(() => {

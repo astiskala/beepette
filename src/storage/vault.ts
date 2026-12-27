@@ -39,7 +39,7 @@ export class Records {
 
     protected constructor(
         private db: IDBPDatabase,
-        private aes: CryptoKey,
+        private readonly aes: CryptoKey,
     ) {
         this.watch();
     }
@@ -186,7 +186,7 @@ export class Vault extends Records {
     private constructor(
         db: IDBPDatabase,
         aes: CryptoKey,
-        private raw: Uint8Array<ArrayBuffer>,
+        private readonly raw: Uint8Array<ArrayBuffer>,
         private locked: boolean,
     ) {
         super(db, aes);

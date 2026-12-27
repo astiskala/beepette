@@ -192,8 +192,8 @@ function Palette() {
                 className="max-h-[50vh] overflow-y-auto p-1.5"
             >
                 {items.map((i, n) => (
-                    // Focus stays in the text box, which names the active option.
-                    // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus
+                    /* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus --
+                       Focus stays in the text box, which names the active option. */
                     <div
                         key={i.id}
                         id={`p-${n}`}
@@ -280,7 +280,7 @@ function Toast() {
     const [held, setHeld] = useState(false);
     // What failed stays until the person has dealt with it.
     const stays = !!toast?.again;
-    const close = () => {
+    const dismiss = () => {
         setHeld(false);
         set({ toast: undefined });
     };
@@ -298,8 +298,8 @@ function Toast() {
             className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:bottom-9 md:left-14 md:w-(--w) ${selected ? "top-16" : "bottom-9 phone:bottom-24"}`}
         >
             {toast && (
-                // Only the time it stays depends on these. Its buttons do the work.
-                // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
+                /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
+                   Only the time it stays depends on these. Its buttons do the work. */
                 <div
                     className="pointer-events-auto flex max-w-xl items-center md:w-full gap-3 rounded-lg bg-ink py-1.5 pr-1.5 pl-3.5 text-sm text-page shadow-lg"
                     onPointerEnter={() => setHeld(true)}
@@ -314,7 +314,7 @@ function Toast() {
                             className="shrink-0 rounded-md px-2 py-1 font-semibold underline underline-offset-2"
                             onClick={() => {
                                 // Before the action, which may have something to say itself.
-                                close();
+                                dismiss();
                                 act();
                             }}
                         >
@@ -326,7 +326,7 @@ function Toast() {
                             type="button"
                             aria-label="Dismiss"
                             className="grid size-7 touch:size-9 shrink-0 place-items-center rounded-md"
-                            onClick={close}
+                            onClick={dismiss}
                         >
                             <X size={15} />
                         </button>

@@ -129,10 +129,12 @@ for (const width of [360, 1280])
             const bar = await tools.boundingBox();
             if (!rect || !bar) throw new Error("Missing bubble or actions");
             expect(Math.abs(rect.y + rect.height / 2 - bar.y - bar.height / 2)).toBeLessThan(1);
-            if (text !== "it'll be soup") {
-                const avatar = await message.getByRole("button", { name: /Chat with/ }).boundingBox();
-                if (!avatar) throw new Error("Missing avatar");
-                expect(Math.abs(rect.y + rect.height - avatar.y - avatar.height)).toBeLessThan(1);
-            }
+        }
+        for (const text of ["Who's cooking this week", "Soup is fine"]) {
+            const message = bubble(page, text);
+            const rect = await message.locator("[data-bubble]").boundingBox();
+            const avatar = await message.getByRole("button", { name: /Chat with/ }).boundingBox();
+            if (!rect || !avatar) throw new Error("Missing bubble or avatar");
+            expect(Math.abs(rect.y + rect.height - avatar.y - avatar.height)).toBeLessThan(1);
         }
     });

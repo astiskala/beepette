@@ -107,7 +107,7 @@ test("shows someone else's formatting, and nothing dangerous in it", async () =>
     await expect(b).toContainText("cat");
     await expect(b).toContainText("cell");
     for (const hidden of ["old quote", "hacked", "display", "the end"]) await expect(b).not.toContainText(hidden);
-    expect(await b.locator("img, script, style, iframe, [onclick], b, [style]").count()).toBe(0);
+    await expect(b.locator("img, script, style, iframe, [onclick], b, [style]")).toHaveCount(0);
     await b.getByRole("button", { name: "Show hidden text" }).click();
     await expect(b).toContainText("the end");
     expect(await page.evaluate(() => "hacked" in window)).toBe(false);

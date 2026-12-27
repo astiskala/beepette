@@ -12,16 +12,16 @@ import { searchIn } from "./search.ts";
 
 /** A source with invented people and chats, to try the app without an account. Nothing leaves the browser. */
 export class DemoSource implements Source {
-    private listeners = new Set<() => void>();
+    private readonly listeners = new Set<() => void>();
     private snap: Snapshot;
-    private all = new Map<string, Message[]>();
-    private shown = new Map<string, number>();
-    private pages = new Map<string, MessagePage>();
+    private readonly all = new Map<string, Message[]>();
+    private readonly shown = new Map<string, number>();
+    private readonly pages = new Map<string, MessagePage>();
     private next = 0;
-    private files = new Map<string, Blob>();
+    private readonly files = new Map<string, Blob>();
 
     constructor(
-        private now = Date.now(),
+        private readonly now = Date.now(),
         archivedCount = 1000,
     ) {
         const chats: Chat[] = [];
@@ -195,7 +195,7 @@ export class DemoSource implements Source {
         return Promise.resolve(() => this.merge(old?.name ?? "", old?.chatIds ?? []));
     }
 
-    private attempts = new Map<string, object>();
+    private readonly attempts = new Map<string, object>();
 
     /** Replaces the list of merged chats. */
     private setMerged(merged: Snapshot["merged"]): void {
@@ -374,7 +374,7 @@ export class DemoSource implements Source {
     }
 
     /** Looks up one message. */
-    private find = (id: string, messageId: string) => this.all.get(id)?.find((m) => m.id === messageId);
+    private readonly find = (id: string, messageId: string) => this.all.get(id)?.find((m) => m.id === messageId);
 
     /** Adds a message to its chat, or replaces the version that is there. */
     private put(m: Message): void {

@@ -304,7 +304,7 @@ test("the networks to choose from stay in place while messages arrive", async ()
         const text = `Moves nothing ${await say(world.friend, id, "Hello")}`;
         await say(world.friend, id, text);
         await expect(bubble(text)).toBeVisible();
-        expect(await choices.allInnerTexts()).toEqual(before);
+        await expect(choices).toHaveText(before, { useInnerText: true });
     }
     await page.keyboard.press("Escape");
     await expect(choices).toHaveCount(0);

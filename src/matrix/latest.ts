@@ -47,11 +47,11 @@ export function unreadIn(
 
 /** The newest message of every chat. What was saved stands in until the server sends something newer. */
 export class LatestMessages {
-    private known: Map<string, Latest>;
+    private readonly known: Map<string, Latest>;
 
     constructor(
         saved: Record<string, Latest>,
-        private settled: (e: MatrixEvent) => boolean,
+        private readonly settled: (e: MatrixEvent) => boolean,
     ) {
         this.known = new Map(Object.entries(saved));
     }
@@ -135,9 +135,9 @@ function newestOf(events: MatrixEvent[], found: MatrixEvent | undefined, known: 
 
 /** Looks at a chat again once a message in it disappears. */
 export class Expiry {
-    private due = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
+    private readonly due = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
 
-    constructor(private touch: (chatId: string) => void) {}
+    constructor(private readonly touch: (chatId: string) => void) {}
 
     /** Plans a look at a chat for when the first of these messages disappears. */
     watch(chatId: string, ends: (number | null | undefined)[]): void {

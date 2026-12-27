@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import semver from "semver";
 
 /** Use the strongest change since the last production tag, including skipped builds. */
-export function nextVersion(base, messages) {
+export function nextVersion(base: string, messages: string[]): string {
     if (!messages.length) return base;
     const breaking = /^(?:[\w-]+(?:\([^)]+\))?!:|BREAKING[ -]CHANGE:)/m;
     const feature = /^feat(?:\([^)]+\))?:/;
@@ -12,16 +12,18 @@ export function nextVersion(base, messages) {
         : messages.some((m) => feature.test(m))
           ? "minor"
           : "patch";
-    return semver.inc(base, bump);
+    const next = semver.inc(base, bump);
+    if (!next) throw new Error(`"${base}" isn't a version`);
+    return next;
 }
 
 /** Ignore prereleases and tags on unrelated branches. A rerun of the tagged revision keeps its version. */
-export function release(git) {
+export function release(git: (...args: string[]) => string): string {
     const tags = git("tag", "--merged", "HEAD", "--list", "v*")
         .split("\n")
         .filter((t) => semver.valid(t) && !semver.prerelease(t) && "v" + semver.valid(t) === t);
     const tag = semver.rsort(tags)[0];
-    const base = tag ? tag.slice(1) : JSON.parse(readFileSync("package.json", "utf8")).version;
+    const base = tag ? tag.slice(1) : (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
     const messages = git("log", "--format=%B", "-z", tag ? tag + "..HEAD" : "-1")
         .split("\0")
         .filter(Boolean);

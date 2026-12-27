@@ -70,7 +70,7 @@ export function isMessage(e: MatrixEvent): boolean {
 function hiddenInside(e: MatrixEvent): boolean {
     if (!e.isEncrypted() || e.isRedacted() || e.isDecryptionFailure() || e.getType() === "m.room.encrypted")
         return false;
-    return !/^(m\.room\.message|m\.sticker|.*poll\.start)$/.test(e.getType());
+    return !/^(?:m\.room\.message|m\.sticker|.*poll\.start)$/.test(e.getType());
 }
 
 /** What older clients put before a reply. It always names the sender and ends with an empty line. */

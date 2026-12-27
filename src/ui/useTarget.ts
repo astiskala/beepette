@@ -31,14 +31,14 @@ export function useTarget(
     const shown = useRef<object | undefined>(undefined);
     useEffect(() => {
         if (!target || shown.current === target) return;
+        if (index < 0 && loading) return;
         if (index >= 0) {
             shown.current = target;
             leaveEnd();
             const row = box.current?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(rowId(target))}"]`);
             row?.focus({ preventScroll: true });
             row?.scrollIntoView({ block: "center" });
-        } else if (loading) return;
-        else if (failed) giveUp("Couldn't load older messages. Try again.");
+        } else if (failed) giveUp("Couldn't load older messages. Try again.");
         else if (hasOlder) loadOlder();
         else giveUp("That message is no longer in this chat.");
     }, [target, index, loading, failed, hasOlder, loadOlder, box, leaveEnd]);

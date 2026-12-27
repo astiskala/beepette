@@ -18,10 +18,10 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ matrix.node-version }}
                   node-version-file: ${{ matrix.node-version-file }}
@@ -32,7 +32,7 @@ jobs:
             - run: npm run test:browser
             # What the page held when a test failed. The tests only use invented chats.
             - if: failure()
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: screens-${{ matrix.name }}
                   path: test-results
@@ -46,10 +46,10 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
                   cache: npm
@@ -59,7 +59,7 @@ jobs:
             - run: npm run test:matrix:browsers -- --project=${{ matrix.browser }}
             # What the page held when a test failed. The tests only use invented chats.
             - if: failure()
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: ${{ matrix.browser }}
                   path: test-results
@@ -69,10 +69,10 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
                   cache: npm
@@ -80,37 +80,65 @@ jobs:
             - run: npm run test:matrix
             # What the page held when a test failed. The tests only use invented chats.
             - if: failure()
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: matrix-chrome
                   path: test-results
                   if-no-files-found: ignore
                   retention-days: 14
+    # The workflows, the packages and the monitoring Worker's bundle, which `npm run check` leaves out.
+    supply:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            WRANGLER_SEND_METRICS: "false"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+              with:
+                  version: 1.33.1
+                  advanced-security: false
+            - if: github.event_name == 'pull_request'
+              uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+              with:
+                  fail-on-severity: moderate
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+            - run: npm ci --ignore-scripts
+            - run: npm ci --prefix .github/deploy --ignore-scripts
+            # Signatures and provenance that the registry holds for every installed package.
+            - run: npm audit signatures
+            - run: npm audit signatures --prefix .github/deploy
+            - run: .github/deploy/node_modules/.bin/wrangler deploy --dry-run --config monitor/wrangler.toml
     publish:
         permissions:
             contents: write
-        needs: [check, browsers, matrix]
+        needs: [check, browsers, matrix, supply]
         # Only for beepette.app. A fork that sets the same variable must not take over its monitoring or its reports.
         if: github.repository == 'astiskala/beepette' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
         runs-on: ubuntu-latest
         timeout-minutes: 10
         concurrency: publish
         env:
-            WRANGLER: npx --yes wrangler@4.173.1
+            WRANGLER: .github/deploy/node_modules/.bin/wrangler
             WRANGLER_SEND_METRICS: "false"
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
                   fetch-depth: 0
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
                   cache: npm
             - run: npm ci
+            - run: npm ci --prefix .github/deploy --ignore-scripts
             - name: Version the production build
               run: |
-                  version=$(node .github/release.mjs)
+                  version=$(node .github/release.ts)
                   npm version "$version" --no-git-tag-version --allow-same-version --ignore-scripts
                   echo "VERSION=$version" >> "$GITHUB_ENV"
             - run: npm run build
@@ -139,4 +167,4 @@ jobs:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     health:
         needs: publish
-        uses: ./.github/workflows/health.yml
+        uses: $/.github/workflows/health.yml

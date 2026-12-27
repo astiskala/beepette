@@ -1,16 +1,62 @@
+import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
+import js from "@eslint/js";
+import vitest from "@vitest/eslint-plugin";
 import a11y from "eslint-plugin-jsx-a11y-x";
 import jsdoc from "eslint-plugin-jsdoc";
+import playwright from "eslint-plugin-playwright";
 import hooks from "eslint-plugin-react-hooks";
 import refresh from "eslint-plugin-react-refresh";
+import regexp from "eslint-plugin-regexp";
 import { defineConfig } from "eslint/config";
 import ts from "typescript-eslint";
 
 /** Module boundaries live in .dependency-cruiser.js, and layout belongs to Prettier. */
-const NOT_HERE = [{ name: "fetch", message: "Go through src/matrix/guard.ts." }, "alert", "confirm", "prompt"];
+const NOT_HERE = [
+    { name: "fetch", message: "Go through src/matrix/guard.ts." },
+    ...["alert", "confirm", "prompt"],
+    // The page has these too, so a forgotten or renamed variable would still compile.
+    ...["close", "event", "find", "length", "name", "open", "parent", "print", "status", "stop", "top"].map((name) => ({
+        name,
+        message: "This is the window's own. Write window. in front if you mean it.",
+    })),
+];
+/** The app's folders are type-checked beside its tests, so the compiler doesn't notice these. */
+const NOT_IN_A_BROWSER = ["process", "Buffer", "global", "require", "module", "setImmediate", "__dirname"].map(
+    (name) => ({ name, message: "Browsers don't have this." }),
+);
+const NO_HTML = [
+    {
+        selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+        message: "Render message text as text.",
+    },
+    {
+        selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]",
+        message: "Render message text as text.",
+    },
+];
 
 export default defineConfig(
     { ignores: ["dist", "coverage", "test-results", "playwright-report"] },
     { linterOptions: { reportUnusedDisableDirectives: "error" } },
+    js.configs.recommended,
+    regexp.configs.recommended,
+    comments.recommended,
+    {
+        rules: {
+            "@eslint-community/eslint-comments/require-description": "error",
+            "array-callback-return": "error",
+            eqeqeq: "error",
+            "no-console": "error",
+            "no-param-reassign": "error",
+            "no-self-compare": "error",
+            "no-template-curly-in-string": "error",
+            "no-unreachable-loop": "error",
+            "no-useless-rename": "error",
+            "no-useless-return": "error",
+            "object-shorthand": ["error", "properties"],
+            "prefer-object-has-own": "error",
+        },
+    },
     {
         files: ["**/*.{ts,tsx}"],
         extends: [ts.configs.strictTypeChecked, ts.configs.stylisticTypeChecked],
@@ -19,14 +65,15 @@ export default defineConfig(
             "@typescript-eslint/consistent-type-imports": "error",
             "@typescript-eslint/switch-exhaustiveness-check": "error",
             "@typescript-eslint/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
+            "@typescript-eslint/restrict-plus-operands": ["error", { allowNumberAndString: true }],
             "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
             "@typescript-eslint/no-import-type-side-effects": "error",
             complexity: ["error", 20],
-            eqeqeq: "error",
             "max-depth": ["error", 4],
             "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
-            "no-console": "error",
-            "no-param-reassign": "error",
+            "@typescript-eslint/no-shadow": "error",
+            "@typescript-eslint/prefer-readonly": "error",
+            "@typescript-eslint/require-array-sort-compare": "error",
         },
     },
     {
@@ -34,21 +81,16 @@ export default defineConfig(
         extends: [hooks.configs.flat["recommended-latest"]],
         rules: {
             // Message text must never become HTML, and nothing may run as code.
-            "no-restricted-syntax": [
-                "error",
-                {
-                    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-                    message: "Render message text as text.",
-                },
-                {
-                    selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]",
-                    message: "Render message text as text.",
-                },
-            ],
+            "no-restricted-syntax": ["error", ...NO_HTML],
             "no-eval": "error",
             "no-new-func": "error",
             "no-restricted-globals": ["error", ...NOT_HERE],
         },
+    },
+    {
+        files: ["src/*.{ts,tsx}", "src/{demo,matrix,storage,ui}/**/*.{ts,tsx}"],
+        ignores: ["**/*.test.ts", "src/matrix/testing.ts"],
+        rules: { "no-restricted-globals": ["error", ...NOT_HERE, ...NOT_IN_A_BROWSER] },
     },
     {
         // Rules about messages and formats have to work, and be tested, without a page.
@@ -57,6 +99,7 @@ export default defineConfig(
             "no-restricted-globals": [
                 "error",
                 ...NOT_HERE,
+                ...NOT_IN_A_BROWSER,
                 ...["window", "document", "navigator", "location", "localStorage", "sessionStorage", "indexedDB"].map(
                     (name) => ({ name, message: "This folder doesn't know the page it runs in." }),
                 ),
@@ -112,7 +155,58 @@ export default defineConfig(
         },
     },
     {
-        files: ["**/*.test.ts", "tests/**"],
-        rules: { "@typescript-eslint/no-non-null-assertion": "off", "max-lines": "off" },
+        files: ["src/**/*.{ts,tsx}"],
+        ignores: ["src/**/*.test.ts", "src/matrix/testing.ts"],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                ...NO_HTML,
+                { selector: "TSAsExpression > TSNeverKeyword", message: "This turns the type check off." },
+            ],
+        },
+    },
+    {
+        files: ["src/**/*.test.ts"],
+        extends: [vitest.configs.recommended],
+        rules: {
+            "vitest/no-focused-tests": "error",
+            // It refuses a check that is started before the change it waits for and awaited after it.
+            // no-floating-promises already catches one that nothing awaits.
+            "vitest/valid-expect": "off",
+        },
+    },
+    {
+        files: ["tests/**/*.spec.ts"],
+        extends: [playwright.configs["flat/recommended"]],
+        rules: {
+            // The tests for one kind of browser or for speed don't run in the others.
+            "playwright/no-skipped-test": ["error", { allowConditional: true }],
+            "playwright/expect-expect": ["error", { assertFunctionNames: ["until", "finds"] }],
+            // Proving that nothing happens takes a wait, and some steps differ between browsers.
+            "playwright/no-wait-for-timeout": "off",
+            "playwright/no-conditional-in-test": "off",
+            "playwright/consistent-spacing-between-blocks": "off",
+            "playwright/prefer-hooks-in-order": "off",
+        },
+    },
+    {
+        // These run in Node's own test runner, which waits for every test, or write to a log on purpose.
+        files: ["monitor/**/*.ts", ".github/**/*.ts", "tests/{architecture,docs}.ts"],
+        rules: {
+            "no-console": "off",
+            "@typescript-eslint/no-floating-promises": [
+                "error",
+                { allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: ["test", "beforeEach"] }] },
+            ],
+        },
+    },
+    {
+        files: ["**/*.test.ts", "tests/**/*.ts", "src/matrix/testing.ts"],
+        // A function that a test hands to the page can't see the names around it.
+        rules: {
+            "@typescript-eslint/no-shadow": "off",
+            "@typescript-eslint/no-non-null-assertion": "off",
+            "max-lines": "off",
+        },
     },
 );

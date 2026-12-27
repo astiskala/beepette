@@ -32,17 +32,17 @@ const STARTING = { kind: "connecting", text: "Opening your chats" } as const;
 
 /** A Matrix account as the interface sees it. It starts from the saved snapshot and catches up when the client is ready. */
 export class MatrixSource implements Source {
-    private listeners = new Set<() => void>();
+    private readonly listeners = new Set<() => void>();
     private client: MatrixClient | undefined;
     private snap: Snapshot;
     private status: Snapshot["status"] = STARTING;
-    private latest: LatestMessages;
+    private readonly latest: LatestMessages;
     private readonly expiry = new Expiry((id) => this.touch(id));
-    private chats = new Map<string, Known>();
+    private readonly chats = new Map<string, Known>();
     private readonly pages: Pages;
     private readonly reader: ChatReader;
     private readonly changes: ChatChanges;
-    private dirty = new Set<string>();
+    private readonly dirty = new Set<string>();
     private timer: ReturnType<typeof setTimeout> | undefined;
     private readonly lookups: Lookups;
     private readonly searching: Searching;

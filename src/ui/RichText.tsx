@@ -30,7 +30,7 @@ const hostOf = (address: string) => (URL.canParse(address) ? new URL(address).ho
 function Link({ href, children }: { href: string; children: Rich[] }) {
     const text = words(children).trim();
     const host = hostOf(href);
-    const claims = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(text)
+    const claims = /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?$/i.test(text)
         ? hostOf(/^https?:/i.test(text) ? text : `https://${text}`)
         : "";
     const misleading = claims && host && claims.replace(/^www\./, "") !== host.replace(/^www\./, "");

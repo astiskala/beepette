@@ -29,7 +29,7 @@ const SUMS = Uint32Array.from({ length: 256 }, (_, n) => {
 const crc = (data: Uint8Array) => ~data.reduce((c, b) => (SUMS[(c ^ b) & 255] ?? 0) ^ (c >>> 8), -1) >>> 0;
 
 /** The names under which editors store XMP, EXIF and IPTC as text. */
-const PLACED = /^(XML:com\.adobe\.xmp|Raw profile type )/;
+const PLACED = /^(?:XML:com\.adobe\.xmp|Raw profile type )/;
 
 /** Removes the place and the descriptions from a PNG picture. */
 export function cleanPng(photo: Bytes): Bytes {

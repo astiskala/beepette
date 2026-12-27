@@ -37,8 +37,8 @@ interface Props extends TimelineRow {
     onHold: (on: boolean) => void;
 }
 
-/** One message with what goes above it. A long chat has thousands, so only those that changed are drawn again. */
-export const Row = memo(function Row({
+/** One message with what goes above it. */
+function OneRow({
     convo,
     chat,
     dir,
@@ -127,4 +127,7 @@ export const Row = memo(function Row({
             </RowGuard>
         </div>
     );
-}, isEqual);
+}
+
+/** A long chat has thousands of messages, so only the rows that changed are drawn again. */
+export const Row = memo(OneRow, isEqual);

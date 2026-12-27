@@ -21,6 +21,14 @@ describe("the name of a chat", () => {
         const chat = await room([member(ME, "Me"), member(FRIEND, "Sam"), member(ghost, "Sam")]);
         expect(rooms.nameOf(chat)).toBe("Sam and Sam");
     });
+    it("isn't held up by a long name made to look like an address", async () => {
+        const name = `Sam (@${":".repeat(60_000)}`;
+        const chat = await room([member(ME, "Me"), member(ghost, name)]);
+        const start = performance.now();
+        expect(rooms.nameOf(chat)).toBe(name);
+        // Trying every way to split it takes seconds.
+        expect(performance.now() - start).toBeLessThan(200);
+    });
     it("keeps a name someone chose, whatever is in it", async () => {
         const name = `Notes (${ghost})`;
         const chat = await room([member(ME, "Me"), member(ghost, "Sam"), state("m.room.name", { name })]);
@@ -142,7 +150,7 @@ describe("the list of rooms", () => {
         expect(
             rooms
                 .bridgesOf(chat)
-                .map((b) => b.bot)
+                .map((b) => b.bot ?? "")
                 .sort(),
         ).toEqual([ME, BOT].sort());
     });
