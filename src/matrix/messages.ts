@@ -14,6 +14,7 @@ import type { About } from "../domain/findable.ts";
 import { bare } from "../domain/emoji.ts";
 import { tally } from "../domain/polls.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
+import { repliedTo, threadIn } from "./relations.ts";
 import { pictureOfMember, startedAt } from "./rooms.ts";
 import { isPlain, plainText } from "../domain/rich.ts";
 import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain/types.ts";
@@ -406,16 +407,6 @@ function outcomeIn(room: Room, e: MatrixEvent): Pick<Message, "delivery" | "prob
     return deliveryIn(room, e.replacingEvent()?.getId() ?? e.getId() ?? "");
 }
 
-/**
- * The id of the message this one answers. In a thread, apps point at the message before as well, for others that don't
- * know threads. Then it is the thread's first message.
- */
-function repliedTo(e: MatrixEvent): string | undefined {
-    const relation = obj(e.getWireContent()["m.relates_to"]);
-    const fallback = relation.rel_type === "m.thread" && relation.is_falling_back === true;
-    return (fallback ? str(relation.event_id) : undefined) ?? e.replyEventId;
-}
-
 /** How a message relates to the person, for Activity. */
 export function aboutMe(room: Room, e: MatrixEvent, me: string): About {
     if (isLocked(e) || e.isRedacted()) return {};
@@ -456,6 +447,8 @@ export function toMessage(room: Room, e: MatrixEvent, me: string, quick = false)
     if (links.length) message.links = links;
     const to = repliedTo(e);
     if (to) message.replyTo = replyIn(room, to, me);
+    const thread = threadIn(e);
+    if (thread) message.thread = thread;
     const reactions = reactionsIn(room, id, me);
     if (reactions.length) message.reactions = reactions;
     return message;

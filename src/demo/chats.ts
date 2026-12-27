@@ -1,7 +1,8 @@
 /** @file The conversations written for the demo. The tests look for many of these names and words. */
 
-import { requests } from "./requests.ts";
 import type { Add } from "./adding.ts";
+import { requests } from "./requests.ts";
+import { threadLines } from "./threads.ts";
 import { answering, BASIC, HOUR, ME, MIN, naming } from "./invented.ts";
 
 /** The chats the demo opens with. */
@@ -267,6 +268,7 @@ export function invent(add: Add, now: number): void {
         "discord-1",
         260,
         [
+            ...threadLines("board", ME),
             [
                 "Zofia",
                 {

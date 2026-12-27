@@ -3,6 +3,7 @@ import { CornerUpLeft } from "lucide-react";
 import { memo } from "react";
 import type { Allowed } from "../domain/allowed.ts";
 import { networkIdOf, type Directory } from "../domain/inbox.ts";
+import type { Thread } from "../domain/threads.ts";
 import type { TimelineRow } from "../domain/timeline.ts";
 import type { Chat } from "../domain/types.ts";
 import { NetworkBadge } from "./bits.tsx";
@@ -34,6 +35,10 @@ interface Props extends TimelineRow {
     holding: boolean;
     /** Fingers are used, so it may be pulled aside. */
     swipes: boolean;
+    /** The thread that it started. */
+    thread: Thread | undefined;
+    /** It is shown within its thread. */
+    inThread: boolean;
     onActive: (id: string) => void;
     onHold: (on: boolean) => void;
 }
@@ -53,13 +58,16 @@ function OneRow({
     active,
     holding,
     swipes,
+    thread,
+    inThread,
     onActive,
     onHold,
     ...row
 }: Props) {
     const m = row.message;
     const id = rowId(m);
-    const tools = [allowed.react, allowed.reply, allowed.edit, hasItems(m, allowed)].filter(Boolean).length;
+    const leads = inThread ? "inside" : thread || m.thread !== undefined ? "leads to one" : undefined;
+    const tools = [allowed.react, allowed.reply, allowed.edit, hasItems(m, allowed, !!leads)].filter(Boolean).length;
     return (
         <div
             data-msg={id}
@@ -105,6 +113,7 @@ function OneRow({
                     showSender={group}
                     remindAt={remindAt}
                     can={allowed}
+                    thread={thread}
                     toolbar={
                         tools > 0 ? (
                             <span
@@ -117,6 +126,7 @@ function OneRow({
                                         m={m}
                                         place={place}
                                         can={allowed}
+                                        thread={leads}
                                         reactions={chat?.capabilities.reactions}
                                         onHold={onHold}
                                     />

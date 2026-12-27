@@ -350,3 +350,24 @@ test("a day in a chat, and Back to where the person was", async ({ page }) => {
     await expect(newest).toBeInViewport();
     await expect(conversation(page)).toHaveAccessibleName("Sunday lunch");
 });
+
+test("a thread covers the screen, its messages have their menu, and Back closes it", async ({ page }) => {
+    await chat(page, "Board game night").click();
+    await page.getByRole("button", { name: /^Open the thread with 3 replies/ }).click();
+    const thread = page.getByRole("dialog", { name: "Thread" });
+    await expect(thread.locator("[data-msg]")).toHaveCount(4);
+    expect((await thread.boundingBox())?.width).toBe(390);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const reply = thread.locator("[data-bubble]", { hasText: "I can, if someone brings chairs" });
+    await hold(reply, menu(page));
+    await menu(page).getByRole("menuitem", { name: "React with 👍" }).click();
+    await expect(thread.getByRole("button", { name: /^👍, 1/ })).toBeVisible();
+    await back(page);
+    await expect(thread).toHaveCount(0);
+    await expect(conversation(page)).toBeVisible();
+    await page.getByRole("button", { name: /^Open the thread with 3 replies/ }).click();
+    await hold(reply, menu(page));
+    await menu(page).getByRole("menuitem", { name: "Show in chat" }).click();
+    await expect(thread).toHaveCount(0);
+    await expect(page.locator("[data-found]")).toContainText("I can, if someone brings chairs");
+});

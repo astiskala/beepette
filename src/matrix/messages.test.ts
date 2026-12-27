@@ -352,6 +352,25 @@ describe("replies, edits and reactions", () => {
             });
         const list = messages(await room([q, other, inThread({ is_falling_back: true }), inThread({})]));
         expect(list.map((m) => m.replyTo?.text)).toEqual([undefined, undefined, "Lunch?", "Or dinner"]);
+        expect(list.map((m) => m.thread)).toEqual([undefined, undefined, q.event_id, q.event_id]);
+    });
+    it("knows a thread only by its own relation, also while the words are locked", async () => {
+        const q = text(FRIEND, "Lunch?");
+        const related = (type: string, relation: Json) =>
+            raw(type, FRIEND, { msgtype: "m.text", body: "x", ...relation });
+        const inThread = relate("m.thread", q.event_id);
+        const list = messages(
+            await room([
+                q,
+                related("m.room.message", { "m.relates_to": { "m.in_reply_to": { event_id: q.event_id } } }),
+                related("m.room.encrypted", inThread),
+                related("m.room.message", relate("m.thread", 7)),
+                related("m.room.message", relate("m.thread", undefined)),
+                { ...related("m.room.message", relate("m.thread", "$self")), event_id: "$self" },
+            ]),
+        );
+        expect(list.map((m) => m.thread)).toEqual([undefined, undefined, q.event_id, undefined, undefined, undefined]);
+        expect(list[2]?.body.kind).toBe("locked");
     });
     it("names who reacted", async () => {
         const hi = text(FRIEND, "hi");

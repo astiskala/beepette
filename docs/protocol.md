@@ -98,7 +98,7 @@ A merged chat is a room of type `com.beeper.union`, with `com.beeper.union: true
 
 Activity reads `m.mentions` as [Matrix][mx-mentions] defines it. `room`, which mentions everyone, isn't used.
 
-Threads are shown as replies. Clients also point `m.in_reply_to` at the previous message, for apps that don't know threads, so Beepette quotes the start of the thread instead. A reply joins the thread because [the bridge puts it there][go-portal].
+Only a message with an `m.thread` relation ([Matrix][mx-threads], written by bridges in [`applyRelationMeta`][go-portal]) belongs to a thread. In the chat it is shown as a reply. Clients also point `m.in_reply_to` at the previous message, for apps that don't know threads, so Beepette quotes the start of the thread instead. Beepette sends ordinary replies only. One that answers a message in a thread joins it on the network, because [the bridge puts it there][go-portal], but the thread view doesn't count it.
 
 ## Files
 
@@ -209,6 +209,7 @@ Beyond the rows marked "No":
 [mx-receipts]: https://spec.matrix.org/v1.13/client-server-api/#receipts
 [mx-sticker]: https://spec.matrix.org/v1.13/client-server-api/#sticker-messages
 [mx-tags]: https://spec.matrix.org/v1.13/client-server-api/#room-tagging
+[mx-threads]: https://spec.matrix.org/v1.13/client-server-api/#threading
 [mx-types]: https://spec.matrix.org/v1.13/client-server-api/#types
 [rs]: https://github.com/pythoncrazy/beeper-rs/blob/7e86677d4c/crates/beeper-core/src/matrix.rs
 [si-html]: https://github.com/mautrix/signal/blob/1787a9fd7377b4da8efe6735de24fe520258584b/pkg/msgconv/matrixfmt/html.go

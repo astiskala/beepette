@@ -1,25 +1,21 @@
-import { ContextMenu } from "@base-ui/react/context-menu";
 import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { allowedFor } from "../domain/allowed.ts";
 import type { Conversation as Convo } from "../domain/inbox.ts";
+import { threadsIn } from "../domain/threads.ts";
 import { firstNew, layoutTimeline, withoutDeleted } from "../domain/timeline.ts";
 import type { Message } from "../domain/types.ts";
 import { markRead } from "./actions.ts";
-import { memberName, useInbox, useSnapshot, useSource, useTimeline } from "./data.ts";
-import { MessageItems } from "./MessageActions.tsx";
-import { hasItems, reactFast, startReply } from "./messageTools.ts";
-import { Row } from "./Row.tsx";
-import { focusRow, nearest } from "./rowFocus.ts";
+import { useSnapshot, useSource, useTimeline } from "./data.ts";
+import { startReply } from "./messageTools.ts";
+import { Rows } from "./Rows.tsx";
+import { focusRow, messageAt, moveFocus, nearest } from "./rowFocus.ts";
 import { Seeking } from "./Seeking.tsx";
 import { useUi } from "./state.ts";
-import { useTouch } from "./touch.ts";
+import { openThread } from "./threads.ts";
 import { noteSpot } from "./trail.ts";
-import { useMessageTouch } from "./useMessageTouch.ts";
+import { useAllowed } from "./useAllowed.ts";
 import { useJump } from "./useJump.ts";
-import { useNow } from "./useNow.ts";
 import { rowId, useTarget } from "./useTarget.ts";
-import { MenuPanel } from "./Panel.tsx";
 
 /**
  * Keeps the quote above a reply in step with the message it answers. The words come from the chat, and go when the
@@ -81,7 +77,6 @@ function Latest({ newest, onClick }: { newest: Message | undefined; onClick: () 
 /** The messages of a chat. Keeps its place while older ones load, and stays at the end when new ones come. */
 export function Timeline({ c }: { c: Convo }) {
     const source = useSource();
-    const { dir, reminders } = useInbox();
     const timeline = useTimeline(c);
     const { messages: all, hasOlder, loading, failed, blank, gone, loadOlder } = timeline;
     const messages = useWanted(all);
@@ -94,8 +89,6 @@ export function Timeline({ c }: { c: Convo }) {
     const last = useRef({ top: 0, range: 0 });
     /** More than a screen from the newest message. */
     const [away, setAway] = useState(false);
-    /** The words that were selected when the pointer went down. */
-    const pressedOn = useRef<string>(undefined);
     const focused = useRef<string[] | undefined>(undefined);
     const toEnd = useCallback((el: HTMLElement) => {
         el.scrollTop = el.scrollHeight;
@@ -125,9 +118,7 @@ export function Timeline({ c }: { c: Convo }) {
         return first && all.slice(all.indexOf(first)).find((m) => messages.includes(m));
     }, [all, messages, opened]);
     const hidden = messages.length > shown.length;
-    const chats = useMemo(() => new Map(c.chats.map((x) => [x.id, x])), [c.chats]);
-
-    const places = useMemo(() => new Map(c.merged ? c.chats.map((x) => [x.id, memberName(x, c, dir)]) : []), [c, dir]);
+    const threads = useMemo(() => threadsIn(all), [all]);
 
     const older = useCallback(() => {
         if (loading) return;
@@ -214,50 +205,20 @@ export function Timeline({ c }: { c: Convo }) {
         return () => window.removeEventListener("focus", read);
     }, [read]);
 
-    // One message at a time carries its buttons: the one under the pointer or with the focus.
-    const [active, setActive] = useState<string>();
-    const [holding, setHolding] = useState(false);
-    const [menuFor, setMenuFor] = useState<Message>();
-    const at = (el: EventTarget | null) => {
-        const id = el instanceof Element ? el.closest<HTMLElement>("[data-msg]")?.dataset.msg : undefined;
-        return shown.find((r) => rowId(r.message) === id)?.message;
-    };
-    const now = useNow();
-    const can = (m: Message) => allowedFor(m, chats.get(m.chatId), changes === "on", now);
+    const at = (el: EventTarget | null) => messageAt(shown, el);
+    const can = useAllowed(c);
 
-    /** Up and down move between messages. R replies to the one with the focus. */
+    /** Up and down move between messages. R replies to the one with the focus, and T opens its thread. */
     const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
         const row = e.target instanceof HTMLElement && e.target.matches("[data-msg]") ? e.target : undefined;
-        if (e.target !== box.current && !row) return;
-        const step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+        if (!box.current || (e.target !== box.current && !row)) return;
         const m = at(row ?? null);
-        if (step) {
-            const rows = [...(box.current?.querySelectorAll<HTMLElement>("[data-msg]") ?? [])];
-            const next = row ? rows[rows.indexOf(row) + step] : rows.at(-1);
-            if (!next) return;
-            next.focus();
-            e.preventDefault();
-        } else if (e.key === "r" && m && !e.metaKey && !e.ctrlKey && useUi.getState().letterKeys && can(m).reply) {
-            startReply(c.id, m);
-            e.preventDefault();
-        }
+        const letter = !e.metaKey && !e.ctrlKey && !e.altKey && useUi.getState().letterKeys;
+        if (letter && e.key === "r" && m && can(m).reply) startReply(c.id, m);
+        else if (letter && e.key === "t" && m && (m.thread !== undefined || threads.has(rowId(m)))) openThread(m);
+        else if (!moveFocus(box.current, row ?? box.current, e.key)) return;
+        e.preventDefault();
     };
-
-    /** The message whose menu opens there. Links keep the browser's own menu. */
-    const menuAt = (el: EventTarget) => {
-        const m = el instanceof Element && !el.closest("a") ? at(el) : undefined;
-        return m && (hasItems(m, can(m)) || (touch && can(m).react)) ? m : undefined;
-    };
-    /** What a long press or a right click landed on. */
-    const pressed = useRef<Message>(undefined);
-
-    const touch = useTouch();
-    const touches = useMessageTouch({
-        convo: c.id,
-        at,
-        canReply: (m) => can(m).reply,
-        onDouble: (m) => reactFast(source, m, can(m).react, chats.get(m.chatId)),
-    });
 
     const toLatest = () => {
         const el = box.current;
@@ -289,90 +250,34 @@ export function Timeline({ c }: { c: Convo }) {
                 className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [overflow-anchor:none] [scrollbar-width:thin] sm:px-6"
             >
                 <Seeking c={c} message={target.searching} oldest={messages[0]} />
-                <ContextMenu.Root onOpenChange={(open) => open && setMenuFor(pressed.current)}>
-                    <ContextMenu.Trigger
-                        ref={content}
-                        // Android reports a long press as a right click. For Safari the menu counts the time itself.
-                        onTouchStart={(e) => {
-                            pressed.current = menuAt(e.target);
-                            if (!pressed.current) e.preventBaseUIHandler();
-                        }}
-                        onContextMenu={(e) => {
-                            const words = getSelection()?.toString();
-                            // Safari selects the word under a right click by itself, which isn't the person's choice.
-                            const chosen = !!words && (pressedOn.current ?? words) === words;
-                            pressedOn.current = undefined;
-                            pressed.current = chosen ? undefined : menuAt(e.target);
-                            if (!pressed.current) {
-                                e.preventBaseUIHandler();
-                                return;
-                            }
-                            if (words) getSelection()?.removeAllRanges();
-                            setMenuFor(pressed.current);
-                        }}
-                        onPointerDownCapture={() => {
-                            pressedOn.current = getSelection()?.toString() ?? "";
-                        }}
-                        {...touches}
-                        onPointerLeave={() => !holding && setActive(undefined)}
-                        className="@container mx-auto flex min-h-full max-w-3xl flex-col justify-end"
-                    >
-                        <div className="grid h-12 shrink-0 place-items-center text-xs text-soft">
-                            {loading ? (
-                                "Loading older messages"
-                            ) : hidden || hasOlder ? (
-                                <button
-                                    type="button"
-                                    className="rounded-md px-2 py-1 hover:bg-hover hover:text-ink"
-                                    onClick={older}
-                                >
-                                    {failed ? "Couldn't load older messages. Try again" : "Show older messages"}
-                                </button>
-                            ) : all.length ? (
-                                "Start of this chat"
-                            ) : (
-                                "No messages here"
-                            )}
-                        </div>
-                        {shown.map((row, i) => {
-                            const id = rowId(row.message);
-                            const about = active === id || (c.merged && (row.networkChanged || row.newDay));
-                            return (
-                                <Row
-                                    key={id}
-                                    {...row}
-                                    startsRun={row.startsRun || row.message === fresh}
-                                    endsRun={row.endsRun || (!!fresh && shown[i + 1]?.message === fresh)}
-                                    convo={c.id}
-                                    chat={about ? chats.get(row.message.chatId) : undefined}
-                                    dir={dir}
-                                    remindAt={reminders.get(row.message.id)}
-                                    allowed={can(row.message)}
-                                    merged={c.merged}
-                                    group={c.group}
-                                    place={places.get(row.message.chatId)}
-                                    fresh={row.message === fresh}
-                                    found={target.id === id}
-                                    active={active === id}
-                                    holding={holding}
-                                    swipes={touch}
-                                    onActive={setActive}
-                                    onHold={setHolding}
-                                />
-                            );
-                        })}
-                    </ContextMenu.Trigger>
-                    <MenuPanel atPointer>
-                        {menuFor && (
-                            <MessageItems
-                                convo={c.id}
-                                m={menuFor}
-                                place={places.get(menuFor.chatId)}
-                                can={can(menuFor)}
-                            />
+                <Rows
+                    c={c}
+                    rows={shown}
+                    can={can}
+                    fresh={fresh}
+                    found={target.id}
+                    threads={threads}
+                    content={content}
+                    className="mx-auto flex min-h-full max-w-3xl flex-col justify-end"
+                >
+                    <div className="grid h-12 shrink-0 place-items-center text-xs text-soft">
+                        {loading ? (
+                            "Loading older messages"
+                        ) : hidden || hasOlder ? (
+                            <button
+                                type="button"
+                                className="rounded-md px-2 py-1 hover:bg-hover hover:text-ink"
+                                onClick={older}
+                            >
+                                {failed ? "Couldn't load older messages. Try again" : "Show older messages"}
+                            </button>
+                        ) : all.length ? (
+                            "Start of this chat"
+                        ) : (
+                            "No messages here"
                         )}
-                    </MenuPanel>
-                </ContextMenu.Root>
+                    </div>
+                </Rows>
             </div>
             {away && <Latest newest={messages.at(-1)} onClick={toLatest} />}
         </div>

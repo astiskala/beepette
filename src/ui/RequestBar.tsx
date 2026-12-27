@@ -26,7 +26,7 @@ export function RequestBar({ c }: { c: Conversation }) {
                         {chat.group ? "Group request" : "Message request"} on {placeName(chat, dir)}
                     </p>
                     <p className="text-soft">
-                        {answering(chat.capabilities, chat.group)} {elsewhere(network)}
+                        {answering(chat.capabilities)} {elsewhere(network)}
                     </p>
                 </div>
                 {can && (

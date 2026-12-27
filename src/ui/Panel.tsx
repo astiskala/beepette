@@ -3,8 +3,9 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { useRef, type ReactNode } from "react";
+import { useContext, useRef, type ReactNode } from "react";
 import { useBack } from "./back.ts";
+import { OnTop } from "./onTop.ts";
 import { usePhone } from "./touch.ts";
 
 /** Lets Back close the panel around it. */
@@ -38,7 +39,7 @@ export function MenuPanel({
 }) {
     const Positioner = atPointer ? ContextMenu.Positioner : Menu.Positioner;
     return (
-        <Menu.Portal>
+        <Menu.Portal container={useContext(OnTop)}>
             {usePhone() && <Menu.Backdrop className="menu-backdrop" />}
             <Positioner {...place} className="menu-place">
                 <Menu.Popup className={`menu ${className}`} finalFocus={finalFocus}>
@@ -58,7 +59,7 @@ export function PopoverPanel({
     ...place
 }: Place & { label: string; finalFocus?: Popover.Popup.Props["finalFocus"]; children: ReactNode }) {
     return (
-        <Popover.Portal>
+        <Popover.Portal container={useContext(OnTop)}>
             {usePhone() && <Popover.Backdrop className="menu-backdrop" />}
             <Popover.Positioner {...place} className="menu-place">
                 <Popover.Popup aria-label={label} className="menu min-w-0! p-0!" finalFocus={finalFocus}>

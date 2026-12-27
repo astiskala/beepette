@@ -214,7 +214,8 @@ describe("working with a message", () => {
         const photo = message({ body: { kind: "image", name: "a", mime: "image/png", caption: "us" } });
         const gone = message({ body: { kind: "deleted" } });
         expect([message(), photo, gone].map(copyable)).toEqual(["hi", "us", undefined]);
-        expect([message(), photo, gone].map((m) => hasItems(m, no))).toEqual([true, true, false]);
+        expect([message(), photo, gone].map((m) => hasItems(m, no, false))).toEqual([true, true, false]);
+        expect(hasItems(gone, no, true)).toBe(true);
     });
 });
 

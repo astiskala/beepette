@@ -1,4 +1,4 @@
-/** @file Message requests in words: what answering one does, and what Beepette can't do about one. */
+/** @file Message requests in words: what answering one does, and where to do what Beepette can't. */
 
 import type { Conversation } from "../domain/inbox.ts";
 import type { Capabilities, Chat } from "../domain/types.ts";
@@ -10,13 +10,9 @@ export const requestIn = (c: Conversation): Chat | undefined => c.chats.find((x)
  * What answering a request does. A message accepts it. With a reaction that depends on the network, and if the network
  * doesn't say how it handles requests, so does all of it.
  */
-export function answering({ requests }: Capabilities, group: boolean): string {
-    const told = `${group ? "the group" : "they"} may be told`;
-    return requests
-        ? `You haven't accepted it. Replying does that, reacting can too, and ${told}.`
-        : `You haven't accepted it. Replying or reacting may do that, and ${told}.`;
-}
+export const answering = ({ requests }: Capabilities): string =>
+    `${requests ? "Replying accepts it, reacting can too," : "Replying or reacting may accept it,"} and they may be told.`;
 
 /** Where to block or report someone, since Beepette does neither. `network` is undefined while that is unclear. */
 export const elsewhere = (network: string | undefined): string =>
-    `Beepette can't block or report anyone. Look for that in Beeper${network ? ` or in ${network}'s own app` : ""}.`;
+    `To block or report, use Beeper${network ? ` or ${network}` : ""}.`;

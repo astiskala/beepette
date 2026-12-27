@@ -61,13 +61,12 @@ export function RequestRow({
     );
 }
 
-/** Says what opening a request does, before the person opens one. */
+/** Warns that opening a request is not private, before the person opens one. */
 export function RequestsHead() {
-    const reads = useSnapshot().changes === "on";
+    if (useSnapshot().changes !== "on") return null;
     return (
         <p className="mb-1 border-b border-line px-2.5 pb-2 text-sm text-soft">
-            Opening a request doesn&apos;t accept it.
-            {reads && " It does mark it as read, and the sender may see that."}
+            Opening a request marks it as read, which the sender may see.
         </p>
     );
 }

@@ -50,11 +50,7 @@ function DeleteChat({ chat }: { chat: Chat }) {
                     : `The chat and its messages are deleted from your account on ${place} and in Beeper. The other person keeps their copy.`}{" "}
                 This can't be undone.
             </p>
-            {request && (
-                <p className="mt-2 text-sm text-soft">
-                    Deleting a request doesn&apos;t block anyone, so they may write again. {elsewhere(network)}
-                </p>
-            )}
+            {request && <p className="mt-2 text-sm text-soft">This doesn&apos;t block anyone. {elsewhere(network)}</p>}
         </Confirm>
     );
 }

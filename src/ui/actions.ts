@@ -8,6 +8,7 @@ import { moved } from "../domain/pins.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { isUnread } from "../domain/inbox.ts";
 import type { Organise, Source } from "../source/source.ts";
+import { fitsBeside } from "./layout.ts";
 import { useUi, type Target } from "./state.ts";
 import { say, withReason } from "./notice.ts";
 
@@ -116,16 +117,21 @@ export function markRead(source: Source, c: Conversation): void {
     if (isUnread(c) && canChange(source)) void apply(source, partsOf(c, { markedUnread: false }));
 }
 
+/** Goes to a message in the open chat. A thread or anything else that lies on top of it makes way. */
+export const goTo = (target: Target): void =>
+    useUi.setState({ target, jump: undefined, ...(fitsBeside() ? {} : { thread: undefined }) });
+
 /** Shows a chat, at a message if there is one, and remembers what was unread in it to draw the line there. */
 export const show = (c: Conversation, target?: Target): void => {
     const ui = useUi.getState();
     // Within the open chat, the line stays where it is.
     if (target && ui.selected === c.id) {
-        ui.set({ target, jump: undefined });
+        goTo(target);
         return;
     }
     const unread = Object.fromEntries(c.chats.map((x) => [x.id, x.unread]));
-    ui.set({ selected: c.id, target, jump: undefined, unreadAtOpen: { unread, until: c.lastActivity } });
+    const unreadAtOpen = { unread, until: c.lastActivity };
+    ui.set({ selected: c.id, target, jump: undefined, thread: undefined, unreadAtOpen });
 };
 
 /** Opens a chat at its end, which marks it as read. */

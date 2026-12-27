@@ -618,7 +618,7 @@ test("accepts a message request, and changes when messages disappear", async () 
     await page.getByRole("button", { name: /^Requests/ }).click();
     await page.locator(`[data-chat="${chats.basic}"]`).click();
     const bar = page.getByRole("region", { name: "Message request" });
-    await expect(bar).toContainText("You haven't accepted it");
+    await expect(bar).toContainText("Replying accepts it");
     const room = bridge.getRoom(chats.basic)!;
     const find = (type: string) =>
         room
@@ -786,4 +786,34 @@ test("renames a group, takes someone out, brings them back, and leaves it", asyn
     await owner.leave(group);
     await expect(leave).toHaveCount(0);
     await expect(row).toHaveCount(0);
+});
+
+test("shows an encrypted thread, and follows what is added and deleted", async () => {
+    await page.locator(`[data-chat="${world.chats.merged}"]`).click();
+    const root = await say(world.friend, chat(), "Who brings the lanterns?");
+    const answer = async (body: string, relation: object) =>
+        (
+            await world.friend.sendEvent(
+                chat(),
+                "m.room.message" as never,
+                { msgtype: "m.text", body, "m.relates_to": relation } as never,
+            )
+        ).event_id;
+    const inThread = { rel_type: "m.thread", event_id: root, is_falling_back: true };
+    await answer("Only an ordinary reply", { "m.in_reply_to": { event_id: root } });
+    const first = await answer("I have two lanterns", { ...inThread, "m.in_reply_to": { event_id: root } });
+    await bubble("Who brings the lanterns?")
+        .getByRole("button", { name: /^Open the thread with 1 reply/ })
+        .click();
+    const thread = page.getByRole("complementary", { name: "Thread" });
+    await expect(thread.locator("[data-msg]")).toHaveCount(2);
+    await expect(thread).toContainText("I have two lanterns");
+    await answer("And matches", { ...inThread, "m.in_reply_to": { event_id: first } });
+    await expect(thread).toContainText("And matches");
+    await expect(thread).toContainText("2 replies");
+    await world.friend.redactEvent(chat(), first);
+    await expect(thread).toContainText("1 reply");
+    await expect(thread.locator("[data-msg]")).toHaveCount(2);
+    await thread.getByRole("button", { name: "Close thread" }).click();
+    await expect(thread).toHaveCount(0);
 });
