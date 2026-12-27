@@ -5,7 +5,6 @@ import type { Session, Stage } from "../source/source.ts";
 import { App } from "./App.tsx";
 import { unfinished, useKeptDrafts } from "./drafts.ts";
 import { Ended } from "./Ended.tsx";
-import { Modal } from "./Modal.tsx";
 import { Screen } from "./Screen.tsx";
 import { useUi } from "./state.ts";
 import { SessionContext } from "./session.ts";
@@ -151,10 +150,8 @@ function Unlock({ session }: { session: Session }) {
     );
 }
 
-/** Asks for the recovery key to verify this browser. It can be put off to look around first. */
-function Verify({ session }: { session: Session }) {
-    const { busy, error, run } = useTask();
-    const [open, setOpen] = useState(false);
+/** Asks to verify this browser. It can be put off to look around first. */
+function Verify() {
     const [hidden, setHidden] = useState(false);
     if (hidden) return null;
     return (
@@ -167,7 +164,7 @@ function Verify({ session }: { session: Session }) {
             <p className="min-w-0 flex-1">Verify this browser to read your encrypted messages.</p>
             <button
                 type="button"
-                onClick={() => setOpen(true)}
+                onClick={() => useUi.getState().set({ dialog: "verify" })}
                 className="h-8 touch:h-10 rounded-lg bg-accent px-3 font-medium text-on-accent"
             >
                 Verify
@@ -180,56 +177,6 @@ function Verify({ session }: { session: Session }) {
             >
                 <X size={16} />
             </button>
-            {open && (
-                <Modal
-                    label="Verify this browser"
-                    onClose={() => setOpen(false)}
-                    className="my-auto w-[min(28rem,calc(100vw-2rem))]"
-                >
-                    <form
-                        className="space-y-3 p-5"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            const key = field(new FormData(e.currentTarget), "key");
-                            run(() => session.verify(key));
-                        }}
-                    >
-                        <h2 className="text-title font-semibold">Verify this browser</h2>
-                        <p className="text-sm text-soft">
-                            Enter your Beeper recovery key to trust this browser. Beepette doesn’t save the key.
-                        </p>
-                        <label className="block">
-                            <span className="mb-1 block text-sm font-medium">Recovery key</span>
-                            <input
-                                name="key"
-                                type="password"
-                                required
-                                autoFocus
-                                autoComplete="off"
-                                spellCheck={false}
-                                className={input}
-                            />
-                        </label>
-                        {error && (
-                            <p role="alert" className="text-sm text-danger">
-                                {error}
-                            </p>
-                        )}
-                        <div className="flex gap-2">
-                            <button type="submit" disabled={busy} className={primary}>
-                                {busy ? "Verifying" : "Verify"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setOpen(false)}
-                                className="h-10 rounded-lg px-4 font-medium hover:bg-hover"
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                </Modal>
-            )}
         </div>
     );
 }
@@ -266,7 +213,7 @@ function Open({ session, stage }: { session: Session; stage: Extract<Stage, { ki
     return (
         <SessionContext value={session}>
             <div className="flex h-full flex-col">
-                {stage.verification === "needed" && <Verify session={session} />}
+                {stage.verification === "needed" && <Verify />}
                 <div className="min-h-0 flex-1">
                     <App source={stage.source} />
                 </div>

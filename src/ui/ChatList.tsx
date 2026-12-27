@@ -281,9 +281,16 @@ export function ChatList() {
             {picks && <PickActions order={order} />}
             <p className="flex items-center gap-2 border-t border-line px-3.5 py-1.5 text-xs text-soft" role="status">
                 <span
-                    className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-[light-dark(#1f7a4d,#6fd3a0)]" : status.kind === "connecting" ? "bg-accent" : "bg-danger"}`}
+                    className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-good" : status.kind === "connecting" ? "bg-accent" : "bg-danger"}`}
                 />{" "}
-                {status.text}
+                <button
+                    type="button"
+                    title="Connection health"
+                    className="min-w-0 rounded text-left hover:underline touch:-my-1.5 touch:min-h-9 touch:flex-1"
+                    onClick={() => set({ dialog: "health" })}
+                >
+                    {status.text}
+                </button>
             </p>
             <Divider />
         </section>

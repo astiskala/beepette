@@ -20,6 +20,7 @@
     --on-accent: light-dark(#ffffff, #3a0d27);
     --tint: light-dark(#f6e6ef, #41263a);
     --danger: light-dark(#a8281e, #ff9b8f);
+    --good: light-dark(#1f7a4d, #6fd3a0);
 }
 :root[data-theme="light"] {
     color-scheme: light;
@@ -43,6 +44,7 @@
     --color-on-accent: var(--on-accent);
     --color-tint: var(--tint);
     --color-danger: var(--danger);
+    --color-good: var(--good);
     --text-xs: 0.75rem;
     --text-sm: 0.8125rem;
     --text-title: 1rem;

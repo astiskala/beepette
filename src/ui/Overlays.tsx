@@ -9,6 +9,8 @@ import { MOD, SHORTCUTS } from "./keys.ts";
 import { useLayout } from "./layout.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
 import { GroupDialogs } from "./GroupDialogs.tsx";
+import { Health } from "./Health.tsx";
+import { VerifyDialog } from "./VerifyDialog.tsx";
 import { MergeDialog } from "./MergeDialog.tsx";
 import { Modal } from "./Modal.tsx";
 import { SearchMessages } from "./SearchMessages.tsx";
@@ -20,7 +22,7 @@ import { startPicking, usePicking } from "./picking.ts";
 import { useTouch } from "./touch.ts";
 
 /** Closes the open dialog. */
-const close = () => useUi.getState().set({ dialog: undefined });
+const close = () => useUi.getState().set({ dialog: undefined, settingsAt: undefined });
 
 /** A line in the palette, and what choosing it does. */
 interface Item {
@@ -99,6 +101,7 @@ function Palette() {
                 ? [{ id: "select", label: "Select chats", hint: letterKeys ? "X" : "", run: startPicking }]
                 : []),
             { id: "settings", label: "Settings", hint: `${MOD} ,`, run: () => set({ dialog: "settings" }) },
+            { id: "health", label: "Connection health", hint: "", run: () => set({ dialog: "health" }) },
             { id: "help", label: "Show shortcuts", hint: letterKeys ? "?" : "", run: () => set({ dialog: "help" }) },
         ];
         const words = query.trim();
@@ -350,6 +353,8 @@ export function Overlays() {
             {dialog === "help" && <Help />}
             {dialog === "search" && <SearchMessages onClose={close} />}
             {dialog === "settings" && <Settings onClose={close} />}
+            {dialog === "health" && <Health onClose={close} />}
+            {dialog === "verify" && <VerifyDialog onClose={close} />}
             <MergeDialog />
             <ForwardDialog />
             <GroupDialogs />

@@ -18,11 +18,12 @@ const element = document.getElementById("root");
 if (!element) throw new Error("The page has no root element");
 const root = createRoot(element);
 
-if (new URLSearchParams(location.search).has("demo")) {
+const demo = new URLSearchParams(location.search).get("demo");
+if (demo !== null) {
     const [{ DemoSource }, { App }] = await Promise.all([import("./demo/demo.ts"), import("./ui/App.tsx")]);
     root.render(
         <StrictMode>
-            <App source={new DemoSource()} />
+            <App source={new DemoSource(undefined, undefined, demo)} />
         </StrictMode>,
     );
 } else {

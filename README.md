@@ -30,6 +30,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
 - **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.
+- **Connection health:** shows whether a problem is in the connection, encryption, this browser's storage, search or the outbox. Open it from the line under the chat list.
 - **Offline and private:** opens without a connection, keeps its saved data encrypted, and can lock with a passphrase.
 
 What you can do in a chat depends on its network. Beepette only offers what the network says it supports.

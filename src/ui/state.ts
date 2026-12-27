@@ -87,7 +87,9 @@ export interface UiState {
     /** The part of Activity that is open. */
     activity: Part;
     details: boolean;
-    dialog: "palette" | "help" | "settings" | "search" | "date" | undefined;
+    dialog: "palette" | "help" | "settings" | "search" | "date" | "health" | "verify" | undefined;
+    /** The part of the settings to open them at. */
+    settingsAt: "search" | undefined;
     /** What the message search opens with. */
     search: Search;
     /** The search that led to the open chat, to go back to. Kept in memory only. */
@@ -217,6 +219,7 @@ export const useUi = create<UiState>()((set) => ({
     filter: {},
     details: false,
     dialog: undefined,
+    settingsAt: undefined,
     search: { query: "", here: false },
     landing: undefined,
     results: undefined,
