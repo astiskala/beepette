@@ -84,6 +84,48 @@ test("finds encrypted messages that were never opened", async () => {
     await finds("lighthouse", 0);
 });
 
+test("collects mentions and replies without marking anything as read, and follows deletions", async () => {
+    await closeSearch();
+    const { signal, whatsapp } = world.chats;
+    const user = world.owner.getSafeUserId();
+    const writes: string[] = [];
+    const note = (r: Request) => {
+        if (/receipt|read_markers|inbox_state|marked_unread/.test(r.url()) && r.method() !== "GET")
+            writes.push(r.url());
+    };
+    const activity = page.getByRole("navigation").getByRole("button", { name: /^Activity/ });
+    const items = page.getByRole("list", { name: "Activity" }).getByRole("listitem");
+    await activity.click();
+    await expect(page.getByText("No activity")).toBeVisible();
+    page.on("request", note);
+    const question = await say(world.owner, signal, "Who feeds the geese?");
+    const from = (more: object) => ({ msgtype: "m.text", ...more }) as never;
+    const { event_id: reply } = await world.friend.sendMessage(
+        signal,
+        from({
+            body: "I do",
+            "m.mentions": { user_ids: [user] },
+            "m.relates_to": { "m.in_reply_to": { event_id: question } },
+        }),
+    );
+    await world.friend.sendMessage(whatsapp, from({ body: "Look at this", "m.mentions": { user_ids: [user] } }));
+    await say(world.friend, whatsapp, "@Owner is only a name here");
+    await expect(items).toHaveCount(2, { timeout: 20_000 });
+    await expect(items.filter({ hasText: "I do" })).toContainText("Replied to you");
+    await expect(items.filter({ hasText: "I do" })).toContainText("Signal");
+    await expect(items.filter({ hasText: "Look at this" })).toContainText("Mentioned you");
+    await expect(items.filter({ hasText: "Look at this" })).toContainText("WhatsApp");
+    await expect(page.getByText(/^Covers \d+ messages this browser has read/)).toBeVisible();
+    await world.friend.redactEvent(signal, reply);
+    await expect(items).toHaveCount(1, { timeout: 20_000 });
+    page.off("request", note);
+    expect(writes).toEqual([]);
+    await page
+        .getByRole("navigation")
+        .getByRole("button", { name: /^Inbox/ })
+        .click();
+});
+
 test("looks further back when asked, and goes to what it finds", async () => {
     await closeSearch();
     await row(world.chats.merged).click();

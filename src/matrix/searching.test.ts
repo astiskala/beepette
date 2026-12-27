@@ -13,6 +13,7 @@ const newDesk = (o: Partial<SearchDesk> = {}): SearchDesk => ({
     open: () => Promise.resolve({}),
     change: vi.fn(),
     find: () => Promise.resolve({ hits: [], more: false, count: 0 }),
+    activity: () => Promise.reject(new Error("Not here")),
     about: () => Promise.resolve({ count: 0, bytes: 0, cleared: false }),
     oldest: () => Promise.resolve({}),
     clear: () => Promise.resolve(),
@@ -36,6 +37,22 @@ async function searching(chats: Chat[], { desk = newDesk(), keys = true } = {}) 
     const search = new Searching(desk, { chats: () => chats, hasKeys: () => keys });
     return { search, client, asked, read: () => chats.forEach((c) => search.read(c.id)) };
 }
+
+describe("activity", () => {
+    it("says when there is something new, until nobody listens", async () => {
+        const { search, client, read } = await searching([chat(CHAT, 1)]);
+        const heard = vi.fn();
+        const stop = search.watch(heard);
+        search.attach(client);
+        read();
+        await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+        stop();
+        await search.clear();
+        const times = heard.mock.calls.length;
+        await search.rebuild();
+        expect(heard).toHaveBeenCalledTimes(times);
+    });
+});
 
 describe("search", () => {
     it("says that it isn't ready before there is a client, or where workers are missing", async () => {

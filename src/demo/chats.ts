@@ -2,7 +2,7 @@
 
 import type { Chat, Message, Route } from "../domain/types.ts";
 import { threadLines } from "./threads.ts";
-import { BASIC, HOUR, ME, MIN } from "./invented.ts";
+import { answering, BASIC, HOUR, ME, MIN, naming } from "./invented.ts";
 
 /**
  * Adds one chat with these lines: who, what, and how many minutes before the chat's last activity. That was
@@ -44,14 +44,11 @@ export function invent(add: Add, now: number): void {
             ],
             [
                 "Nadia Haddad",
-                {
-                    body: { kind: "text", text: "Deal. Could you check who eats what?" },
-                    replyTo: {
-                        id: "porch",
-                        senderName: "You",
-                        text: "That porch! I'll sort the food if you handle the keys",
-                    },
-                },
+                answering(
+                    "porch",
+                    "That porch! I'll sort the food if you handle the keys",
+                    "Deal. Could you check who eats what?",
+                ),
                 4,
             ],
             ["Nadia Haddad", "Also the last ferry is at 19:40, so nobody can be late", 4],
@@ -101,7 +98,7 @@ export function invent(add: Add, now: number): void {
                 80,
             ],
             ["Tala Pereira", { body: { kind: "voice", name: "Voice message", mime: "audio/wav", seconds: 3 } }, 20],
-            ["Oskar Pereira", "Soup is fine. @You can you do it without celery?", 12],
+            ["Oskar Pereira", naming("Soup is fine. ", " can you do it without celery?"), 12],
         ],
         {
             pinOrder: 2,
@@ -195,7 +192,10 @@ export function invent(add: Add, now: number): void {
         "Kavya Rao",
         "linkedin-1",
         74,
-        [["Kavya Rao", "Thanks for the introduction. We're speaking on Wednesday", 74]],
+        [
+            [ME, "You and Greta should talk", 90],
+            ["Kavya Rao", answering("kavya-0", "You and Greta should talk", "Thanks. We're speaking on Wednesday"), 74],
+        ],
         { capabilities: {} },
     );
     add("jonah", "Jonah Whitlock", "messenger-1", 96, [
@@ -347,7 +347,7 @@ export function invent(add: Add, now: number): void {
         900,
         [
             ["Quentin Marchetti", "Reunion poll closes tonight", 900],
-            ["Ulrike Novak", "Voted", 900],
+            ["Ulrike Novak", naming("", " have you voted?"), 900],
         ],
         { lowPriority: true, unread: 3 },
     );

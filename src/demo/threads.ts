@@ -16,7 +16,7 @@ const HOSTING = "Who can host in January? We need a table for six";
 export const threadLines = (chatId: string, me: string): [string, string | Partial<Message>, number][] => [
     [
         "Zofia",
-        reply("Found it! It was in the blue box", `${chatId}-h60`, "Earlier message", "Load older messages to see it"),
+        reply("Found it! It was in the blue box", `${chatId}-h61`, "Earlier message", "Load older messages to see it"),
         480,
     ],
     ["Zofia", { id: "hosting", body: { kind: "text", text: HOSTING } }, 460],

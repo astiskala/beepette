@@ -8,6 +8,7 @@ import type {
     Message,
     Network,
     Participant,
+    Rich,
     Label,
     Reminder,
 } from "../domain/types.ts";
@@ -171,6 +172,18 @@ export const people = (...names: string[]): Participant[] => [
 
 /** The address of an invented person's picture, which the demo draws itself. */
 export const faceOf = (name: string): string => `demo:${name}`;
+
+/** A text that mentions the person using the demo between these words. */
+export const naming = (before: string, after: string): Partial<Message> => {
+    const you: Rich = { tag: "mention", person: ME, children: ["@You"] };
+    return { body: { kind: "text", text: `${before}@You${after}`, rich: [before, you, after] } };
+};
+
+/** A reply to a message of the person using the demo. */
+export const answering = (id: string, quoted: string, text: string): Partial<Message> => ({
+    body: { kind: "text", text },
+    replyTo: { id, senderName: "You", text: quoted },
+});
 
 /** Older messages, the same each time for the same chat. */
 export function history(id: string, names: string[], end: number, count: number): Message[] {

@@ -1,14 +1,28 @@
 /** @file What search keeps of a message, and how results can be narrowed. */
 
 import { searchable } from "./preview.ts";
+import { holdsSpoiler } from "./rich.ts";
 import { hasLink, linksIn } from "./shared.ts";
 import type { Body, Message } from "./types.ts";
 
 /** What a message can hold besides words, as far as search tells it apart. */
 export type Kind = "image" | "video" | "file" | "voice" | "link";
 
+/** How a message relates to the person, as far as the message itself says. */
+export interface About {
+    /** The message it answers. */
+    to?: string;
+    /** That one is known to be the person's. Otherwise it may still turn out to be, once it was read. */
+    answers?: true;
+    /**
+     * Whether it names the person. "perhaps" is for a reply that only lists them, since apps also put whoever a reply
+     * answers on that list.
+     */
+    names?: "surely" | "perhaps";
+}
+
 /** One message as search keeps it. */
-export interface Entry {
+export interface Entry extends About {
     chatId: string;
     id: string;
     at: number;
@@ -19,8 +33,12 @@ export interface Entry {
     mine?: true;
     /** What it is, if it is a file. */
     kind?: Exclude<Kind, "link">;
+    /** A sticker has nothing to search for. It is only kept if it has to do with the person. */
+    sticker?: true;
     /** Holds a web address. */
     link?: true;
+    /** Parts of its words are covered in the chat, so they only show when someone searches for them. */
+    spoils?: true;
     /** When a disappearing message must be gone. */
     until?: number;
     /** Its author's id. Only they can change it. */
@@ -48,25 +66,31 @@ function kindOf({ kind }: Body): Entry["kind"] {
     return kind === "audio" ? "file" : undefined;
 }
 
-/** What to keep of a message. Undefined if there is nothing to find it by. */
-export function entryOf(m: Message): Entry | undefined {
+/** What to keep of a message, along with how it relates to the person. Undefined if there is nothing to find it by. */
+export function entryOf(m: Message, about: About = {}): Entry | undefined {
     const text = searchable(m.body);
     const kind = kindOf(m.body);
-    if (text === undefined && !kind) return undefined;
+    const sticker = m.body.kind === "sticker" && text === undefined;
+    const relates = about.to !== undefined || about.names !== undefined;
+    if (text === undefined && !kind && !(sticker && relates)) return undefined;
     const until = m.disappears?.at;
     return {
         ...{ chatId: m.chatId, id: m.id, at: m.at, sender: m.senderName, by: m.senderId, text: text ?? "" },
+        ...about,
         ...(m.mine ? { mine: true } : {}),
+        ...(sticker ? { sticker } : {}),
+        ...("rich" in m.body && holdsSpoiler(m.body.rich) ? { spoils: true } : {}),
         ...(kind ? { kind } : {}),
         ...(linksIn(m.body).length ? { link: true } : {}),
         ...(until === undefined ? {} : { until }),
     };
 }
 
-/** The same message with other words. */
-export function reworded(e: Entry, text: string, edit: { id: string; at: number }): Entry {
-    const next: Entry = { ...e, text, edit, link: true };
+/** The same message with other words, which may name the person or not. */
+export function reworded(e: Entry, text: string, names: About["names"], edit: { id: string; at: number }): Entry {
+    const next: Entry = { ...e, text, edit, link: true, ...(names ? { names } : {}) };
     if (!hasLink(text)) delete next.link;
+    if (!names) delete next.names;
     return next;
 }
 

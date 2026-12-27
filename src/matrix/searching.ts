@@ -1,7 +1,8 @@
 import type { MatrixClient } from "matrix-js-sdk";
+import type { ActivityQuery } from "../domain/activity.ts";
 import type { Narrow } from "../domain/findable.ts";
 import type { Chat } from "../domain/types.ts";
-import type { Coverage, Found, SearchCare } from "../source/source.ts";
+import type { Activity, Coverage, Found, SearchCare } from "../source/source.ts";
 import { Filling } from "./filling.ts";
 import { Indexer } from "./indexer.ts";
 import type { SearchDesk } from "./messageIndex.ts";
@@ -23,6 +24,7 @@ interface Host {
 export class Searching implements SearchCare {
     private indexer: Indexer | undefined;
     private filling: Filling | undefined;
+    private readonly listeners = new Set<() => void>();
 
     constructor(
         private readonly desk: SearchDesk | undefined,
@@ -32,12 +34,25 @@ export class Searching implements SearchCare {
     /** Starts to fill the index, once the client has its chats. */
     attach(client: MatrixClient): void {
         if (!this.desk) return;
-        this.indexer = new Indexer(this.desk, client);
+        this.indexer = new Indexer(this.desk, client, () => this.listeners.forEach((l) => l()));
         this.filling = new Filling(this.indexer);
         void this.indexer.start().then(
             () => this.fill(),
             () => undefined,
         );
+    }
+
+    /** Calls back when the index was told of something new. Returns a way to stop that. */
+    watch(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => void this.listeners.delete(listener);
+    }
+
+    /** Collects the messages that mention the person or answer theirs. */
+    async activity(query: ActivityQuery): Promise<Activity> {
+        const indexer = this.ready();
+        const found = await indexer.activity(query);
+        return { ...found, ...(indexer.cleared ? { cleared: true } : {}) };
     }
 
     /** Starts with the recent messages of the chats in use. */

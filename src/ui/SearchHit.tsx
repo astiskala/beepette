@@ -1,3 +1,5 @@
+/** @file How a message looks in a list of messages from several chats. */
+
 import type { Entry } from "../domain/findable.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { snippet } from "../domain/search.ts";
@@ -5,8 +7,9 @@ import { ConversationFace } from "./bits.tsx";
 import { listTime } from "./format.ts";
 import { KINDS } from "./searchParts.ts";
 
-/** What kind of file was found, by its picture or, without any words, by name too. */
-function FileKind({ hit }: { hit: Entry }) {
+/** What kind of file a message is, by its picture or, without any words, by name too. A sticker has only its name. */
+export function MessageKind({ hit }: { hit: Entry }) {
+    if (hit.sticker) return "Sticker";
     const kind = KINDS.find((k) => k.id === hit.kind);
     if (!kind) return null;
     const { icon: Icon, one } = kind;
@@ -30,7 +33,7 @@ export function SearchHit({ hit, c, query, scoped }: { scoped: boolean; hit: Ent
                 </span>
                 <span className="line-clamp-2 text-sm text-soft [overflow-wrap:anywhere]">
                     {!scoped && (c.group || hit.mine) && `${hit.sender}: `}
-                    <FileKind hit={hit} />
+                    <MessageKind hit={hit} />
                     {snippet(hit.text, query).map((p, i) =>
                         p.hit ? (
                             <mark
