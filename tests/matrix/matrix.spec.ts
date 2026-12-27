@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { mod } from "../browsers.ts";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy, type Fault, type Proxy } from "./proxy.ts";
 import { createWorld, received, report, roomData, say, until, type World, isBroken } from "./world.ts";
@@ -517,13 +518,13 @@ test("a change to several chats reaches the account, and names the one that it c
     const address = (url: URL) => decodeURIComponent(url.pathname).includes(`${bad}/inbox_state`);
     await page.getByRole("button", { name: /^Inbox/ }).click();
     const before = proxy.sends.length;
-    for (const id of [good, bad]) await row(id).click({ modifiers: ["ControlOrMeta"] });
+    for (const id of [good, bad]) await row(id).click({ modifiers: [mod(page)] });
     await page.keyboard.press("m");
     await until("both to be muted", () => [whatsapp, signal, bad].every(muted));
     await expect(page.getByText("Muted 2 chats")).toBeVisible();
 
     await page.route(address, refuse);
-    for (const id of [good, bad]) await row(id).click({ modifiers: ["ControlOrMeta"] });
+    for (const id of [good, bad]) await row(id).click({ modifiers: [mod(page)] });
     await page.keyboard.press("e");
     await until("one to be archived", () => isArchived(whatsapp) && isArchived(signal));
     await expect(page.getByText(/^Archived .*, but couldn't finish with /)).toBeVisible();
@@ -539,7 +540,7 @@ test("a change to several chats reaches the account, and names the one that it c
 
     await say(world.friend, whatsapp, "Back in the list");
     await expect(row(good)).toContainText("Back in the list");
-    for (const id of [good, bad]) await row(id).click({ modifiers: ["ControlOrMeta"] });
+    for (const id of [good, bad]) await row(id).click({ modifiers: [mod(page)] });
     await page.keyboard.press("m");
     await until("both to be unmuted", () => ![whatsapp, signal, bad].some(muted));
 });
