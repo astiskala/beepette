@@ -19,21 +19,23 @@ function reference(m: Message): Message {
     };
 }
 /** The parts of the page's state that drafts are made of. */
-type Writing = Pick<UiState, "drafts" | "people" | "replies" | "routes" | "held" | "preferred">;
+type Writing = Pick<UiState, "drafts" | "draftedAt" | "people" | "replies" | "routes" | "held" | "preferred">;
 
 /** What is worth keeping. Files, and edits of sent messages, last until the page closes. */
-export function kept({ drafts, people, replies, routes, held, preferred }: Writing): Drafts {
+export function kept({ drafts, draftedAt, people, replies, routes, held, preferred }: Writing): Drafts {
     const ids = [...new Set([drafts, replies, routes, preferred].flatMap((o) => Object.keys(o)))];
     return Object.fromEntries(
         ids.flatMap((id) => {
             const [text, reply, picked, usual] = [drafts[id] ?? "", replies[id], people[id], preferred[id]];
             const route = routes[id] ?? (text.trim() ? held[id] : undefined);
+            const at = text.trim() ? draftedAt[id] : undefined;
             if (!text.trim() && !reply && !route && !usual) return [];
             return [
                 [
                     id,
                     {
                         text,
+                        ...(at === undefined ? {} : { at }),
                         ...(picked?.length ? { people: picked } : {}),
                         ...(reply ? { reply: reference(reply) } : {}),
                         ...(route ? { route } : {}),
@@ -63,6 +65,7 @@ export function restored(saved: Drafts, now: Writing): Writing {
         );
     return {
         drafts: { ...pick((d) => d.text || undefined), ...now.drafts },
+        draftedAt: { ...pick((d) => d.at), ...now.draftedAt },
         people: { ...pick((d) => d.people), ...now.people },
         replies: { ...pick((d) => d.reply && reference(d.reply)), ...now.replies },
         routes: { ...always((d, id) => (d.text.trim() || now.held[id] ? undefined : d.route)), ...now.routes },
@@ -102,6 +105,7 @@ export function watchDrafts(session: Pick<Session, "drafts" | "saveDrafts">): ()
         stop = useUi.subscribe((s, before) => {
             if (
                 s.drafts !== before.drafts ||
+                s.draftedAt !== before.draftedAt ||
                 s.people !== before.people ||
                 s.replies !== before.replies ||
                 s.routes !== before.routes ||

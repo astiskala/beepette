@@ -9,6 +9,8 @@ import { ConversationFace } from "./bits.tsx";
 import { bulkActions } from "./bulk.ts";
 import { chatActions, type ChatAction } from "./chatActions.ts";
 import { useSnapshot, useSource } from "./data.ts";
+import { useDraftText } from "./draftList.ts";
+import { DiscardDraft, DraftRow } from "./DraftRows.tsx";
 import { dueTime, listTime, reminderText } from "./format.ts";
 import { MAC } from "./keys.ts";
 import { MenuPanel } from "./Panel.tsx";
@@ -102,7 +104,7 @@ function Marks({ c }: { c: Conversation }) {
 export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }) {
     const { on, picks, press } = usePress(c, order);
     const active = useUi((s) => s.selected === c.id);
-    const draft = useUi((s) => s.drafts[c.id]?.trim());
+    const draft = useDraftText(c.id);
     const blocked = c.chats.every((x) => x.route.state !== "clear");
     return (
         <RowMenu c={c} order={order}>
@@ -148,6 +150,19 @@ export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }
                 </span>
             </button>
         </RowMenu>
+    );
+}
+
+/** One chat in the list of drafts. While chats are picked, a press can't discard a draft by mistake. */
+export function DraftedChat({ c, order }: { c: Conversation; order: Conversation[] }) {
+    const { on, picks, press } = usePress(c, order);
+    return (
+        <>
+            <RowMenu c={c} order={order}>
+                <DraftRow c={c} tick={picks && <Tick on={on} />} {...press} />
+            </RowMenu>
+            {!picks && <DiscardDraft c={c} order={order} />}
+        </>
     );
 }
 

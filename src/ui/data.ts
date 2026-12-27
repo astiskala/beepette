@@ -4,13 +4,14 @@
  */
 
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
-import { narrow } from "../domain/filter.ts";
+import { inOrder, narrow } from "../domain/filter.ts";
 import { buildConversations, listFor, type Conversation, type Directory, type Scope } from "../domain/inbox.ts";
 import { joinPages } from "../domain/timeline.ts";
 import { inShort, inWords } from "../domain/text.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type { Chat, Label, Message, Network, Reminder } from "../domain/types.ts";
 import type { MessagePage, Source } from "../source/source.ts";
+import { draftIds } from "./draftList.ts";
 import { listTime } from "./format.ts";
 import { useUi } from "./state.ts";
 
@@ -94,18 +95,14 @@ export function useList() {
     const label = useUi((s) => labels.find((l) => l.id === s.label)?.id);
     const selected = useUi((s) => s.selected);
     const filter = useUi((s) => s.filter);
-    // Only which chats have one matters, or every key press would build the list again.
-    const drafts = useUi((s) =>
-        s.filter.what === "drafts"
-            ? Object.keys(s.drafts)
-                  .filter((id) => s.drafts[id]?.trim())
-                  .join("\n")
-            : "",
-    );
-    return useMemo(
-        () => narrow(listFor(all, view, { network, label }, selected), filter, new Set(drafts.split("\n")), selected),
-        [all, view, network, label, selected, filter, drafts],
-    );
+    // Only which chats have one matters, and their order, or every key press would build the list again.
+    const drafts = useUi((s) => (s.filter.what === "drafts" ? draftIds(s).join("\n") : undefined));
+    return useMemo(() => {
+        const list = listFor(all, view, { network, label }, selected);
+        const ids = drafts?.split("\n") ?? [];
+        const narrowed = narrow(list, filter, new Set(ids), selected);
+        return drafts === undefined ? narrowed : inOrder(narrowed, ids);
+    }, [all, view, network, label, selected, filter, drafts]);
 }
 
 /** Stands in for an outbox with nothing in it. */

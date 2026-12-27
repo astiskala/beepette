@@ -31,3 +31,10 @@ export function narrow(
         (!who || c.group === (who === "groups")) && (!what || c.id === openId || waits(c));
     return { pinned: pinned.filter(passes), rest: rest.filter(passes) };
 }
+
+/** One list in the order of these ids. A pin says nothing about them. Others follow, such as the open chat. */
+export function inOrder({ pinned, rest }: ListResult, ids: string[]): ListResult {
+    const at = new Map(ids.map((id, i) => [id, i]));
+    const place = (c: Conversation) => at.get(c.id) ?? ids.length;
+    return { pinned: [], rest: [...pinned, ...rest].sort((a, b) => place(a) - place(b)) };
+}

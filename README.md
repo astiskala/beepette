@@ -69,7 +69,7 @@ Beepette is early software. Some network actions have only been tested against a
 - **Search covers this browser only.** Beeper's servers can't search encrypted messages. Beepette says how far back it has read, and can read further when asked.
 - **Reminders, snoozes and labels are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
 - **Not every network confirms messages.** The outbox can only show that a message is held up on networks that report what became of it, and covers the messages of the last week that this browser has loaded.
-- **Drafts stay in this browser.** They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.
+- **Drafts stay in this browser.** The Drafts filter lists them with where they go. They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.
 - **Location data is removed from common photo and video formats only.** See [Files you send](SECURITY.md#files-you-send).
 - **Browsers:** Chrome gets the most testing. The automated tests also run in Firefox and WebKit, Safari's engine. Recording a voice message hasn't been tested in Safari.
 

@@ -518,6 +518,11 @@ test("keeps an unfinished message and its reply after a reload, locked on disk",
     await page.reload();
     await expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(`[data-chat="${world.chats.merged}"]`)).toContainText("Draft: Half a *thought*");
+    // When it was written is kept with it.
+    await page.getByRole("button", { name: /^Filter chats/ }).click();
+    await page.getByRole("menuitemradio", { name: "Drafts", exact: true }).click();
+    await expect(page.locator(`[data-chat="${world.chats.merged}"]`).getByRole("time")).toBeVisible();
+    await expect(page.locator(`[data-chat="${world.chats.merged}"]`)).toContainText(/To (WhatsApp|Signal)/);
     await page.locator(`[data-chat="${world.chats.merged}"]`).click();
     await expect(box()).toHaveValue("Half a *thought*");
     await box().press("Control+Enter");

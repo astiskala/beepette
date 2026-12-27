@@ -1,14 +1,13 @@
 import { useEffect, type KeyboardEvent } from "react";
 import { allowedFor, fitFile } from "../domain/allowed.ts";
 import type { Conversation as Convo } from "../domain/inbox.ts";
-import { resolveRoute } from "../domain/route.ts";
 import type { Message, Person } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
 import { memberName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { startEdit } from "./messageTools.ts";
 import { sendAll } from "./sending.ts";
 import { omit, useUi, type Attached } from "./state.ts";
-import { useNow } from "./useNow.ts";
+import { useRoute } from "./useRoute.ts";
 
 const NO_FILES: Attached[] = [];
 const NOBODY: Person[] = [];
@@ -42,23 +41,6 @@ function useHeld(c: Convo, writing: boolean, target: string | undefined) {
         if (writing && !now && c.merged && target && !routes[c.id])
             useUi.setState({ held: { ...held, [c.id]: target } });
     }, [c.id, c.merged, writing, target]);
-}
-
-/** Where a message would go now. An edit or a reply is bound to the chat of its message. */
-function useRoute(c: Convo, bound: Message | undefined) {
-    const held = useUi((s) => s.held[c.id]);
-    const chosen = useUi((s) => s.routes[c.id]) ?? held;
-    const preferred = useUi((s) => s.preferred[c.id]);
-    const sent = useUi((s) => s.sentOn[c.id]);
-    const now = useNow();
-    const route = resolveRoute(c, {
-        now,
-        ...(preferred ? { preferredChatId: preferred } : {}),
-        ...(sent ? { sent } : {}),
-        ...(bound ? { replyToChatId: bound.chatId } : {}),
-        ...(chosen ? { chosenChatId: chosen } : {}),
-    });
-    return { route, target: route.ok ? c.chats.find((x) => x.id === route.chatId) : undefined };
 }
 
 /** The words, reply, edit and route this conversation holds, and where a message would go. */

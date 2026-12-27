@@ -202,6 +202,8 @@ export type Drafts = Record<
     string,
     {
         text: string;
+        /** When it was last changed. Earlier versions didn't save that. */
+        at?: number;
         people?: Person[];
         reply?: Message;
         /** The chat a merged one sends this to. */
