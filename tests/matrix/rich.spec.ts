@@ -345,7 +345,7 @@ test("polls and votes go both ways, locked like any message", async () => {
     );
     await report(world, chat(), moved.getId() ?? "", { status: "FAIL_PERMANENT" });
     await expect(option("Saturday")).toHaveAttribute("aria-pressed", "true");
-    await expect(bubble("Which day?")).toContainText("didn't take your last vote");
+    await expect(bubble("Which day?")).toContainText("Your last vote may not have arrived");
 });
 
 test("reactions go both ways, and one the network refuses goes away", async () => {

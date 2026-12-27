@@ -12,6 +12,7 @@ import { naming } from "../domain/activity.ts";
 import type { About } from "../domain/findable.ts";
 import { bare } from "../domain/emoji.ts";
 import { tally } from "../domain/polls.ts";
+import { isBad } from "../domain/standing.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
 import { whyLocked } from "./locked.ts";
 import { repliedTo, threadIn } from "./relations.ts";
@@ -256,7 +257,7 @@ export function deliveryIn(room: Room, id: string): Pick<Message, "delivery" | "
     );
     // Beeper has every message of ours that it shows, even when the network never says so.
     const delivery = deliveryOf(status) ?? "accepted";
-    const problem = delivery === "failed" ? str(status.message) : undefined;
+    const problem = isBad(delivery) ? str(status.message) : undefined;
     return { delivery, ...(problem ? { problem } : {}) };
 }
 
@@ -269,8 +270,8 @@ function replyIn(room: Room, id: string, me: string): NonNullable<Message["reply
     return { id, senderName, text: bodyText(eventBody(original)) };
 }
 
-/** How far a message got, without the reason for a problem. */
-const statusOf = (room: Room, id: string) => deliveryIn(room, id).delivery;
+/** Whether a reaction or a vote went wrong. One without an answer doesn't count either, and can be made again. */
+const wentWrong = (room: Room, e: MatrixEvent): boolean => isBad(deliveryIn(room, e.getId() ?? "").delivery);
 
 /** What to show for a reaction. A custom emoji is a picture, so its name stands in for it. */
 const labelOf = (key: string, event: MatrixEvent): string =>
@@ -283,7 +284,7 @@ const isGone = (e: MatrixEvent) => e.isRedacted() || e.status === EventStatus.CA
 function reactionEvents(room: Room, id: string): { key: string; event: MatrixEvent }[] {
     return children(room, id, "m.annotation", "m.reaction").flatMap((event) => {
         const key = str(event.getRelation()?.key);
-        return key && !isGone(event) && statusOf(room, event.getId() ?? "") !== "failed" ? [{ key, event }] : [];
+        return key && !isGone(event) && !wentWrong(room, event) ? [{ key, event }] : [];
     });
 }
 
@@ -320,7 +321,7 @@ export function newestReaction(room: Room, me: string, spare?: MatrixEvent): { a
         if (e.getType() !== "m.reaction" || !to || !key || isGone(e)) continue;
         const target = room.findEventById(to) ?? (spare?.getId() === to ? spare : undefined);
         const by = e.getSender() ?? "";
-        if ((by !== me && target?.getSender() !== me) || statusOf(room, e.getId() ?? "") === "failed") continue;
+        if ((by !== me && target?.getSender() !== me) || wentWrong(room, e)) continue;
         const who = by === me ? "You" : nameOf(room, by, {});
         // The preview would outlast the words of a message that disappears.
         const lasting = target && !disappears(target) ? toMessage(room, target, me, true) : undefined;
@@ -360,11 +361,12 @@ export function headline(
 function countVotes(room: Room, e: MatrixEvent, poll: Poll, me: string): Poll {
     const id = e.getId() ?? "";
     const related = (type: string) => children(room, id, "m.reference", type).filter((x) => !isGone(x));
-    const failed = (x: MatrixEvent) => statusOf(room, x.getId() ?? "") === "failed";
+    const failed = (x: MatrixEvent) => wentWrong(room, x);
     const votes = related(VOTE).toSorted((a, b) => a.getTs() - b.getTs());
     const state = room.getLiveTimeline().getState(EventTimeline.FORWARDS);
     const mayEnd = (by: string) => by === e.getSender() || state?.maySendRedactionForEvent(e, by) === true;
-    const ends = related(POLL_END).filter((x) => mayEnd(x.getSender() ?? ""));
+    // A poll whose end went wrong is still open on the network, and can be ended again.
+    const ends = related(POLL_END).filter((x) => !failed(x) && mayEnd(x.getSender() ?? ""));
     const last = votes.findLast((v) => v.getSender() === me);
     const counted = tally(
         poll,
@@ -382,8 +384,8 @@ function outcomeIn(room: Room, e: MatrixEvent): Pick<Message, "delivery" | "prob
     const removal = str(obj(e.getUnsigned().redacted_because).event_id);
     if (e.isRedacted()) {
         const outcome = removal === undefined ? {} : deliveryIn(room, removal);
-        // Only a deletion the network turned down is worth a word.
-        return outcome.delivery === "failed"
+        // Only a deletion that went wrong is worth a word.
+        return isBad(outcome.delivery)
             ? {
                   delivery: "failed",
                   problem: `It may still show on the network${outcome.problem ? `. ${outcome.problem}` : ""}`,

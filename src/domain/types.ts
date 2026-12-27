@@ -277,7 +277,7 @@ export type Body =
  * - accepted: Beeper has it, and the network hasn't confirmed it
  * - sent: the network has it
  * - delivered: it reached someone's device
- * - failed: it didn't arrive
+ * - failed: it didn't arrive, as far as anyone reported
  * - unknown: we cannot tell whether it went out, so the person decides what to do
  */
 export type Delivery = "waiting" | "sending" | "accepted" | "sent" | "delivered" | "failed" | "unknown";

@@ -235,6 +235,9 @@ export const TIMER_TYPES = { after_send: "sending", after_read: "reading" } as c
 export const timerContent = (timer: ChatTimer | undefined): Json =>
     timer ? { type: timer.from === "sending" ? "after_send" : "after_read", timer: timer.seconds * 1000 } : {};
 
+/** Failures that leave open whether the message arrived. Bridges give the first when the network answers too late. */
+const NO_ANSWER = ["m.event_too_old", "m.bridge_unavailable"];
+
 /** `com.beeper.message_send_status`, sent by the bridge about one of the person's own messages. */
 export function deliveryOf(status: Json): Delivery | undefined {
     switch (status.status) {
@@ -244,7 +247,7 @@ export function deliveryOf(status: Json): Delivery | undefined {
             return "sending";
         case "FAIL_RETRIABLE":
         case "FAIL_PERMANENT":
-            return "failed";
+            return NO_ANSWER.includes(str(status.reason) ?? "") ? "unknown" : "failed";
         default:
             return undefined;
     }

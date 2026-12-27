@@ -33,9 +33,10 @@ export function refused({ room, known }: At, offered: () => boolean): string | u
     return blocked ?? (offered() ? undefined : NOT_ALLOWED);
 }
 
-/** What the bridge says became of an event. Throws if the network turned it down. */
+/** What the bridge says became of an event. Throws if that went wrong. */
 export function isDone(room: Room, id: string): boolean {
     const { delivery, problem } = deliveryIn(room, id);
+    if (delivery === "unknown") throw new Blocked(problem ?? "The network didn't answer in time.");
     if (delivery === "failed") throw new Blocked(problem ?? "The network turned it down.");
     return delivery === "sent" || delivery === "delivered";
 }
