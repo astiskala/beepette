@@ -62,9 +62,9 @@ test("says so when nothing matches", async ({ page }) => {
 
 test("shows requests in their own list, and only there", async ({ page }) => {
     await expect(row(page, "stranger")).toHaveCount(0);
-    await page.getByRole("button", { name: "Requests, 1 waiting" }).click();
+    await page.getByRole("button", { name: "Requests, 3 waiting" }).click();
     await expect(row(page, "stranger")).toBeVisible();
-    await expect(page.locator("[data-chat]")).toHaveCount(1);
+    await expect(page.locator("[data-chat]")).toHaveCount(3);
 });
 
 test("marks where new messages start, and it stays after they are read", async ({ page }) => {

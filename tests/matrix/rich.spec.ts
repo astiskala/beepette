@@ -618,13 +618,15 @@ test("accepts a message request, and changes when messages disappear", async () 
     await page.getByRole("button", { name: /^Requests/ }).click();
     await page.locator(`[data-chat="${chats.basic}"]`).click();
     const bar = page.getByRole("region", { name: "Message request" });
-    await bar.getByRole("button", { name: "Accept" }).click();
+    await expect(bar).toContainText("You haven't accepted it");
     const room = bridge.getRoom(chats.basic)!;
     const find = (type: string) =>
         room
             .getLiveTimeline()
             .getEvents()
             .findLast((e) => e.getType() === type);
+    expect(find("com.beeper.accept_message_request")).toBeUndefined();
+    await bar.getByRole("button", { name: "Accept" }).click();
     await until("the accepted request", () => find("com.beeper.accept_message_request"));
     await expect(bar.getByRole("button", { name: "Accepting" })).toBeDisabled();
     await set("m.bridge", record(false), "bridge");
