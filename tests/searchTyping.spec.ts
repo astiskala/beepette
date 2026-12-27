@@ -42,6 +42,39 @@ test("typed operators find what the filters find, and show there", async ({ page
     await expect.poll(() => results(page)).toEqual(typed);
 });
 
+for (const { typed, label, value, chip } of [
+    { typed: "is:group", label: "Chats", value: "Groups", chip: "Groups" },
+    { typed: "is:dm", label: "Chats", value: "Direct chats", chip: "Direct chats" },
+    { typed: "network:signal", label: "Network", value: "Signal", chip: "Signal" },
+    { typed: 'account:"whatsapp, work"', label: "Network", value: "WhatsApp, Work", chip: "WhatsApp, Work" },
+])
+    test(`${typed} finds messages by itself, typed or chosen`, async ({ page }) => {
+        await words(page).fill(typed);
+        await expect(active(page).getByRole("button")).toHaveText([chip, "Clear all"]);
+        await expect(status(page)).toContainText(/^(?:\d+ results?|Showing the newest 100)\./);
+        const found = await results(page);
+        expect(found.length).toBeGreaterThan(0);
+
+        await words(page).fill("");
+        await expect(options(page).first()).toHaveText(/^from:/);
+        await filters(page).click();
+        await dialog(page).getByRole("combobox", { name: label, exact: true }).selectOption(value);
+        await expect.poll(() => results(page)).toEqual(found);
+        await words(page).press("ArrowDown");
+        await words(page).press("Enter");
+        await expect(page.getByRole("log").locator("[data-found]")).toBeVisible();
+    });
+
+test("which kind a chat is finds nothing by itself inside that chat", async ({ page }) => {
+    await page.keyboard.press("Escape");
+    await page.locator('[data-chat="family"]').click();
+    await page.getByRole("button", { name: "Search this chat" }).click();
+    await words(page).fill("is:group ");
+    await expect(active(page)).toHaveCount(0);
+    await expect(status(page)).toContainText(/^Covers this whole chat/);
+    await expect(options(page)).toHaveCount(0);
+});
+
 test("a control that is changed takes its operator out of the text, and leaves the rest", async ({ page }) => {
     await words(page).fill("from:me the has:link");
     await filters(page).click();

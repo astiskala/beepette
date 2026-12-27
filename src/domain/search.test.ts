@@ -95,6 +95,9 @@ describe("searching messages", () => {
         const start = performance.now();
         index.find("nowhere", { narrow: { sender: "silva", mine: false, from: 1, before: 1e6 } });
         expect(performance.now() - start).toBeLessThan(200);
+        const again = performance.now();
+        index.find("", { chats: new Set(["c"]), narrow: { chosen: true } });
+        expect(performance.now() - again).toBeLessThan(200);
     });
 });
 
@@ -124,6 +127,16 @@ describe("narrowing a search", () => {
         expect(find(index, { mine: true })).toEqual(["photo"]);
         expect(find(index, { mine: false }, "van")).toEqual(["file", "link", "words"]);
         expect(find(index, { sender: "ana zoe" })).toEqual(["link"]);
+    });
+    it("finds everything in the chats that the person chose, and nothing in chats they didn't choose", () => {
+        const chats = new Set(["c"]);
+        expect(index.find("", { chats, narrow: { chosen: true } }).hits.map((h) => h.id)).toEqual([
+            ...["file", "link", "photo", "words"],
+        ]);
+        expect([index.find("", { chats }).hits, index.find("", { chats, narrow: {} }).hits]).toEqual([[], []]);
+        const many = filled(...Array.from({ length: 101 }, () => entry("x")));
+        const { hits, more } = many.find("", { chats, narrow: { chosen: true } });
+        expect([hits.length, more]).toEqual([100, true]);
     });
     it("counts the first moment and not the last", () => {
         expect(find(index, { from: 20, before: 40 })).toEqual(["link", "photo"]);

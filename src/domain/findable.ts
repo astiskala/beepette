@@ -49,6 +49,11 @@ export interface Entry extends About {
 
 /** Narrows a search. Everything given has to fit, and of `kinds` any one. */
 export interface Narrow {
+    /**
+     * The person chose by network, account or kind which chats to search. That is a search even without words, unlike
+     * one that only happens in the open chat.
+     */
+    chosen?: true;
     /** Part of the sender's name. */
     sender?: string;
     /** Only the person's own messages, or only those of others. */
