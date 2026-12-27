@@ -1,3 +1,5 @@
+/** @file Moves pinned chats around in the one order that all of Beeper's apps share. */
+
 /**
  * Puts some pinned chats in a new order. Pins that aren't shown now, such as those of another network, keep their
  * places in the list, and pins the list doesn't have yet go at the end.

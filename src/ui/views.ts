@@ -1,7 +1,12 @@
+/** @file The lists of chats that the rail and the menu offer. */
+
 import { Archive, Clock, Inbox, Mail, SquareArrowDown, UserPlus, type LucideIcon } from "lucide-react";
 import { listFor, unreadTotals, type Conversation, type Scope, type View } from "../domain/inbox.ts";
 
-/** A list that the rail offers, with how much is in it. */
+/**
+ * A list that the rail and the menu offer. The count is of chats, and only for the lists of unread, snoozed and
+ * requests.
+ */
 export interface ViewItem {
     id: View;
     label: string;
@@ -11,6 +16,7 @@ export interface ViewItem {
     key: string;
 }
 
+/** The lists in display order, which is also the order of their number keys. */
 const VIEWS: [View, string, LucideIcon][] = [
     ["inbox", "Inbox", Inbox],
     ["unread", "Unread", Mail],
@@ -24,7 +30,7 @@ const VIEWS: [View, string, LucideIcon][] = [
 export const viewAt = (key: string): View | undefined =>
     /^[1-9]$/.test(key) ? VIEWS[Number(key) - 1]?.[0] : undefined;
 
-/** The lists to offer, with what waits in each. Snoozed chats and requests have a place only when there are some. */
+/** The lists to offer. Snoozed chats and requests have a place only when there are some. */
 export function viewsFor(all: Conversation[], scope: Scope, current: View): ViewItem[] {
     const size = (view: View) => {
         const { pinned, rest } = listFor(all, view, scope);

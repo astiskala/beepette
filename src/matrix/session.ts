@@ -1,3 +1,8 @@
+/**
+ * @file Signing in, and the connection of a signed-in account: the client, encryption, verification and what is saved
+ * along the way. Loaded only once the saved chats are on screen, because the Matrix library is large.
+ */
+
 import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
 import type { Logger } from "matrix-js-sdk/lib/logger";
@@ -28,9 +33,13 @@ export interface Credentials {
 const DEVICE_NAME = "Beepette";
 /** Names the records that hold the files of queued messages. */
 const FILE = "file:";
+/** Names the records that hold profile pictures. */
 const PICTURE = "picture:";
+/**
+ * How the names of the encryption library's databases start. The vault erases everything that starts with "beepette-".
+ */
 const CRYPTO_DB = "beepette-crypto";
-/** A request without an answer counts as unknown after this long. */
+/** A request without an answer counts as unknown after this long, in milliseconds. */
 const REQUEST_LIMIT = 60_000;
 /** Does nothing with what it is given. */
 const none = () => undefined;
@@ -42,7 +51,7 @@ for (const l of Object.values(loglevel.getLoggers())) {
     l.setLevel("silent", false);
 }
 
-/** Words for the person. Never includes an address or an id. */
+/** Puts an error from the server into words for the person. Never includes an address or an id. */
 function explain(e: unknown): Error {
     if (e instanceof sdk.MatrixError) {
         if (e.errcode === "M_FORBIDDEN") return new Error("That username or password isn't right.");
@@ -260,13 +269,19 @@ export class Connection {
         throw new Error("The signature was sent, but this browser doesn't show as verified yet. Reload the page.");
     }
 
-    /** For when the storage is gone. What the server sends from here on is not saved, so that it comes again. */
+    /**
+     * Stops receiving, for when the storage is gone. What the server sends from here on is not saved, so that it comes
+     * again.
+     */
     stop(): void {
         this.stopped = true;
         this.quiet("Opening your chats again");
     }
 
-    /** Nothing new starts, and what is under way is cut off. A message that had left stays in doubt. */
+    /**
+     * Ends the connection. Nothing new starts, and what is under way is cut off. A message that had left stays in
+     * doubt.
+     */
     private quiet(text: string): void {
         this.source.end(text);
         this.client.stopClient();
@@ -279,7 +294,9 @@ export class Connection {
         await Promise.all([this.store.flush(), this.desk?.flush()]);
     }
 
-    /** Returns false if the server could not be told. */
+    /**
+     * Signs this browser out at the server and closes the search index. Returns false if the server could not be told.
+     */
     async signOut(): Promise<boolean> {
         this.quiet("Signing out");
         const told = await this.client.logout(true).then(

@@ -14,6 +14,7 @@ import { hasItems } from "./messageTools.ts";
 import { RowGuard } from "./RowGuard.tsx";
 import { rowId } from "./useTarget.ts";
 
+/** A message, and all its row needs. Every part is compared to tell whether the row has to be drawn again. */
 interface Props extends TimelineRow {
     convo: string;
     /** Only where the row says something about the chat, because it changes with every message. */

@@ -1,3 +1,8 @@
+/**
+ * @file Changes to a chat and its messages that go out at once, rather than through the outbox: reactions, votes,
+ * deletions, settings and group changes.
+ */
+
 import type { MatrixClient, Room } from "matrix-js-sdk";
 import type { Chat, ChatTimer } from "../domain/types.ts";
 import { Unseen, type GroupChange, type Organise } from "../source/source.ts";
@@ -12,22 +17,27 @@ import * as writer from "./writer.ts";
 
 /** How long a change stays on screen without the server's echo before the server's version shows again. */
 const TRUST = 15_000;
+/** Shown when the person tries to change something before this browser is verified. */
 export const UNVERIFIED = "Verify this browser to change chats.";
 
 /** What the changes need from the source. */
 interface Host {
     /** Only while this browser may write. */
     client(): MatrixClient | undefined;
+    /** The chat as it is shown now. */
     chat(chatId: string): Chat | undefined;
     chats: () => Chat[];
     /** The last event the screen was given. */
     newest(chatId: string): writer.NewestEvent | undefined;
+    /** The id of the newest message known now. A newer one can end a change that is held on screen. */
     latestId(chatId: string): string | undefined;
+    /** Calls back after every change to what is shown. Returns a way to stop. */
     subscribe(listener: () => void): () => void;
+    /** Works the chat out again. */
     touch(chatId: string): void;
 }
 
-/** Changes to a chat and its messages that go out at once, rather than through the outbox. */
+/** Writes the changes, and keeps the screen in step with them. */
 export class ChatChanges {
     private readonly changing = new Map<string, Promise<void>>();
 
@@ -122,7 +132,10 @@ export class ChatChanges {
         }
     }
 
-    /** Changes to one chat are written in the order they were made. */
+    /**
+     * Changes a chat's settings in the person's account. Shows at once, and is written after earlier changes to the
+     * same chat.
+     */
     organise(chatId: string, change: Organise): Promise<void> {
         const client = this.host.client();
         if (!client) return Promise.reject(new Error(UNVERIFIED));

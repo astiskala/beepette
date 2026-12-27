@@ -1,3 +1,5 @@
+/** @file Changes to a chat that its network carries out, and that the other people in it can notice. */
+
 import type { MatrixClient, Room } from "matrix-js-sdk";
 import { ACCEPT, routeOf, TIMER, timerContent, type Json } from "../beeper/formats.ts";
 import { blockedReason } from "../domain/route.ts";
@@ -10,7 +12,7 @@ import { raw, type SettingType } from "./rawClient.ts";
 import * as rooms from "./rooms.ts";
 import { Blocked, react, signal } from "./writer.ts";
 
-/** Changes to a chat that its network carries out, and that the other people in it can notice. */
+/** Where a change is made, and what it needs to know and to reach. */
 export interface At {
     client: MatrixClient;
     guard: GuardState;
@@ -21,7 +23,10 @@ export interface At {
 
 const NOT_ALLOWED = "This chat's network doesn't allow that, or not any more.";
 
-/** Asked again as the request leaves, going by what the bridge says then. */
+/**
+ * Why a chat can't be changed this way, if there is a reason. Asked again as the request leaves, going by what the
+ * bridge says then.
+ */
 export function refused({ room, known }: At, offered: () => boolean): string | undefined {
     if (!known) return "This chat is gone.";
     const blocked = blockedReason({ ...known, route: routeOf(rooms.bridgesOf(room)) });

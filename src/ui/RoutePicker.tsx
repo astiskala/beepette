@@ -1,3 +1,5 @@
+/** @file Where a message from the composer goes. */
+
 import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronDown } from "lucide-react";
 import { useRef } from "react";

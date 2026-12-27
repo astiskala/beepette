@@ -1,9 +1,11 @@
-import type { Rich, RichTag } from "../domain/types.ts";
-
 /**
- * Turns a message's HTML into plain data. The browser parses it into a detached document, where nothing runs or
+ * @file Turns a message's HTML into plain data. The browser parses it into a detached document, where nothing runs or
  * loads, and only the tags listed here come through. The interface builds its own elements from the result.
  */
+
+import type { Rich, RichTag } from "../domain/types.ts";
+
+/** The elements that come through, with the formatting each stands for. Of any other, only the words do. */
 const TAGS: Record<string, RichTag> = {
     b: "b",
     strong: "b",
@@ -35,7 +37,9 @@ const TAGS: Record<string, RichTag> = {
 };
 /** Their contents aren't text. The quoted message in a reply is shown by the reply itself. */
 const DROPPED = new Set("script style template iframe object embed noscript title svg math mx-reply head".split(" "));
+/** The longest HTML to read, in characters. Anything longer is shown as its plain words. */
 const LONGEST = 100_000;
+/** How many elements deep to read. What lies deeper comes through as words. */
 const DEEPEST = 30;
 
 /** The person that an address names, or nobody if it can't be read. */
@@ -87,7 +91,7 @@ const tidy = (nodes: Rich[]): Rich[] =>
         .filter((n, i) => n !== " " || !(isBlock(nodes[i - 1]) || isBlock(nodes[i + 1])))
         .map((n) => (typeof n === "string" || n.tag === "pre" ? n : { ...n, children: tidy(n.children) }));
 
-/** Reads a message's HTML as formatted text. Undefined if it is too long or adds nothing to the plain words. */
+/** Reads a message's HTML as formatted text. Undefined if it is too long to read. */
 export function richFrom(html: string): Rich[] | undefined {
     if (html.length > LONGEST) return undefined;
     const doc = new DOMParser().parseFromString(html, "text/html");

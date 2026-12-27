@@ -1,7 +1,9 @@
 import type { LinkInfo, Message } from "../domain/types.ts";
 import { useFile } from "./files.ts";
 
-/** It comes with the message, so one that is bigger than this isn't what it says. */
+/**
+ * The largest picture to load, in bytes. It comes with the message, so one that is bigger than this isn't what it says.
+ */
 const BIGGEST = 3e6;
 
 /** The picture that came with a link's preview. */
@@ -10,7 +12,7 @@ function LinkPicture({ m, index }: { m: Message; index: number }) {
     return url ? <img src={url} alt="" className="size-14 shrink-0 rounded-md object-cover" /> : null;
 }
 
-/** The site always shows, because the sender's app chose the other words. */
+/** The preview of one link. The site always shows, because the sender's app chose the other words. */
 function LinkCard({ m, link }: { m: Message; link: LinkInfo }) {
     return (
         <a

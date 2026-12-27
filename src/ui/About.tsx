@@ -1,7 +1,9 @@
+/** @file Links to the project and its contact addresses, and what this build is. */
+
 declare const __PROJECT__: { version: string; repository: string; sha: string | null };
 const { version, repository, sha } = __PROJECT__;
 
-/** Project destinations are fixed at build time and never include account data. */
+/** A link to a page of the project. Its address is fixed when the app is built, and never includes account data. */
 export function ProjectLink({ path = "", label, mark = false }: { path?: string; label: string; mark?: boolean }) {
     return (
         <a
@@ -28,7 +30,9 @@ export function ProjectLink({ path = "", label, mark = false }: { path?: string;
     );
 }
 
-/** Only public contact addresses, with no account details or report attached. */
+/**
+ * A link that starts an email to the project. It names the address only, with no account details or report attached.
+ */
 export function ContactLink({ address, label }: { address: "support" | "security"; label: string }) {
     const email = address + "@beepette.app";
     return (
@@ -42,7 +46,7 @@ export function ContactLink({ address, label }: { address: "support" | "security
     );
 }
 
-/** Source and support are available before sign-in. */
+/** The links on the sign-in page, where the source and support can be reached before anyone signs in. */
 export function ProjectLinks() {
     return (
         <div className="mt-3 flex flex-wrap gap-x-4 text-sm text-soft">
@@ -52,7 +56,7 @@ export function ProjectLinks() {
     );
 }
 
-/** Show the exact revision when the build has one. */
+/** The version of this build, with its exact revision if it has one, and where the source and licence are. */
 export function About() {
     return (
         <details className="mt-2 text-sm">

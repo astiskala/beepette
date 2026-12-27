@@ -1,9 +1,11 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-
 /**
- * Stands between the app and Synapse. It adds the parts of Beeper's server that the app uses, following
+ * @file Stands between the app and Synapse. It adds the parts of Beeper's server that the app uses, following
  * https://github.com/beeper/synapse/blob/8706c0d909/synapse/rest/client/account_data.py, and it can lose requests.
  */
+
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+/** What can go wrong with a message on its way. */
 export type Fault =
     /** The message arrives, and the answer is lost. */
     | "lose answer"
@@ -14,6 +16,7 @@ export type Fault =
     | "too fast"
     | "refuse";
 
+/** A running proxy, with what it does to requests and what it saw. */
 export interface Proxy {
     /** Applied to the next messages, one each. */
     faults: Fault[];
@@ -36,7 +39,9 @@ export interface Proxy {
     close: () => void;
 }
 
+/** Beeper's own request that archives chats and marks them as read. */
 const INBOX = /^\/_matrix\/client\/unstable\/com\.beeper\.inbox\/user\/([^/]+)\/rooms\/([^/]+)\/inbox_state$/;
+/** A request that sends a message: its chat, its type and its id. */
 const SEND = /\/rooms\/([^/]+)\/send\/([^/]+)\/([^/?]+)/;
 const CORS = {
     "Access-Control-Allow-Origin": "*",
@@ -44,14 +49,17 @@ const CORS = {
     "Access-Control-Allow-Headers": "X-Requested-With, Content-Type, Authorization",
 };
 
+/** Reads all of a request. */
 const read = async (req: IncomingMessage): Promise<Buffer> => {
     const parts: Buffer[] = [];
     for await (const part of req) parts.push(part as Buffer);
     return Buffer.concat(parts);
 };
+/** Answers a request without asking Synapse. */
 const answer = (res: ServerResponse, status: number, body: unknown): ServerResponse =>
     res.writeHead(status, { ...CORS, "Content-Type": "application/json" }).end(JSON.stringify(body));
 
+/** Starts a proxy in front of the server at `target`. */
 export function startProxy(target: string, port: number): Proxy {
     const proxy: Proxy = {
         faults: [],
@@ -120,6 +128,7 @@ export function startProxy(target: string, port: number): Proxy {
         return undefined;
     }
 
+    /** Answers one request of the app, or does to it what the test asked for. */
     async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const { method = "GET", url = "/", headers } = req;
         if (method === "OPTIONS") {
@@ -158,6 +167,7 @@ export function startProxy(target: string, port: number): Proxy {
             await new Promise((r) => setTimeout(r, 50));
     }
 
+    /** Gives the app what Synapse answered. `cut` can break the connection first. */
     async function passOn(upstream: Response, url: string, res: ServerResponse, cut: () => void): Promise<void> {
         const data = Buffer.from(await upstream.arrayBuffer());
         cut();
@@ -176,7 +186,7 @@ export function startProxy(target: string, port: number): Proxy {
     return proxy;
 }
 
-/** Beeper numbers every event in `unsigned`. Time is close enough here. */
+/** Adds the number that Beeper gives every event in `unsigned`. Time is close enough here. */
 function numbered(text: string): string {
     return JSON.stringify(JSON.parse(text), (_key, value: unknown) => {
         if (typeof value !== "object" || value === null || !("origin_server_ts" in value)) return value;

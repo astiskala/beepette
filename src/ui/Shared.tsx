@@ -9,7 +9,7 @@ import { useFile } from "./files.ts";
 import { fileSize, listTime } from "./format.ts";
 import { useUi } from "./state.ts";
 
-/** Pictures bigger than this show only their name here. The chat itself loads them. */
+/** Pictures of more bytes than this show only their outline here. The chat itself loads them. */
 const BIGGEST = 3e6;
 
 /** The file in a message, if it has one. */
@@ -58,6 +58,7 @@ function Group<T>({ title, few, list, className, children }: GroupProps<T>) {
     );
 }
 
+/** A heading, a list, and how to show each thing in it. `few` is how many show at first. */
 interface GroupProps<T> {
     title: string;
     few: number;

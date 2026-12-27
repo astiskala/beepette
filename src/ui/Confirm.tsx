@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Modal } from "./Modal.tsx";
 import { useTask } from "./useTask.ts";
 
-/** Asks before something that can't be undone. It stays open, with the reason, if that fails. */
+/** Asks before a step that others see or that can't be undone. It stays open, with the reason, if that fails. */
 export function Confirm({
     label,
     title,

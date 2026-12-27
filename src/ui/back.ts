@@ -1,3 +1,8 @@
+/**
+ * @file Makes the Back button or gesture of a phone close what is open. The browser's history gets one entry for each
+ * such thing.
+ */
+
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTouch } from "./touch.ts";
 
@@ -10,6 +15,7 @@ interface Layer {
 const layers: Layer[] = [];
 /** Waiting for the browser to arrive at an earlier entry, which takes it a moment. */
 let walking: ReturnType<typeof setTimeout> | undefined;
+/** Set while history is about to be matched to what is open. */
 let planned: ReturnType<typeof setTimeout> | undefined;
 
 /** How many entries this page has added below the current one. The browser keeps the number through a reload. */

@@ -1,5 +1,8 @@
+/** @file Touches for the browser tests. */
+
 import type { Locator, Page } from "@playwright/test";
 
+/** A place on the screen, in pixels. */
 interface Point {
     x: number;
     y: number;
@@ -12,7 +15,10 @@ interface Finger {
     up: () => Promise<void>;
 }
 
-/** Only Chrome can be asked for real touches. The browser then also scrolls, selects and opens menus by itself. */
+/**
+ * A finger in Chrome, the only browser that can be asked for real touches. It then also scrolls, selects and opens
+ * menus by itself.
+ */
 async function real(page: Page): Promise<Finger> {
     const chrome = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: Point[]) =>
@@ -24,7 +30,7 @@ async function real(page: Page): Promise<Finger> {
     };
 }
 
-/** The events that a finger causes, for the other browsers. */
+/** A finger in the other browsers, where the events it causes are made up. */
 function made(page: Page): Finger {
     let last: Point = { x: 0, y: 0 };
     const send = (pointer: string, touch: string, { x, y }: Point) => {
@@ -59,9 +65,11 @@ function made(page: Page): Finger {
     };
 }
 
+/** The most real finger that this browser allows. */
 const fingerOn = (page: Page): Promise<Finger> =>
     page.context().browser()?.browserType().name() === "chromium" ? real(page) : Promise.resolve(made(page));
 
+/** The middle of something on the page, once it is in view. */
 async function middle(of: Locator): Promise<Point> {
     await of.scrollIntoViewIfNeeded();
     const box = await of.boundingBox();

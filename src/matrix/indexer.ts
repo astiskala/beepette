@@ -1,3 +1,8 @@
+/**
+ * @file Feeds the search index: passes on messages as they are read and unlocked, and reads older ones for it. The
+ * index itself is in messageIndex.ts, usually in a worker.
+ */
+
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { obj, str } from "../beeper/formats.ts";
@@ -5,10 +10,11 @@ import { searchable } from "../domain/preview.ts";
 import { disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Results, type SearchDesk } from "./messageIndex.ts";
 
+/** How many older messages to ask for at a time. */
 const PAGE = 50;
 /** How many messages to unlock at a time. */
 const AT_ONCE = 50;
-/** How long reading loaded messages may hold up the page at a time. */
+/** How long reading loaded messages may hold up the page at a time, in milliseconds. */
 const SLICE = 8;
 
 /** How far back a search went in the chats it covered. */
@@ -50,7 +56,10 @@ export class Indexer {
         private readonly client: MatrixClient,
     ) {}
 
-    /** Reads the saved index, then every message that is loaded already. */
+    /**
+     * Opens the saved index, and learns from it how far back each chat was read. A chat that started afresh meanwhile
+     * keeps what is known since.
+     */
     async start(): Promise<void> {
         for (const [id, saved] of Object.entries(await this.desk.open()))
             if (!this.restarted.has(id)) {

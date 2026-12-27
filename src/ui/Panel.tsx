@@ -1,3 +1,5 @@
+/** @file The boxes that menus and other small panels open in. */
+
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
@@ -13,6 +15,7 @@ function Backs() {
     return <span ref={at} hidden />;
 }
 
+/** Where a panel opens, seen from what opened it. */
 interface Place {
     side?: "top" | "bottom";
     align?: "start" | "center" | "end";
@@ -47,7 +50,7 @@ export function MenuPanel({
     );
 }
 
-/** The same for something other than a menu. */
+/** The box of a panel that isn't a menu, such as the emoji. It opens in the same places. */
 export function PopoverPanel({
     label,
     finalFocus,

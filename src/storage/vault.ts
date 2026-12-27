@@ -1,13 +1,18 @@
+/**
+ * @file Encrypted storage in this browser. One random data key protects everything, and that key is itself wrapped,
+ * with a key kept beside it or with one made from the person's passphrase.
+ */
+
 import { deleteDB, openDB, unwrap as native, type IDBPDatabase } from "idb";
 
-/**
- * Encrypted storage in this browser. One random data key protects everything, and that key is
- * itself wrapped, with a key kept beside it or with one made from the person's passphrase.
- */
+/** The name of the database. The encryption library's own starts with it too. */
 const DB = "beepette";
+/** The one object store, which holds every record by name. */
 const STORE = "records";
+/** The name of the wrapped data key among the records. */
 const KEY = "key";
 
+/** Encrypted bytes, with the random start value they need to be opened again. */
 interface Sealed {
     iv: Uint8Array<ArrayBuffer>;
     data: ArrayBuffer;
@@ -178,6 +183,7 @@ type SavedKey = Sealed & ({ wrap: CryptoKey } | { salt: Uint8Array<ArrayBuffer>;
 
 /** What OWASP's password storage cheat sheet asks for with this hash. */
 const ROUNDS = 600_000;
+/** The fewest characters a passphrase may have. */
 const SHORTEST = 8;
 const WRONG = "That passphrase isn't right.";
 

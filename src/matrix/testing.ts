@@ -1,14 +1,20 @@
+/** @file Rooms for tests, built with the library's own classes and invented people. Nothing here reaches a server. */
+
 import { createCipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, Room } from "matrix-js-sdk";
 import loglevel from "loglevel";
 import type { Json } from "../beeper/formats.ts";
 
-/** Rooms for tests, built with the library's own classes and invented people. Nothing here reaches a server. */
+/** The person whose account it is. */
 export const ME = "@me:beeper.com";
+/** Someone on a network, as the bridge brings them in. */
 export const FRIEND = "@whatsapp_1:beeper.local";
+/** The bridge's own account. */
 export const BOT = "@whatsappbot:beeper.local";
+/** Someone from another server, whose word counts for nothing. */
 export const STRANGER = "@stranger:elsewhere.example";
+/** The chat that tests use unless they name another. */
 export const CHAT = "!chat:beeper.local";
 
 /** A client for tests, which can't reach anything unless it is given a way to. */
@@ -34,6 +40,7 @@ for (const l of Object.values(loglevel.getLoggers())) {
     l.setLevel("silent", false);
 }
 
+/** How many events were made, which gives each an id of its own. */
 let count = 0;
 /** One event as the server sends it. Later ones get later times unless told otherwise. */
 export const raw = (type: string, sender: string, content: Json, more: Json = {}): Json => {

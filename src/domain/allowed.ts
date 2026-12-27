@@ -1,3 +1,8 @@
+/**
+ * @file What the person may do in a chat or with one message, going by what its network declared, and how to put that
+ * in words. A missing capability always means no.
+ */
+
 import { inWords } from "./text.ts";
 import type { Capabilities, Chat, FileRule, Media, MediaKind, Message } from "./types.ts";
 
@@ -10,6 +15,7 @@ export interface Allowed {
     vote: boolean;
 }
 
+/** For notes, messages that are still queued, and chats that can't be written to. */
 const NOTHING: Allowed = { reply: false, react: false, edit: false, remove: false, vote: false };
 /** Whether something is still recent enough. Without a limit it always is. */
 const within = (at: number, now: number, seconds: number | undefined) =>

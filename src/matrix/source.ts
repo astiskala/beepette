@@ -1,3 +1,8 @@
+/**
+ * @file The live source. It puts the chats together from the parts in this folder, and passes on what the person does
+ * to them.
+ */
+
 import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
@@ -27,6 +32,7 @@ import { TypingNotices } from "./typing.ts";
 import { watch } from "./watch.ts";
 import * as writer from "./writer.ts";
 
+/** Shown while the connection works but nothing can be saved. */
 export const CANT_SAVE = "Up to date, but this browser can't save. Its storage may be full";
 const STARTING = { kind: "connecting", text: "Opening your chats" } as const;
 
@@ -158,7 +164,7 @@ export class MatrixSource implements Source {
         return withoutExpired({ snapshot: this.snap, latest: this.latest.saved(), blank }, Date.now());
     }
 
-    /** Nothing more may be sent or changed from here on. What waits stays saved. */
+    /** Ends sending and changing for good, and shows why. What waits stays saved. */
     end(text: string): void {
         this.setStatus({ kind: "offline", text });
         this.setChanges("ended");
@@ -183,7 +189,10 @@ export class MatrixSource implements Source {
         this.emit();
     }
 
-    /** Holds messages back rather than letting them leave into a connection that isn't there. */
+    /**
+     * Tells the outbox whether there is a connection. It holds messages back rather than letting them leave into one
+     * that isn't there.
+     */
     private updateOnline(): void {
         this.outbox.setOnline(this.status.kind === "live" && navigator.onLine);
     }
@@ -198,7 +207,7 @@ export class MatrixSource implements Source {
         this.searching.fill();
     }
 
-    /** Call once the client holds its first complete set of chats. */
+    /** Starts to show the live chats. Call once the client holds its first complete set of chats. */
     attach(client: MatrixClient): void {
         this.client = client;
         for (const type of ["online", "offline"]) window.addEventListener(type, () => this.updateOnline());
@@ -285,7 +294,10 @@ export class MatrixSource implements Source {
         this.lookups.ask([...this.chats.values()].map((c) => c.chat));
     }
 
-    /** A queued message that shows up in the chat was sent, whatever the request said. */
+    /**
+     * Settles the queued messages of a chat that have turned up in it, since those were sent whatever the request said,
+     * and drops the words of deleted ones that they quote.
+     */
     private settleQueue(room: Room): void {
         if (!this.outbox.in(room.roomId).length) return;
         this.outbox.unquote(room.roomId, deletedIn(room), "Message deleted");
@@ -297,7 +309,10 @@ export class MatrixSource implements Source {
         }
     }
 
-    /** Leaves out the library's own copies of messages the outbox is still showing. */
+    /**
+     * Whether an event is a message to show. Leaves out the library's own copies of messages the outbox is still
+     * showing.
+     */
     private readonly settled = (e: MatrixEvent): boolean =>
         isMessage(e) &&
         (e.status === null || (e.status === sdk.EventStatus.SENT && !this.outbox.has(e.getTxnId() ?? "")));

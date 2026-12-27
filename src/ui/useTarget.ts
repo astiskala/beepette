@@ -1,3 +1,5 @@
+/** @file Finds a message in the open chat and goes to it. */
+
 import { useEffect, useRef, type RefObject } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Message } from "../domain/types.ts";
@@ -9,6 +11,7 @@ export const rowId = (m: { chatId: string; id: string }) => `${m.chatId}/${m.id}
 /** Stops looking for a message, and says why. */
 const giveUp = (text: string) => useUi.getState().set({ target: undefined, toast: { text } });
 
+/** The messages that are loaded, and a way to load more. */
 interface Loaded {
     messages: Message[];
     hasOlder: boolean;

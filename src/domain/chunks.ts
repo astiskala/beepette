@@ -1,12 +1,18 @@
+/**
+ * @file Removes places from pictures made of a row of named chunks: PNG and WebP. Chunks of text that can name a place
+ * are left out.
+ */
+
 import { blankPlace } from "./exif.ts";
 
-/** Pictures made of a row of named chunks: PNG and WebP. Chunks of text that can name a place are left out. */
+/** Bytes that can be changed in place. */
 type Bytes = Uint8Array<ArrayBuffer>;
 
 /** Turns bytes into text, one character for each byte. */
 const latin = (b: Uint8Array) => String.fromCharCode(...b);
 /** A view for reading numbers from exactly these bytes. */
 const viewOf = (b: Bytes) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+/** Comes before an EXIF record in JPEG, and in some WebP files too. */
 const EXIF_NAME = "Exif\0\0";
 
 /** Puts pieces of a file back together. */
@@ -20,6 +26,7 @@ function joined(parts: Bytes[]): Bytes {
     return out;
 }
 
+/** The CRC-32 of every single byte, which the checksum of a whole chunk is made from. */
 const SUMS = Uint32Array.from({ length: 256 }, (_, n) => {
     let c = n;
     for (let i = 0; i < 8; i++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;

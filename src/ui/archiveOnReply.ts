@@ -1,3 +1,5 @@
+/** @file Archives a chat once the person's reply has arrived, for those who turned that on. */
+
 import { useEffect, useRef } from "react";
 import { buildConversations, isUnread, type Conversation } from "../domain/inbox.ts";
 import type { Draft, Source } from "../source/source.ts";
@@ -29,7 +31,10 @@ function arrived(source: Source, chatId: string, known: string[]): boolean {
     return sent.length > 0 && sent.every((m) => !m.queuedId && (m.delivery === "sent" || m.delivery === "delivered"));
 }
 
-/** Whether the chat still belongs in the inbox: it is pinned, someone answered, or more is being written. */
+/**
+ * Whether to leave a chat where it is: it is archived already, it is pinned, someone answered, or more is being
+ * written.
+ */
 function stays(source: Source, c: Conversation, chatId: string): boolean {
     const s = useUi.getState();
     return (

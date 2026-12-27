@@ -9,7 +9,9 @@ const RECENT = { days: 90, chats: 100 };
 /** Pages to read when the person asks for more in one chat. */
 const FURTHER = 4;
 
+/** What search needs from the source. */
 interface Host {
+    /** The chats that are shown. */
     chats(): Chat[];
     /** Whether this browser has the keys. Without them, most messages couldn't be read yet. */
     hasKeys(): boolean;

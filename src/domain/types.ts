@@ -1,4 +1,7 @@
-/** Everything the interface knows about messaging. No Matrix or Beeper field names belong here. */
+/**
+ * @file Everything the interface knows about messaging. No Matrix or Beeper field names belong here. Times are in
+ * milliseconds since 1970, and lengths of time in seconds.
+ */
 
 /** A messaging network, such as WhatsApp. */
 export interface Network {
@@ -102,6 +105,7 @@ export interface Capabilities {
     /** How long after sending a message can still be edited. */
     editSeconds?: number;
     delete?: boolean;
+    /** How long after sending a message can still be deleted for everyone. */
     deleteSeconds?: number;
     files?: Partial<Record<MediaKind, FileRule>>;
     formatting?: RichTag[];
@@ -267,8 +271,13 @@ export type Body =
     | { kind: "unsupported"; what: string; text?: string };
 
 /**
+ * How far one of the person's own messages has come.
  * - waiting: hasn't left this browser yet
+ * - sending: on its way to Beeper, or from there to the network
  * - accepted: Beeper has it, and the network hasn't confirmed it
+ * - sent: the network has it
+ * - delivered: it reached someone's device
+ * - failed: it didn't arrive
  * - unknown: we cannot tell whether it went out, so the person decides what to do
  */
 export type Delivery = "waiting" | "sending" | "accepted" | "sent" | "delivered" | "failed" | "unknown";

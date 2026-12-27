@@ -1,3 +1,8 @@
+/**
+ * @file Writes to the account: queued messages and their files, reactions, votes, deletions, and how chats are kept.
+ * Every write tells the guard what it is about to do, and asks once more whether it may as the request leaves.
+ */
+
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { locationContent, mute, num, obj, TIMER, type ACCEPT, type DELETE_CHAT, type Json } from "../beeper/formats.ts";
@@ -13,6 +18,7 @@ import { fileContent, STICKER, upload, type Upload } from "./media.ts";
 import { raw } from "./rawClient.ts";
 import { mutedByOverride, timerIn } from "./rooms.ts";
 
+/** Where Beeper keeps its own inbox endpoints. */
 const INBOX = "/_matrix/client/unstable/com.beeper.inbox";
 
 /** Stops a change for a reason the person can read. */
@@ -47,8 +53,10 @@ export async function isEncrypted(client: MatrixClient, room: Room): Promise<boo
     return locked ? undefined : false;
 }
 
+/** Reads a stored file by its name. Undefined if it isn't there. */
 type ReadFile = (id: string) => Promise<ArrayBuffer | undefined>;
 
+/** What sending a queued message needs from the outside. */
 interface Io {
     file: ReadFile;
     /** Asked again as the request leaves. */
@@ -109,6 +117,7 @@ const isOpen = (pointer: Record<string, unknown> | undefined): boolean => pointe
 const LOCKED_SINCE = "This chat became encrypted just now. Try again.";
 const OPEN = "This chat became encrypted after the file was uploaded. Delete this and attach it again.";
 
+/** Shown when it can't be told whether a chat is encrypted. */
 export const UNSURE =
     "This chat holds encrypted messages, but Beeper doesn't say it is encrypted now. Reload and try again.";
 
@@ -153,7 +162,9 @@ export async function deliver(client: MatrixClient, guard: GuardState, item: Que
     }
 }
 
-/** The wait before another try when the connection was gone. The outbox also waits until it is back. */
+/**
+ * The wait before another try when the connection was gone, in milliseconds. The outbox also waits until it is back.
+ */
 const RECONNECT = 1000;
 
 /** Tells from an error whether a message may have left. When in doubt it is unknown, so it is never sent twice. */
@@ -185,7 +196,7 @@ function cancel(client: MatrixClient, chatId: string, id: string): void {
 /** Drops what the library still holds of a queued message. */
 export const forget = (client: MatrixClient, item: Queued): void => cancel(client, item.chatId, item.id);
 
-/** Bridges find the person behind a mention by this kind of link. */
+/** Turns mentions into links to the people, which is how bridges find the person behind one. */
 const linked = (nodes: Rich[]): Rich[] =>
     nodes.map((n) => {
         if (typeof n === "string") return n;
@@ -200,10 +211,16 @@ const html = (rich: Rich[]): string => toHtml(linked(rich));
 const formatted = (rich: Rich[] | undefined) =>
     rich ? { format: "org.matrix.custom.html", formatted_body: html(rich) } : {};
 
-/** Always there, even for nobody, which stops other apps guessing from the text. */
+/**
+ * The ids of the people a message mentions. Always there, even for nobody, which stops other apps guessing from the
+ * text.
+ */
 const mentioning = (ids: string[]) => ({ "m.mentions": ids.length ? { user_ids: ids } : {} });
 
-/** What makes messages in this chat disappear, for the apps that show them. The bridge applies it either way. */
+/**
+ * The field that makes a message disappear, for the apps that show it, if the chat has a timer. The bridge applies it
+ * either way.
+ */
 function timerOf(room: Room): Json {
     const timer = timerIn(room);
     return timer ? { [TIMER]: timer } : {};
@@ -316,7 +333,7 @@ export async function redact(
     }
 }
 
-/** Beeper's own endpoint for archive, read and unread. It stamps all three with one time. */
+/** Writes to Beeper's own endpoint for archive, read and unread. It stamps all three with one time. */
 const inboxState = (client: MatrixClient, chatId: string, body: Record<string, unknown>) => {
     const [user, room] = [client.getSafeUserId(), chatId].map(encodeURIComponent);
     return client.http.authedRequest(sdk.Method.Put, `/user/${user}/rooms/${room}/inbox_state`, undefined, body, {
@@ -330,7 +347,10 @@ export interface NewestEvent {
     order?: number;
 }
 
-/** The rule quiets the person's phone, and the record tells Beeper's apps and the network. Beeper Desktop writes both. */
+/**
+ * The steps that mute a chat or lift that. The rule quiets the person's phone, and the record tells Beeper's apps and
+ * the network. Beeper Desktop writes both.
+ */
 function muteSteps(client: MatrixClient, chatId: string, on: boolean): Step[] {
     const kind = sdk.PushRuleKind.RoomSpecific;
     const rule = async () => {
@@ -344,9 +364,10 @@ function muteSteps(client: MatrixClient, chatId: string, on: boolean): Step[] {
     return [rule, record];
 }
 
+/** One request of a change that takes several. */
 type Step = () => Promise<unknown>;
 
-/** One after another. If a later one fails, the earlier ones stay, and the person has to know. */
+/** Runs the steps one after another. If a later one fails, the earlier ones stay, and the person has to know. */
 async function runAll(steps: Step[]): Promise<void> {
     for (const [i, step] of steps.entries())
         try {

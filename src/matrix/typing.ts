@@ -3,12 +3,12 @@ import { routeOf } from "../beeper/formats.ts";
 import type { GuardState } from "./guard.ts";
 import * as rooms from "./rooms.ts";
 
-/** A notice ends by itself after this long, so one that can't be taken back doesn't stay. */
+/** How long a notice lasts by itself, in milliseconds, so that one that can't be taken back doesn't stay. */
 const LASTS = 10_000;
-/** While the person goes on typing, it is said again this often. */
+/** How often it is said again while the person goes on typing, in milliseconds. */
 const AGAIN = 5_000;
 
-/** Why nobody is told. Someone the person hasn't accepted yet isn't. */
+/** Why nobody in a chat may be told, if there is a reason. Someone the person hasn't accepted yet isn't. */
 function forbidden(client: MatrixClient, chatId: string): string | undefined {
     const room = client.getRoom(chatId);
     const records = room ? rooms.bridgesOf(room) : [];

@@ -1,3 +1,5 @@
+/** @file The keyboard shortcuts. */
+
 import { useEffect } from "react";
 import type { Source } from "../source/source.ts";
 import { canChange, open } from "./actions.ts";
@@ -9,8 +11,10 @@ import type { Conversation } from "../domain/inbox.ts";
 import { focusComposer } from "./notice.ts";
 
 const MAC = typeof navigator !== "undefined" && /\bMac/.test(navigator.userAgent);
+/** The name of the key that goes with a letter for a command on this computer. */
 export const MOD = MAC ? "⌘" : "Ctrl";
 
+/** The shortcuts as the help lists them. Those with `changes` only work once this browser may change things. */
 export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["Mod", "K"], label: "Find a chat or action" },
     { keys: ["Mod", "Shift", "F"], label: "Search messages" },
@@ -36,7 +40,7 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
 const typing = (t: EventTarget | null) =>
     t instanceof HTMLElement && (t.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-/** Returns true when the key was used. */
+/** Carries out a shortcut that goes with Ctrl or Cmd. Returns true when the key was used. */
 function onCommand(key: string, shift: boolean): boolean {
     const ui = useUi.getState();
     if (key === "k" && !shift) ui.set({ dialog: ui.dialog === "palette" ? undefined : "palette" });
@@ -85,7 +89,9 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
 /** A question, a photo or anything else the keys don't know about, which has to be closed first. */
 const isCovered = (): boolean => !useUi.getState().dialog && !!document.querySelector("dialog[open]");
 
-/** Single letters must not fire while the person writes, or while something is open on top. */
+/**
+ * Whether shortcuts of one letter count now. They must not while the person writes, or while something is open on top.
+ */
 const lettersApply = (target: EventTarget | null): boolean => {
     const { dialog, letterKeys } = useUi.getState();
     return letterKeys && !dialog && !typing(target) && !isCovered() && !document.querySelector("[role=menu]");

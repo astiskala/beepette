@@ -8,8 +8,10 @@ import { SnapshotWriter } from "./snapshotWriter.ts";
 
 /** A page that has to start again more often than this says so instead. */
 const RESTART_EVERY = 60_000;
+/** Where this tab notes when it last started again, in milliseconds. */
 const RESTARTED = "beepette-restarted";
 
+/** Beeper's own homeserver. */
 const BEEPER = "https://matrix.beeper.com";
 const ELSEWHERE =
     "This browser holds an account from a different server. Nothing was sent or deleted. Open the version of Beepette you signed in with.";
@@ -17,7 +19,7 @@ const ELSEWHERE =
 /** What tabs say to each other: one asks for the account, and the one that has it may be unable to let go. */
 const ASK = "step aside";
 const CANT = "unsaved";
-/** Saving and starting again takes the other tab no longer than this. */
+/** How long to wait for the other tab to save and let go, in milliseconds. */
 const STEP_ASIDE = 15_000;
 
 /** Locking the page waits no longer than this for what is still being saved. */
@@ -140,7 +142,7 @@ export class MatrixSession implements Session {
         await this.vault.setPassphrase(next, current);
     }
 
-    /** Saves everything, then reloads the page so that it asks for the passphrase. */
+    /** Saves what it can in a few seconds, then reloads the page so that it asks for the passphrase. */
     async lockNow(): Promise<void> {
         await this.saveBeforeReload();
         // Only a fresh page is sure to hold no keys or messages in memory.
@@ -194,7 +196,10 @@ export class MatrixSession implements Session {
         else location.reload();
     }
 
-    /** Locking must hide the account even if storage hangs. A voluntary handoff can wait. */
+    /**
+     * Saves everything, and says whether that finished in time. Locking must hide the account even if storage hangs,
+     * and a voluntary handoff can wait.
+     */
     private async saveBeforeReload(): Promise<boolean> {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<false>((resolve) => {

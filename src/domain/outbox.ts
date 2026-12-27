@@ -1,3 +1,8 @@
+/**
+ * @file The queue that every message, edit, file and poll leaves through. The rules it keeps are under "Sending" in
+ * docs/architecture.md.
+ */
+
 import type { Media, Message, Rich, Small, Spot } from "./types.ts";
 
 /** One message the person asked to send. The chat, account and id are set once and never change. */
@@ -6,7 +11,10 @@ export interface Queued {
     readonly id: string;
     readonly chatId: string;
     readonly accountId: string;
-    /** Which of the person's accounts on that network. Null if the chat doesn't say, missing in older items. */
+    /**
+     * Which of the person's accounts on that network, by the network's own id. Null if the chat doesn't say, missing in
+     * older items.
+     */
     readonly login?: string | null;
     readonly text: string;
     readonly rich?: Rich[];
@@ -44,6 +52,7 @@ export type Outcome =
 
 /** What the queue needs from the outside: a place to save, a way to send, and someone to tell. */
 export interface OutboxIo {
+    /** Saves the whole queue in place of the one before. */
     save(items: Queued[]): Promise<void>;
     /** Resolves once whatever belongs to the message, such as its file, is saved too. It can't leave before that. */
     secure(item: Queued): Promise<void>;
@@ -53,6 +62,7 @@ export interface OutboxIo {
     dropped(item: Queued): void;
     /** Sent or dropped, and gone from storage too, so whatever was kept for it can go. */
     finished(item: Queued): void;
+    /** Something in this chat's queue changed, so the screen has to be drawn again. */
     changed(chatId: string): void;
     /** Saving began to fail, or works again. */
     trouble(): void;
@@ -61,6 +71,7 @@ export interface OutboxIo {
 /** The wait before saving is tried again, doubled each time up to the second one. */
 const [SAVE_AGAIN, SAVE_AGAIN_MOST] = [1000, 60_000];
 
+/** Shown on a message that never left, because it couldn't be saved first. */
 export const UNSAVED = "This browser couldn't save it, so keep this page open. Its storage may be full.";
 
 /**
@@ -248,7 +259,7 @@ export class Outbox {
         return this.online && !this.paused.has(chatId) && first?.state === "waiting" ? first : undefined;
     }
 
-    /** Returns false when the queue should pause. */
+    /** Saves one message and sends it. Returns false when the ones after it have to wait. */
     private async attempt(item: Queued): Promise<boolean> {
         try {
             await this.io.secure(item);

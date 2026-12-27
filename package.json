@@ -26,7 +26,7 @@
         "lint": "eslint . --max-warnings 0",
         "architecture": "depcruise src tests monitor .github playwright.config.ts playwright.matrix.config.ts vite.config.ts --config .dependency-cruiser.js && node --test tests/architecture.ts",
         "unused": "knip",
-        "docs": "node --test tests/docs.ts",
+        "docs": "node --test tests/docs.ts tests/comments.ts",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "test:browser": "playwright test --project=chrome",

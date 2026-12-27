@@ -1,3 +1,5 @@
+/** @file What is kept between visits, and the source that shows it until there is a connection. */
+
 import type { MessagePage, Snapshot, Source } from "../source/source.ts";
 import type { Newest } from "../beeper/formats.ts";
 import { EXPIRED } from "../domain/preview.ts";

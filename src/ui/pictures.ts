@@ -3,14 +3,18 @@ import type { Source } from "../source/source.ts";
 import { useSource } from "./data.ts";
 import { turns } from "./turns.ts";
 
-/** Skips the rows that only fly past while scrolling. */
+/**
+ * How long a row has to stay before its picture loads, in milliseconds. This skips the rows that only fly past while
+ * scrolling.
+ */
 const SETTLED = 120;
-/** One that failed is worth another try after this long, for example once the connection is back. */
+/** How long until a picture that failed is tried again, in milliseconds, for example once the connection is back. */
 const RETRY = 5 * 60_000;
 
 const inTurn = turns(6);
-/** They are a few kilobytes each, so all of them stay until the page closes. */
+/** The addresses of the loaded pictures. They are a few kilobytes each, so all of them stay until the page closes. */
 const known = new Map<string, string>();
+/** When each picture that couldn't be loaded was last tried. */
 const failed = new Map<string, number>();
 const loading = new Map<string, Promise<void>>();
 

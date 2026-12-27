@@ -1,3 +1,8 @@
+/**
+ * @file Turns chats and merged chats into the rows of the inbox: what belongs in each view, in which order, and how
+ * unread chats and searches by name are counted and ranked.
+ */
+
 import { fold } from "./text.ts";
 import type { Account, Aside, Chat, Label, MergedChat, Network, Participant, Reminder } from "./types.ts";
 
@@ -191,9 +196,10 @@ export interface ListResult {
 }
 
 /**
- * Chats set aside stay out of the inbox, and show in the archive or low priority if they are there too.
- * Message requests have a list of their own. Hidden chats show under their network, since they have no other place.
- * `openId` keeps the chat being read in the unread list after opening it marks it read.
+ * Picks and sorts the conversations of a view.
+ * Chats set aside stay out of the inbox, and show in the archive or low priority if they are there too. Message
+ * requests have a list of their own. Hidden chats show under their network, since they have no other place. `openId`
+ * keeps the chat being read in the unread list after opening it marks it read.
  */
 export function listFor(all: Conversation[], view: View, { network, label }: Scope = {}, openId?: string): ListResult {
     const out = view === "inbox" || view === "unread";
@@ -215,7 +221,10 @@ export function listFor(all: Conversation[], view: View, { network, label }: Sco
     };
 }
 
-/** Muted chats and chats set aside still show their own count but never add to a total. */
+/**
+ * Counts the unread chats of the inbox, in total and for each network and label. Muted chats and chats set aside still
+ * show their own count but never add to a total.
+ */
 export function unreadTotals(all: Conversation[]): {
     all: number;
     byNetwork: Map<string, number>;
@@ -262,7 +271,7 @@ export const forwardOptions = (all: Conversation[], query: string): Conversation
         query,
     );
 
-/** Beeper merges direct chats only. */
+/** Whether a chat can be part of a merged one. Beeper merges direct chats only. */
 export const mergeable = (c: Chat): boolean => !c.group && !c.aside && c.route.state === "clear";
 /** Whether a conversation can be merged with others. */
 export const canMerge = (c: Conversation): boolean => !c.merged && c.chats.every(mergeable);

@@ -1,3 +1,5 @@
+/** @file Sends what is in the composer. */
+
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
@@ -7,7 +9,10 @@ import { draftsFor, type Ready } from "./outgoing.ts";
 import { omit, useUi } from "./state.ts";
 import { dropFile } from "./tray.ts";
 
-/** The person's pick is used up. From here on the merged chat goes by its newest message, which is this one. */
+/**
+ * Records that something was sent to one chat of a conversation. The person's pick of a network is used up. From here
+ * on a merged chat goes by its newest message, which is this one.
+ */
 export function noteSent(c: Convo, chat: Chat): void {
     // A slow clock must not put it before what is there already.
     const others = c.chats.map(({ lastMessage: m }) => (m && m !== "none" ? m.at + 1 : 0));

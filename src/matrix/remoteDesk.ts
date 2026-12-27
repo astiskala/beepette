@@ -1,6 +1,10 @@
+/** @file Carries calls to the search index between the page and the worker that holds it. */
+
 import type { SearchDesk } from "./messageIndex.ts";
 
+/** A call from the page: a number to match its answer to, and a method of the index with its arguments. */
 type Call = { [K in keyof SearchDesk]: { n: number; call: K; args: Parameters<SearchDesk[K]> } }[keyof SearchDesk];
+/** What came of the call with the same number. */
 interface Answer {
     n: number;
     value?: unknown;
@@ -41,9 +45,10 @@ export function serveDesk(port: MessagePort, connect: () => Promise<SearchDesk>)
 }
 
 const UNAVAILABLE = "Search isn't available right now.";
-/** Locking and signing out wait for the worker, but never longer than this. */
+/** Locking and signing out wait for the worker, but never longer than this, in milliseconds. */
 const PATIENCE = 5000;
 
+/** How long to wait for the worker, and how to learn that it can't answer. */
 interface Line {
     patience?: number;
     /** Aborted when the worker couldn't start, since it will never answer then. */

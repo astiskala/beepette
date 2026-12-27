@@ -1,3 +1,8 @@
+/**
+ * @file The Worker behind the fault reports of beepette.app. It takes reports, checks the site every few minutes, and
+ * sends alerts. The rules are in events.ts.
+ */
+
 import { DurableObject } from "cloudflare:workers";
 import {
     fresh,
@@ -14,12 +19,16 @@ import {
     type Report,
 } from "./events.ts";
 
+/** What Cloudflare gives this Worker, as its configuration names it. */
 interface Bindings {
     INCIDENTS: DurableObjectNamespace<Incidents>;
     LIMIT: RateLimit;
 }
 
-/** Aggregate only sanitized events. Alarms run without any visitor request attached. */
+/**
+ * Keeps the counters, and sends the alerts. It only ever sees reports that were reduced to known words. Alerts go out
+ * from an alarm, without any visitor's request attached.
+ */
 export class Incidents extends DurableObject<Bindings> {
     private asked = 0;
     private lookup?: Promise<string | undefined>;
@@ -47,6 +56,10 @@ export class Incidents extends DurableObject<Bindings> {
         return this.lookup;
     }
 
+    /**
+     * Counts these reports, and the result of a check of the site if there is one. `served` is the build that the check
+     * found.
+     */
     async update(events: Report[], healthy?: boolean, served?: string): Promise<void> {
         const now = Date.now();
         const store = this.ctx.storage;
@@ -65,13 +78,15 @@ export class Incidents extends DurableObject<Bindings> {
                 await store.setAlarm(Math.max(now + 2000, state.next ?? 0));
         });
     }
-    /** Expose only a yes/no answer to the external watchdog. */
+    /** Whether all is well. The watchdog outside Cloudflare gets no more than this. */
     async healthy(): Promise<boolean> {
         return fresh(await this.ctx.storage.get<Counters>("counters"), Date.now());
     }
+    /** Sends what is waiting, when Cloudflare wakes this up. */
     override alarm(): Promise<void> {
         return this.change(() => this.send());
     }
+    /** Writes the alerts to the log, a batch at a time and at most one batch a minute. */
     private async send(): Promise<void> {
         const store = this.ctx.storage;
         const state = await store.get<Counters>("counters");
@@ -89,11 +104,15 @@ export class Incidents extends DurableObject<Bindings> {
     }
 }
 
+/** The one object that holds the counters. */
 function counter(env: Bindings) {
     return env.INCIDENTS.getByName("production");
 }
 
-/** Fetch only public files on our own domain. Never follow a redirect or sign in. */
+/**
+ * Fetches the home page. Only public files on our own domain are ever fetched, without following a redirect or signing
+ * in.
+ */
 const home = () => fetch(origin + "/", { redirect: "manual", signal: AbortSignal.timeout(15000) });
 
 /** The build that the site serves now. */

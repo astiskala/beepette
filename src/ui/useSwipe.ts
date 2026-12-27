@@ -1,12 +1,15 @@
+/** @file Lets rows be pulled aside with a finger. */
+
 import { useRef, type PointerEvent } from "react";
 import { buzz } from "./touch.ts";
 
-/** A finger that moved less than this may still want to tap, press or scroll. */
+/** A finger that moved fewer pixels than this may still want to tap, press or scroll. */
 const SLACK = 10;
-/** How far something has to be pulled before letting go does anything. */
+/** How many pixels something has to be pulled before letting go does anything. */
 const REACH = 72;
-/** Phones use a swipe from the edge of the screen to go back. */
+/** How many pixels at the sides of the screen to leave alone. Phones use a swipe from there to go back. */
 const EDGE = 24;
+/** How long a row takes to glide back, in milliseconds. */
 const SETTLE = 200;
 
 /** What a swipe each way does. */
@@ -15,6 +18,7 @@ export interface Ways {
     right?: () => void;
 }
 
+/** A row under a finger, and where that finger went down. */
 interface Pull {
     id: number;
     x: number;

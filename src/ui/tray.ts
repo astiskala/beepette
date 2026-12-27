@@ -1,3 +1,5 @@
+/** @file The files that wait in the composer until they are sent. */
+
 import { attach } from "./files.ts";
 import { omit, useUi, type Attached } from "./state.ts";
 import { focusComposer, say } from "./notice.ts";

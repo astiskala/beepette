@@ -3,6 +3,7 @@ import { QUICK, toned } from "../domain/emoji.ts";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
 
+/** An emoji as the data package describes it. */
 interface Emoji {
     unicode: string;
     label: string;
@@ -11,16 +12,21 @@ interface Emoji {
     skins?: { unicode: string }[];
 }
 
+/** How many emoji are in a row, which the arrow keys up and down skip. */
 const COLUMNS = 8;
+/** The most emoji to show at once. A search finds the others. */
 const MOST = 160;
+/** The list of emoji, once someone has looked for one. */
 let loaded: Promise<Emoji[]> | undefined;
-/** The list is loaded the first time someone looks for an emoji. */
+/** Loads every emoji, in the usual order. That happens the first time someone looks for one. */
 const loadAll = () =>
     (loaded ??= import("emojibase-data/en/compact.json").then((m) =>
         (m.default as Emoji[]).filter((e) => e.order !== undefined).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
     ));
 
-/** `only` limits the choice to what the network accepts. `verb` says what a pick does. */
+/**
+ * A grid to find and pick an emoji. `only` limits the choice to what the network accepts. `verb` says what a pick does.
+ */
 export function EmojiPicker({
     only,
     verb = "React with",

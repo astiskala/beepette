@@ -1,3 +1,5 @@
+/** @file What the person set in Beeper beside the chats themselves: labels and reminders. Beepette only reads them. */
+
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { labelIn, mergedMembers, obj, reminderIn, str } from "../beeper/formats.ts";
@@ -5,8 +7,12 @@ import type { Label, Reminder } from "../domain/types.ts";
 import { loadOlder } from "./history.ts";
 import { createdAt, stateOf } from "./rooms.ts";
 
-/** Enough for hundreds of reminders. Dismissed ones are only gaps, but they take up room in a page. */
+/**
+ * How many pages one round reads. Enough for hundreds of reminders. Dismissed ones are only gaps, but they take up room
+ * in a page.
+ */
 const PAGES = 5;
+/** How many events to ask for at a time. */
 const PAGE = 100;
 
 /** The event that made a room. */

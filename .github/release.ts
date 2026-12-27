@@ -1,8 +1,13 @@
+/** @file Works out the version of a release from its commits. Run by itself, it prints that version. */
+
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import semver from "semver";
 
-/** Use the strongest change since the last production tag, including skipped builds. */
+/**
+ * The version after `base`. The strongest change in these commit messages decides, so that builds that were skipped
+ * count too.
+ */
 export function nextVersion(base: string, messages: string[]): string {
     if (!messages.length) return base;
     const breaking = /^(?:[\w-]+(?:\([^)]+\))?!:|BREAKING[ -]CHANGE:)/m;
@@ -17,7 +22,10 @@ export function nextVersion(base: string, messages: string[]): string {
     return next;
 }
 
-/** Ignore prereleases and tags on unrelated branches. A rerun of the tagged revision keeps its version. */
+/**
+ * The version for the current commit, counted from the last release before it. It ignores prereleases and tags on
+ * unrelated branches. A rerun of the tagged revision keeps its version.
+ */
 export function release(git: (...args: string[]) => string): string {
     const tags = git("tag", "--merged", "HEAD", "--list", "v*")
         .split("\n")

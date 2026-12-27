@@ -14,7 +14,7 @@ import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
 import { useAlerts } from "./useAlerts.ts";
 
-/** A file dropped where nothing takes it would replace Beepette in the tab. */
+/** Ignores files dropped where nothing takes them. The browser would open them in place of Beepette. */
 function useNoStrayDrop(): void {
     useEffect(() => {
         const refuse = (e: DragEvent) => {

@@ -1,7 +1,15 @@
+/**
+ * @file Checks the live site from outside Cloudflare. Run by itself, it goes through both checks here and fails if
+ * either does.
+ */
+
 import { chromium } from "@playwright/test";
 import { origin, releaseOf } from "./events.ts";
 
-/** Use a fresh, signed-out browser. Exercise only the invented inbox and never print browser data. */
+/**
+ * Opens the demo on the live site and sends a message in it. The browser is new and signed out, and only the invented
+ * inbox is used. A failure names the step, and never prints what the browser held.
+ */
 export async function smoke(): Promise<void> {
     const browser = await chromium.launch({ channel: "chrome" });
     let step = "loading the demo";
@@ -34,7 +42,10 @@ export async function smoke(): Promise<void> {
     }
 }
 
-/** Check outside Cloudflare so a stopped schedule cannot silently disable outage detection. */
+/**
+ * Checks that the monitor's own schedule still runs. This has to happen outside Cloudflare, or a schedule that stopped
+ * would end the detection of outages without a word.
+ */
 export async function heartbeat(request: (url: string, init: RequestInit) => Promise<Response> = fetch): Promise<void> {
     const response = await request(origin + "/_reports/health", {
         redirect: "manual",

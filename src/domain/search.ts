@@ -1,3 +1,7 @@
+/**
+ * @file Search over the messages that this browser has read. It is held in memory, and saved by whoever owns the index.
+ */
+
 import { fold } from "./text.ts";
 
 /** One message as search keeps it. */
@@ -26,10 +30,12 @@ export interface Edit {
     edit: string;
 }
 
+/** An entry together with its words as `fold` makes them, so that they are only folded once. */
 interface Kept extends Entry {
     folded: string;
 }
 
+/** The most messages that one search returns. */
 const MOST = 100;
 /** The words to look for, without differences in case or accents. */
 const wordsOf = (query: string) => fold(query).split(/\s+/).filter(Boolean);
@@ -52,7 +58,10 @@ export class SearchIndex {
     private order: Kept[] | undefined;
     private gone: Set<string> | undefined = new Set();
 
-    /** Returns whether anything changed. An older version never replaces a newer one. */
+    /**
+     * Adds a message, or its newer version. Returns whether anything changed. An older version never replaces a newer
+     * one.
+     */
     put(given: Entry): boolean {
         const e = this.newest(given);
         let chat = this.chats.get(e.chatId);
@@ -76,7 +85,7 @@ export class SearchIndex {
         return old?.edit && old.edit.at > at ? { ...e, text: old.text, edit: old.edit } : e;
     }
 
-    /** Returns whether anything changed. */
+    /** Gives a message new words, or keeps them until it is read. Returns whether anything changed. */
     edit(x: Edit): boolean {
         if (this.isGone(x.chatId, x.id) || this.isGone(x.chatId, x.edit)) return false;
         const old = this.chats.get(x.chatId)?.get(x.id);
@@ -105,7 +114,10 @@ export class SearchIndex {
         return from ? this.drop(chatId, from.id) : changed;
     }
 
-    /** Takes the words of edits that wait for this message with it. */
+    /**
+     * Removes a message and the edits that wait for it, or takes back an edit if the id is that of one. Returns whether
+     * anything changed.
+     */
     remove(chatId: string, id: string): boolean {
         let changed = this.takeBack(chatId, id);
         for (const [key, x] of this.edits)
@@ -198,7 +210,7 @@ export class SearchIndex {
     }
 }
 
-/** An edit read again brings back the words that weren't saved. */
+/** Whether an edit is newer than the words kept now. The same edit read again brings back words that weren't saved. */
 const isNewer = (x: Edit, at: number, text: string) => x.at > at || (x.at === at && !text && !!x.text);
 
 /** Names a message together with who wrote it, since only the writer can edit it. */
@@ -247,7 +259,9 @@ function matches(text: string, query: string): [number, number][] {
     return joined;
 }
 
+/** How many characters to show before the first match. */
 const BEFORE = 30;
+/** How many characters of a message to show in all. */
 const LENGTH = 200;
 
 /** A piece of a text, and whether it matches what was searched for. */

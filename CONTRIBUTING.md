@@ -18,7 +18,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how messages a
 ## Checks
 
 ```sh
-npm run check           # formatting, types, lint, module boundaries, unused code, docs and unit tests
+npm run check           # formatting, types, lint, module boundaries, unused code, docs, comments and unit tests
 npm run test:browser    # the built demo in Chrome, with accessibility checks
 npm run test:matrix     # sending, sync and encryption against a local Matrix server
 ```
@@ -40,11 +40,13 @@ Chrome tests use your installed Chrome; set `CHROME_PATH` for another copy. For 
 ## Code
 
 - Add a test for each rule you add or fix.
-- Files that Node runs itself, in `monitor`, `.github` and two in `tests`, are TypeScript without a build step, so they can't use syntax that needs compiling, such as enums.
+- Files that Node runs itself, in `monitor`, `.github` and three in `tests`, are TypeScript without a build step, so they can't use syntax that needs compiling, such as enums.
 - Fix the design rather than disabling a boundary or lint rule. If an exception is right, give the reason after `--` in the comment that makes it; lint asks for one.
 - Keep functions small and types strict. Interface text uses plain words and sentence case.
 - Prefer a maintained library over new code when it does the whole job.
-- Lint asks for a `/** */` comment on functions, classes and shared types. Use it for purpose, contract and constraints, not for what the name or code already says. Inside a function, comment only on reasons the code can't show.
+- Lint asks for a `/** */` comment on functions, classes, types and exports, and `npm run docs` on constants that hold a bare number or a pattern. Say the purpose first, then the contract and constraints, with the unit of a number. Leave out what the name or code already says. Inside a function, comment only on reasons the code can't show.
+- A file that exports several things, or none, begins with `/** @file */` and what its parts are together.
+- Put names from the code in backticks. `npm run docs` fails if such a name, or a file or heading that a comment points to, no longer exists. It can't tell whether a comment is true, so read those around each change.
 
 ## Beeper formats and requests
 

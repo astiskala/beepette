@@ -4,7 +4,7 @@ import type { Message } from "../domain/types.ts";
 import { Modal } from "./Modal.tsx";
 import { useUi } from "./state.ts";
 
-/** A group can have thousands of members. */
+/** The most names to show in a list. A group can have thousands of members. */
 const MOST = 500;
 
 /** A titled list of names, such as who has read a message. */

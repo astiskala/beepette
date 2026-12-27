@@ -1,6 +1,12 @@
+/**
+ * @file Decides which chat and account a message goes to. A wrong answer sends it to the wrong place, so anything
+ * uncertain is left to the person. The rules are under "Message integrity" in docs/architecture.md.
+ */
+
 import type { Conversation } from "./inbox.ts";
 import type { Chat } from "./types.ts";
 
+/** What settled where a message goes. */
 type Because = "only chat" | "reply" | "your choice" | "latest" | "default";
 
 /** The one chat that a message will go to and why it was chosen, or the reason that nothing can be sent. */

@@ -1,3 +1,5 @@
+/** @file Checks the documents: their links, and the files, commands, fields and headers they name. */
+
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -87,14 +89,6 @@ test("docs/protocol.md lists every Beeper and unstable Matrix field the code use
     assert.ok(used.length > 0);
     assert.deepEqual(
         [...new Set(used)].filter((name) => !listed.has(name)),
-        [],
-    );
-});
-
-test("comments in the code name documents that exist", () => {
-    const named = code.flatMap((f) => readFileSync(f, "utf8").match(/\bdocs\/[\w./-]+/g) ?? []);
-    assert.deepEqual(
-        named.filter((path) => !exists(path.replace(/\.$/, ""))),
         [],
     );
 });

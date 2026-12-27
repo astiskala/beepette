@@ -1,3 +1,5 @@
+/** @file Draws the pictures and makes the sounds of the demo, so that it needs no files. */
+
 /** A drawn landscape, so the demo needs no photo of a real place. */
 export async function drawing(): Promise<Blob> {
     const canvas = new OffscreenCanvas(1200, 800);

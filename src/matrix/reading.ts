@@ -1,3 +1,5 @@
+/** @file Puts together what the list shows of one chat, from its room and from what this browser still holds. */
+
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { isArchived, isMuted, num, routeOf, type BridgeRecord } from "../beeper/formats.ts";

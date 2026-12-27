@@ -1,3 +1,5 @@
+/** @file Describes messages in a line of plain words, for the chat list, notifications, replies and search. */
+
 import { openText } from "./rich.ts";
 import type { Body, Media, Message } from "./types.ts";
 
@@ -68,6 +70,7 @@ export function previewOf(m: Message, group: boolean): string {
 /** The part of a name before the first space. */
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
+/** What to call a message without words of its own, after "reacted to". */
 const THINGS: Partial<Record<Body["kind"], string>> = {
     image: "a photo",
     video: "a video",
@@ -79,7 +82,9 @@ const THINGS: Partial<Record<Body["kind"], string>> = {
     location: "a location",
 };
 
-/** `to` is missing when the message isn't loaded. */
+/**
+ * Describes a reaction in a line, such as "Dana reacted 👍 to a photo". `to` is missing when the message isn't loaded.
+ */
 export function reactionText(who: string, emoji: string, to: Message | undefined): string {
     const words = to?.body.kind === "text" ? `“${bodyText(to.body)}”` : to && THINGS[to.body.kind];
     return `${firstName(who)} reacted ${emoji}${words ? ` to ${words}` : ""}`;

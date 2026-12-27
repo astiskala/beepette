@@ -13,13 +13,17 @@ import { useTask } from "./useTask.ts";
 import { rowId } from "./useTarget.ts";
 import { wordsOf } from "./notice.ts";
 
-/** Waits for a pause in typing. */
+/** How long a pause in typing has to be before a search starts, in milliseconds. */
 const PAUSE = 80;
 const whole = new Intl.NumberFormat();
 
+/** What came of a search: the messages, or why it failed. */
 type Answer = { found: Found; error?: undefined } | { error: string; found?: undefined };
 
-/** Asks again when the words, the chats or `round` change. An answer that comes too late is dropped. */
+/**
+ * Searches the messages. Undefined until there is an answer. It asks again when the words, the chats or `round` change,
+ * and drops an answer that comes too late.
+ */
 function useAnswer(query: string, chatIds: string | undefined, round: number): Answer | undefined {
     const source = useSource();
     const request = useMemo(() => ({ query, chatIds, round }), [query, chatIds, round]);

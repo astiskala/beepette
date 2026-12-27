@@ -1,3 +1,5 @@
+/** @file Invented people and messages, and what the demo makes chats from. Nothing here comes from a real account. */
+
 import { hueOf } from "../domain/text.ts";
 import type {
     Account,
@@ -10,8 +12,7 @@ import type {
     Reminder,
 } from "../domain/types.ts";
 
-/** Invented people and messages. Nothing here comes from a real account. */
-
+/** The networks of the demo. */
 export const NETWORKS: Network[] = [
     { id: "whatsapp", name: "WhatsApp", short: "Wa", hue: 150 },
     { id: "signal", name: "Signal", short: "Si", hue: 262 },
@@ -22,12 +23,15 @@ export const NETWORKS: Network[] = [
     { id: "linkedin", name: "LinkedIn", short: "Li", hue: 245 },
     { id: "discord", name: "Discord", short: "Di", hue: 280 },
 ];
+/** One account on each network, and a second on WhatsApp to tell apart. */
 export const ACCOUNTS: Account[] = [
     ...NETWORKS.map((n) => ({ id: `${n.id}-1`, networkId: n.id, label: n.id === "whatsapp" ? "Personal" : n.name })),
     { id: "whatsapp-2", networkId: "whatsapp", label: "Work" },
 ];
 
+/** Takes every type of file, with a caption. */
 const any: FileRule = { types: ["*/*"], caption: true };
+/** What a network takes that allows nearly everything. */
 const files = {
     image: any,
     sticker: { types: ["image/png", "image/webp"], caption: false },
@@ -36,6 +40,7 @@ const files = {
     voice: any,
     file: any,
 };
+/** A network that allows everything the app can do. */
 export const FULL: Capabilities = {
     reply: true,
     react: true,
@@ -49,6 +54,7 @@ export const FULL: Capabilities = {
     deleteChat: true,
     formatting: ["b", "i", "s", "spoiler", "code", "pre", "quote", "ul", "ol", "a", "mention"],
 };
+/** A network with few features, to show what the app then leaves out. */
 export const BASIC: Capabilities = {
     reply: false,
     react: true,
@@ -66,13 +72,14 @@ export const CARD = [
     "END:VCARD",
 ].join("\r\n");
 
-/** `at` runs from 0 up to, but not including, 1. */
+/** Picks an item from a list by a number from 0 up to, but not including, 1. */
 export function pick<T>(list: readonly T[], at: number): T {
     const item = list[Math.floor(at * list.length)];
     if (item === undefined) throw new Error("Nothing to pick from");
     return item;
 }
 
+/** First names for people in the archive. */
 export const FIRST = [
     "Amara",
     "Bastien",
@@ -101,6 +108,7 @@ export const FIRST = [
     "Yusuf",
     "Zofia",
 ];
+/** Last names for people in the archive. */
 export const LAST = [
     "Okafor",
     "Lindqvist",
@@ -115,6 +123,7 @@ export const LAST = [
     "Mensah",
     "Rao",
 ];
+/** Messages to fill a history with. */
 export const LINES = [
     "Can you send me the address again?",
     "Running ten minutes late, sorry",
@@ -143,11 +152,16 @@ export function random(seed: number): () => number {
     };
 }
 
+/** A minute in milliseconds. */
 export const MIN = 60_000;
+/** An hour in milliseconds. */
 export const HOUR = 60 * MIN;
+/** A day in milliseconds. */
 export const DAY = 24 * HOUR;
+/** How many messages load at a time. */
 export const PAGE = 40;
 
+/** The id of the person using the demo. */
 export const ME = "me";
 /** Makes the members of a chat from their names, with the person themself first. */
 export const people = (...names: string[]): Participant[] => [

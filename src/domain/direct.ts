@@ -1,3 +1,5 @@
+/** @file Finds people across the chats of one account, to write to them directly or add them to a group. */
+
 import type { Chat, Participant } from "./types.ts";
 
 /** The account a chat goes through. Undefined when that isn't certain. */

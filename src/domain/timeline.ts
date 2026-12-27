@@ -1,5 +1,11 @@
+/**
+ * @file Puts the messages of a conversation in order, also when they come from several merged chats, and works out what
+ * to draw around them.
+ */
+
 import type { Message } from "./types.ts";
 
+/** A message, and where it belongs between those of other chats. */
 interface Placed {
     message: Message;
     /** Its time, or that of a message before it with a faster clock. */
@@ -51,6 +57,7 @@ export interface TimelineRow {
     networkChanged: boolean;
 }
 
+/** Messages further apart than this, in milliseconds, don't form one run. */
 const RUN_GAP = 5 * 60_000;
 /** The calendar day of a moment, in the person's time zone. */
 const dayOf = (at: number) => new Date(at).toDateString();

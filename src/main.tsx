@@ -1,3 +1,8 @@
+/**
+ * @file Starts the page: the demo if the address asks for it, and otherwise the app with the person's account. Each
+ * loads only its own code.
+ */
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./ui/app.css";

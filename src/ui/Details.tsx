@@ -42,7 +42,10 @@ function FromBeeper({ c }: { c: Conversation }) {
 /** Closes the details. */
 const close = () => useUi.getState().set({ details: false });
 
-/** Safari doesn't focus a button that is clicked, so the browser may have nowhere to go back to. */
+/**
+ * Closes the details that lie on top of the chat, and focuses their button. Safari doesn't focus a button that is
+ * clicked, so the browser may have nowhere to go back to.
+ */
 function closeSheet(): void {
     close();
     requestAnimationFrame(() => {
@@ -50,7 +53,7 @@ function closeSheet(): void {
     });
 }
 
-/** Beside the chat, or on top of it. On top, nothing underneath can be typed in or changed. */
+/** The details of a chat: beside it, or on top of it. On top, nothing underneath can be typed in or changed. */
 export function Details({ c }: { c: Conversation }) {
     const { beside } = useLayout();
     if (beside)
@@ -112,6 +115,7 @@ function Heading({ c, onAction }: { c: Conversation; onAction: (() => void) | un
     );
 }
 
+/** How many members show before the person asks for the others. */
 const FEW = 8;
 
 /** The members of a chat. Long lists start out short. */

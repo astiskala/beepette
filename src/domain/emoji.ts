@@ -1,3 +1,5 @@
+/** @file Skin tones, and the different ways in which apps write the same emoji. */
+
 /** The emoji offered first for a reaction. */
 export const QUICK = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
@@ -6,6 +8,7 @@ export const TONES = ["🏻", "🏼", "🏽", "🏾", "🏿"] as const;
 /** The person's skin tone, or nothing for plain yellow. */
 export type Tone = "" | (typeof TONES)[number];
 
+/** Every skin tone in an emoji. One that shows several people can hold more than one. */
 const ANY = /\p{Emoji_Modifier}/gu;
 /** Whether everyone in an emoji has this tone. */
 const isAll = (emoji: string, tone: Tone): boolean => {

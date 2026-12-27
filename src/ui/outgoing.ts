@@ -1,3 +1,5 @@
+/** @file Turns what is in the composer into messages to send, and says beforehand what will arrive differently. */
+
 import type { Fit } from "../domain/allowed.ts";
 import { parseMarkers } from "../domain/rich.ts";
 import type { Chat, Message, Person, Rich, RichTag } from "../domain/types.ts";
@@ -14,7 +16,10 @@ export interface Ready {
     people: Person[];
 }
 
-/** Without markers only the mentions count, since the person picked those. */
+/**
+ * The formatting to look for in what is written. Without markers only the mentions count, since the person picked
+ * those.
+ */
 const allowed = (chat: Chat, markers: boolean): RichTag[] =>
     (chat.capabilities.formatting ?? []).filter((t) => markers || t === "mention");
 
@@ -54,6 +59,7 @@ export function draftsFor({ chat, text, reply, edits, files, people }: Ready, ma
 export const invitation = (files: Ready["files"]): string =>
     !files.length ? "Write a message" : takesCaption(files) ? "Add a caption" : "Write a message to go after the files";
 
+/** The formatting that markers can make. */
 const MARKED: RichTag[] = ["b", "i", "s", "spoiler", "code", "pre", "quote", "ul", "ol", "a"];
 /** Every kind of formatting that a text uses. */
 const tagsIn = (rich: Rich[]): RichTag[] =>

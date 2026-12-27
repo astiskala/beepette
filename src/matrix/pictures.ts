@@ -1,19 +1,27 @@
+/** @file Pictures of people and chats, made small and kept encrypted. */
+
 import type { MatrixClient } from "matrix-js-sdk";
 import { download } from "./media.ts";
 
 /** Where pictures are kept between visits. */
 export interface PictureStore {
+    /** Resolves with a picture kept before, or nothing. */
     read(name: string): Promise<ArrayBuffer | undefined>;
+    /** Keeps a picture under this name. */
     write(name: string, picture: Blob): Promise<void>;
 }
 
+/** Keeps nothing. For tests. */
 const NOWHERE: PictureStore = { read: () => Promise.resolve(undefined), write: () => Promise.resolve() };
-/** Enough for the largest place it shows, on a sharp screen. */
+/** The width and height of a kept picture in pixels. Enough for the largest place it shows, on a sharp screen. */
 const SIZE = 128;
-/** Far more than any picture of a person needs. */
+/** The largest picture to download, in bytes. Far more than any picture of a person needs. */
 const BIGGEST = 15e6;
 
-/** Beeper's server only has the full size, up to a megabyte. Drawing it again also leaves out anything that isn't a picture. */
+/**
+ * Cuts a picture to a square and makes it small. Beeper's server only has the full size, up to a megabyte. Drawing it
+ * again also leaves out anything that isn't a picture.
+ */
 async function shrink(picture: Blob): Promise<Blob> {
     const full = await createImageBitmap(picture);
     const side = Math.min(full.width, full.height);
@@ -26,7 +34,7 @@ async function shrink(picture: Blob): Promise<Blob> {
     return canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
 }
 
-/** Record names are not encrypted, so they don't say whose picture it is. */
+/** The name a picture is kept under. Record names are not encrypted, so they don't say whose picture it is. */
 async function nameFor(address: string): Promise<string> {
     const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(address)));
     return Array.from(sum, (b) => b.toString(16).padStart(2, "0")).join("");

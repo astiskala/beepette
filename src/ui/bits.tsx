@@ -1,3 +1,5 @@
+/** @file Small pictures that many parts of the page use: faces, and the badges of networks and labels. */
+
 import { Tag } from "lucide-react";
 import type { CSSProperties } from "react";
 import { membersShown, type Conversation } from "../domain/inbox.ts";
@@ -7,10 +9,13 @@ import { useInbox } from "./data.ts";
 import { usePicture } from "./pictures.ts";
 import { protocolLogo } from "./protocol-logos.ts";
 
-/** Passes a color's hue on to the styles. */
+/** Passes the hue of a colour on to the styles. */
 const hue = (h: number) => ({ "--h": h }) as CSSProperties;
 
-/** A network's short name on its color. Without a network it shows a question mark. */
+/**
+ * The logo of a network, or its short name on its colour if there is no logo. Without a network it shows a question
+ * mark.
+ */
 export function NetworkBadge({
     network,
     size = 16,
@@ -36,7 +41,7 @@ export function NetworkBadge({
 /** Beeper's label colours, as hues in the same order. */
 const LABEL_HUES = [285, 300, 330, 10, 25, 45, 95, 125, 145, 180, 235, 265];
 
-/** A tag in a label's color. */
+/** A tag in the colour of a label. */
 export function LabelBadge({ label, size }: { label: Label; size: number }) {
     return (
         <span
@@ -52,6 +57,7 @@ export function LabelBadge({ label, size }: { label: Label; size: number }) {
 /** The first letters of a name's first two words, for people without a picture. */
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(firstLetter).join("");
 
+/** Whose face to show, and how large in pixels. */
 interface FaceProps {
     name: string;
     picture?: string | undefined;
@@ -59,7 +65,10 @@ interface FaceProps {
     square?: boolean;
 }
 
-/** Takes no clicks itself: a browser drops a click when what was pressed is gone, as the initials are once a picture loads. */
+/**
+ * The picture of a person or a chat, or its initials. It takes no clicks itself: a browser drops a click when what was
+ * pressed is gone, as the initials are once a picture loads.
+ */
 export function Face({ name, picture, size, square = false }: FaceProps) {
     const url = usePicture(picture);
     const shape = square ? "rounded-[30%]" : "rounded-full";

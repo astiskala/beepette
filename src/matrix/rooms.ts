@@ -1,3 +1,8 @@
+/**
+ * @file Reads what the library holds about rooms: which are chats, on which network and account they are, who is in
+ * them, and what may be done there. Nothing here keeps state.
+ */
+
 import { capabilitiesFrom } from "../beeper/features.ts";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room, RoomMember } from "matrix-js-sdk";
@@ -32,7 +37,7 @@ import type {
 } from "../domain/types.ts";
 import { raw } from "./rawClient.ts";
 
-/** Reads what the library holds about rooms. Nothing here keeps state. */
+/** The state events of one type in a room, as they are now. */
 export const stateOf = (room: Room, type: string): MatrixEvent[] =>
     room.getLiveTimeline().getState(sdk.EventTimeline.FORWARDS)?.getStateEvents(type) ?? [];
 /** The content of the event that made a room. */
@@ -57,7 +62,10 @@ export function isConversationRoom(room: Room, me: string): boolean {
     );
 }
 
-/** The library adds an address to a name that two people share, which means nothing to a person. Other people choose these names. */
+/**
+ * The name of a room. The library adds an address to a name that two people share, which means nothing to a person.
+ * Other people choose these names.
+ */
 export const nameOf = (room: Room): string =>
     stateOf(room, "m.room.name")[0]?.getContent().name ? room.name : room.name.replace(/ \(@[^\s():]+:[^\s()]+\)/g, "");
 
@@ -67,7 +75,10 @@ const flagsOf = (client: MatrixClient): Json | undefined =>
 /** How many merged chats the person's plan includes. The lowest number if that can't be read. */
 export const mergeLimitOf = (client: MatrixClient): number => mergeLimit(flagsOf(client));
 
-/** Beeper keeps the oldest merged chats when there are more than the plan allows, and shows the others' chats apart. */
+/**
+ * The merged chats to show. Beeper keeps the oldest when there are more than the plan allows, and shows the others'
+ * chats apart.
+ */
 export const mergedChats = (client: MatrixClient): MergedChat[] => allMerged(client).slice(0, mergeLimitOf(client));
 
 /** Every merged chat that the person made and is still in. */
@@ -102,7 +113,7 @@ const isFamiliar = (room: Room): boolean =>
         room.myUserId,
     );
 
-/** Whether a room stands for several merged chats. */
+/** Whether a room is a merged chat, which holds other chats and no messages. */
 export const isMerged = (room: Room): boolean => roomKind(createOf(room)) === "merged";
 
 /** Whether a room was made by the person, or by someone trusted to act for them. */
@@ -118,7 +129,10 @@ export const membersOf = (room: Room): string[] =>
           )
         : [];
 
-/** Only Beeper's own server hosts bridges. Without this, whoever made a room could pass for one, or group chats. */
+/**
+ * Whether an event was sent by the person or by Beeper's own server, the only one that hosts bridges. Without this,
+ * whoever made a room could pass for one, or group chats.
+ */
 const isTrusted = (e: MatrixEvent, me: string): boolean =>
     e.getSender() === me || e.getSender()?.endsWith(":beeper.local") === true;
 
@@ -136,7 +150,10 @@ export interface Place {
     login: string | null;
 }
 
-/** Read afresh each time, since a message that goes to the wrong place can't be called back. */
+/**
+ * Where a message to this chat would go. Undefined when that isn't certain. Read afresh each time, since a message that
+ * goes to the wrong place can't be called back.
+ */
 export function placeOf(room: Room): Place | undefined {
     const records = bridgesOf(room);
     const route = routeOf(records);
@@ -151,7 +168,7 @@ export const samePlace = (a: Partial<Place> | undefined, b: Partial<Place> | und
 const pictureIn = (address: unknown): string | undefined =>
     typeof address === "string" && address.startsWith("mxc://") ? address : undefined;
 
-/** Bridges give most direct chats no picture of their own, only the person in them. */
+/** The picture of a chat. Bridges give most direct chats none of their own, only the person in them. */
 export function pictureOf(room: Room, name: string, group: boolean, participants: Participant[]): string | undefined {
     const own = pictureIn(stateOf(room, "m.room.avatar")[0]?.getContent().url);
     const bridge = stateOf(room, "m.bridge")
@@ -203,11 +220,11 @@ function chatOf(r: sdk.IPushRule): string | undefined {
     return typeof only.pattern === "string" ? only.pattern : undefined;
 }
 
-/** Other apps can mute a chat with a general rule. It outranks the chat's own, and Beepette leaves it alone. */
+/** Whether another app muted a chat with a general rule. It outranks the chat's own, and Beepette leaves it alone. */
 export const mutedByOverride = (client: MatrixClient, chatId: string): boolean =>
     (client.pushRules?.global.override ?? []).some((r) => isQuiet(r) && chatOf(r) === chatId);
 
-/** A chat is muted by a push rule for that chat whose actions don't notify. */
+/** The chats that a push rule keeps quiet: one for that chat whose actions don't notify. */
 export function mutedRooms(client: MatrixClient): Set<string> {
     const { room = [], override = [] } = client.pushRules?.global ?? {};
     return new Set([
@@ -216,7 +233,10 @@ export function mutedRooms(client: MatrixClient): Set<string> {
     ]);
 }
 
-/** A phone number says which account it is. Other ids mean nothing to a person. */
+/**
+ * What to call one of several accounts on a network. A phone number says which it is. Other ids mean nothing to a
+ * person.
+ */
 const accountLabel = (login: string, i: number): string =>
     /^\+?\d{7,15}$/.test(login) ? `+${login.replace("+", "")}` : `account ${i + 1}`;
 
@@ -233,7 +253,10 @@ function accountsOn(network: Network, logins: Set<string>, shared: boolean): Acc
     ];
 }
 
-/** Lists networks by number of chats, so the rail starts with the busiest. */
+/**
+ * Works out the networks and accounts behind these chats, and names the account in each chat's route. Networks come by
+ * number of chats, so the rail starts with the busiest.
+ */
 export function directory(all: { chat: Chat; bridges: BridgeRecord[] }[]): {
     chats: Chat[];
     networks: Network[];
@@ -296,7 +319,10 @@ export function snoozeOf(room: Room): { snoozedUntil?: number } {
     return until !== undefined && until > Date.now() ? { snoozedUntil: until } : {};
 }
 
-/** `m.marked_unread`, or the name it had before it was standard. */
+/**
+ * Whether a chat was marked as unread by hand, and when. Reads `m.marked_unread`, or the name it had before it was
+ * standard.
+ */
 export function markedUnread(room: Room): { unread: boolean; at: number | undefined } {
     const type = room.getAccountData("m.marked_unread") ? "m.marked_unread" : "com.famedly.marked_unread";
     const content = roomData(room, type);
@@ -319,7 +345,10 @@ function rightsIn(room: Room, group: GroupRules): GroupRules {
     return Object.fromEntries(Object.entries(group).filter(([rule]) => may[rule as keyof GroupRules]));
 }
 
-/** The bridge describes what the network allows, under the same key as its `m.bridge` record. Nobody else's word counts. */
+/**
+ * What the network and the person's rights allow in a chat. The bridge describes it, under the same key as its
+ * `m.bridge` record. Nobody else's word counts.
+ */
 export function capabilitiesOf(room: Room): Capabilities {
     const newest = (events: MatrixEvent[]) =>
         events

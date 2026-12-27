@@ -1,8 +1,12 @@
+/**
+ * @file Runs the built app against a real Matrix server on this machine. The first run installs Synapse, which takes a
+ * minute.
+ */
+
 import { defineConfig } from "@playwright/test";
 import base from "./playwright.config.ts";
 import { APP, LANES, matrixServers } from "./tests/servers.ts";
 
-/** Runs the built app against a real Matrix server on this machine. The first run installs Synapse, which takes a minute. */
 export default defineConfig({
     ...base,
     testIgnore: [],

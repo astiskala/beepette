@@ -1,11 +1,19 @@
+/** @file Records voice messages, and turns them into the form that networks take. */
+
 import type { Attached } from "./state.ts";
 
+/** Samples per second. */
 const RATE = 48_000;
+/** The most bars in a waveform. */
 const BARS = 64;
 /** Bits per second. Plenty for a voice. */
 const BITRATE = 32_000;
-/** Bounds the wait for the recorder to stop, without limiting the later encoding of a long clip. */
+/**
+ * How long to wait for the recorder to stop, in milliseconds. The encoding of a long clip comes later and may take
+ * longer.
+ */
 const STOP_WAIT = 15_000;
+/** The type of file that a voice message is. */
 export const VOICE_TYPE = "audio/ogg; codecs=opus";
 
 /** Whether this browser can record a voice message in the form that networks take. */
@@ -17,6 +25,7 @@ export interface Recording {
     ended: Promise<boolean>;
     /** Returns undefined if nothing was heard. */
     stop: () => Promise<Attached | undefined>;
+    /** Turns the microphone off and drops what was recorded. */
     cancel: () => void;
 }
 

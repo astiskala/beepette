@@ -1,9 +1,17 @@
+/**
+ * @file What the other people in a chat are doing: who is typing, and who has read what. Bridges report it the way any
+ * Matrix app would.
+ */
+
 import type { Room } from "matrix-js-sdk";
 import { roleOf } from "../beeper/formats.ts";
 import type { Message } from "../domain/types.ts";
 import { bridgesOf } from "./rooms.ts";
 
-/** What the other people in a chat are doing. Bridges report it the way any Matrix app would. */
+/**
+ * Gives a way to name people in this chat. It gives nothing for the person themself, for bots, and for anyone the chat
+ * doesn't know.
+ */
 function nameOther(room: Room, me: string): (userId: string) => string[] {
     const bots = bridgesOf(room).flatMap((b) => b.bot ?? []);
     return (userId) => {
@@ -19,7 +27,10 @@ export function typingIn(room: Room, me: string): string[] {
     return room.getMembers().flatMap((m) => (m.typing ? nameOf(m.userId) : []));
 }
 
-/** Someone who has read a message has seen everything above it, so this goes from the newest up. */
+/**
+ * Adds to the person's own messages who has read them. Someone who has read a message has seen everything above it, so
+ * this goes from the newest up.
+ */
 export function withReaders(room: Room, messages: Message[], me: string): Message[] {
     const nameOf = nameOther(room, me);
     const seen = new Map<string, string[]>();

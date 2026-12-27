@@ -123,9 +123,10 @@ export default defineConfig(
         },
     },
     {
-        // Every function, method, class and shared shape says what it is for, in words its name doesn't already say.
-        files: ["src/**/*.{ts,tsx}"],
-        ignores: ["src/**/*.test.ts"],
+        // Every function, method, class and shape says what it is for, in words its name doesn't already say. So does
+        // everything a file exports. tests/comments.ts checks what these rules can't.
+        files: ["**/*.{ts,tsx}"],
+        ignores: ["**/*.test.ts", "**/*.spec.ts", "**/*.d.ts"],
         plugins: { jsdoc },
         settings: { jsdoc: { mode: "typescript" } },
         rules: {
@@ -136,14 +137,16 @@ export default defineConfig(
                     contexts: [
                         ":matches(Program, ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > ArrowFunctionExpression",
                         "PropertyDefinition > ArrowFunctionExpression",
-                        "ExportNamedDeclaration > TSInterfaceDeclaration",
-                        "ExportNamedDeclaration > TSTypeAliasDeclaration",
+                        ":matches(Program, ExportNamedDeclaration) > TSInterfaceDeclaration",
+                        ":matches(Program, ExportNamedDeclaration) > TSTypeAliasDeclaration",
+                        "TSInterfaceBody > TSMethodSignature",
+                        "ExportNamedDeclaration > VariableDeclaration:not(:has(> VariableDeclarator > ArrowFunctionExpression))",
                     ],
                     enableFixer: false,
                     require: { ClassDeclaration: true, FunctionDeclaration: true, MethodDefinition: true },
                 },
             ],
-            "jsdoc/require-description": ["error", { contexts: ["any"] }],
+            "jsdoc/require-description": ["error", { contexts: ["any"], exemptedBy: ["file"] }],
             "jsdoc/informative-docs": "error",
             "jsdoc/check-alignment": "error",
             "jsdoc/check-param-names": "error",
@@ -191,7 +194,7 @@ export default defineConfig(
     },
     {
         // These run in Node's own test runner, which waits for every test, or write to a log on purpose.
-        files: ["monitor/**/*.ts", ".github/**/*.ts", "tests/{architecture,docs}.ts"],
+        files: ["monitor/**/*.ts", ".github/**/*.ts", "tests/{architecture,comments,docs}.ts"],
         rules: {
             "no-console": "off",
             "@typescript-eslint/no-floating-promises": [
