@@ -154,6 +154,15 @@ function usePages(c: Conversation): { pages: MessagePage[]; ids: string } {
     return { pages: useSyncExternalStore((l) => s.subscribe(l), read), ids };
 }
 
+/** The loaded messages of one chat. Draws again when they change. */
+export function usePage(chatId: string): MessagePage {
+    const s = useSource();
+    return useSyncExternalStore(
+        (l) => s.subscribe(l),
+        () => s.page(chatId),
+    );
+}
+
 /** Who is writing something now. Without a connection nobody can tell when they stopped. */
 export function useTyping(c: Conversation): string[] {
     const { pages } = usePages(c);

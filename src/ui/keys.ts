@@ -12,6 +12,7 @@ import { toggleUnreadOnly, UNREAD_KEY } from "./filters.ts";
 import { viewAt } from "./views.ts";
 import { listsMessages, type Conversation } from "../domain/inbox.ts";
 import { focusComposer } from "./notice.ts";
+import { toggleDetails } from "./threads.ts";
 
 /** Whether this is a Mac, where Cmd does what Ctrl does elsewhere. */
 export const MAC = typeof navigator !== "undefined" && /\bMac/.test(navigator.userAgent);
@@ -36,6 +37,7 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["Mod", "Enter"], label: "Send", changes: true },
     { keys: ["↑"], label: "Edit your last message, from an empty box", changes: true },
     { keys: ["↑", "↓"], label: "Move between messages, from the message list" },
+    { keys: ["T"], label: "Open the thread of the message in focus" },
     { keys: ["Mod", "B"], label: "Bold. I is italic and E is code", changes: true },
     { keys: ["Mod", "Shift", "N"], label: "Change where a merged chat sends", changes: true },
     { keys: ["Mod", ","], label: "Settings" },
@@ -107,7 +109,7 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
     const actions: Record<string, (() => void) | undefined> = {
         j: () => go(order[row && i >= 0 ? i : i + 1]),
         k: () => go(order[i < 0 ? 0 : i - 1]),
-        d: c && (() => ui.set({ details: !ui.details })),
+        d: c && toggleDetails,
         g: c && DATE_ACTION.run,
         r: focusComposer,
         x: canChange(source) && order.length ? () => (focused ? toggle(focused) : startPicking()) : undefined,

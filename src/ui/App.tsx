@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { threadId } from "../domain/threads.ts";
 import type { Source } from "../source/source.ts";
 import { useArchiveOnReply } from "./archiveOnReply.ts";
 import { useBack, useBackButton } from "./back.ts";
@@ -12,6 +13,7 @@ import { useLayout } from "./layout.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { useUi } from "./state.ts";
+import { ThreadPanel } from "./ThreadPanel.tsx";
 import { backWithin, goBack, useBrowserHistory, useHasBefore } from "./trail.ts";
 import { useActivityFeed } from "./useActivity.ts";
 import { useAlerts } from "./useAlerts.ts";
@@ -39,7 +41,7 @@ function Shell() {
     const inbox = useInbox();
     const { first } = useSnapshot();
     const { pinned, rest } = useList();
-    const { selected, details, theme, set } = useUi();
+    const { selected, details, thread, theme, set } = useUi();
     const { split } = useLayout();
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
@@ -71,7 +73,11 @@ function Shell() {
                 {c ? (
                     <>
                         <Conversation c={c} />
-                        {details && <Details c={c} />}
+                        {thread && c.chats.some((x) => x.id === thread.chatId) ? (
+                            <ThreadPanel key={threadId(thread.chatId, thread.root)} c={c} thread={thread} />
+                        ) : (
+                            details && <Details c={c} />
+                        )}
                     </>
                 ) : (
                     <main className="grid flex-1 place-items-center bg-page p-8 text-center text-soft">

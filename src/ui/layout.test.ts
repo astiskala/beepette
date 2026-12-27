@@ -9,7 +9,8 @@ it("always leaves the chat room for its name and account", () => {
             expect(l.split).toBe(true);
             expect(l.list).toBeGreaterThanOrEqual(LIST.min);
             expect(l.list).toBeLessThanOrEqual(l.most);
-            expect(width - 56 - l.list - (l.beside ? 288 : 0)).toBeGreaterThanOrEqual(360);
+            expect(width - 56 - l.list - (l.beside ? Math.max(288, l.thread) : 0)).toBeGreaterThanOrEqual(360);
+            expect(l.thread).toBeLessThanOrEqual(400);
         }
 });
 

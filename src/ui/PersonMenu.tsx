@@ -17,7 +17,7 @@ function show(source: Source, all: Conversation[], chatId: string): void {
     const c = all.find((x) => x.chats.some((chat) => chat.id === chatId));
     if (c) open(source, c);
     // One that was just made is drawn a moment later.
-    else useUi.getState().set({ selected: chatId });
+    else useUi.getState().set({ selected: chatId, thread: undefined });
 }
 
 /** Opens a chat with someone from a group, unless the person has gone elsewhere meanwhile. */

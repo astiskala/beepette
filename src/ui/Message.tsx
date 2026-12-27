@@ -17,8 +17,10 @@ import { takesReaction, type Allowed } from "../domain/allowed.ts";
 import { bodyText } from "../domain/preview.ts";
 import { isContact, linksIn } from "../domain/shared.ts";
 import { inShort } from "../domain/text.ts";
+import type { Thread } from "../domain/threads.ts";
 import type { TimelineRow } from "../domain/timeline.ts";
 import type { Body, Delivery, Media, Message, Reaction } from "../domain/types.ts";
+import { goTo } from "./actions.ts";
 import { Face } from "./bits.tsx";
 import { Contacts } from "./Contacts.tsx";
 import { useSnapshot, useSource } from "./data.ts";
@@ -30,7 +32,7 @@ import { PersonMenu } from "./PersonMenu.tsx";
 import { PollView } from "./Poll.tsx";
 import { Words } from "./RichText.tsx";
 import { UnsentButtons } from "./UnsentButtons.tsx";
-import { useUi } from "./state.ts";
+import { ThreadLink } from "./ThreadLink.tsx";
 
 /** How each state of a message on its way out looks. A bad one needs the person's attention. */
 const DELIVERY: Record<Delivery, { icon: typeof Check; label: string; bad?: boolean }> = {
@@ -151,7 +153,7 @@ const Quote = ({ of, chatId }: { of: NonNullable<Message["replyTo"]>; chatId: st
     <button
         type="button"
         title="Go to the message"
-        onClick={() => useUi.getState().set({ target: { chatId, id: of.id }, jump: undefined })}
+        onClick={() => goTo({ chatId, id: of.id })}
         className="mb-1.5 block w-full min-w-0 rounded-r-md border-l-2 border-accent bg-page/60 px-2 py-1 text-left text-sm text-soft hover:bg-page hover:text-ink"
     >
         <span className="sr-only">Go to the message from </span>
@@ -264,15 +266,21 @@ interface RowProps {
     can: Allowed;
     /** When Beeper reminds the person of it. */
     remindAt: number | undefined;
+    /** The thread that it started. */
+    thread: Thread | undefined;
     /** The buttons for this message, while the pointer or the keyboard is on it. */
     toolbar: ReactNode;
 }
 
 /** A row in a chat: a message, or a note about the chat in the middle. */
 export function MessageRow(props: RowProps) {
-    const { body } = props.row.message;
+    const { row, thread } = props;
+    const { body } = row.message;
     return body.kind === "notice" ? (
-        <p className="my-2 text-center text-xs whitespace-pre-wrap text-soft">{body.text}</p>
+        <div className="my-2 flex flex-col items-center">
+            <p className="text-center text-xs whitespace-pre-wrap text-soft">{body.text}</p>
+            {thread && <ThreadLink m={row.message} thread={thread} />}
+        </div>
     ) : (
         <Bubble {...props} />
     );
@@ -290,7 +298,7 @@ function bubbleOf({ body, mine, replyTo }: Message): string {
  * A message in its bubble, with what goes around it. Only the bubble sets the row for the picture and the tools, so
  * names and receipts can wrap independently.
  */
-function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
+function Bubble({ row, showSender, can, remindAt, thread, toolbar }: RowProps) {
     const m = row.message;
     const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;
     return (
@@ -317,6 +325,7 @@ function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
             </div>
             <div className={`message-content row-start-3 flex flex-col ${m.mine ? "items-end" : "items-start"}`}>
                 {!!m.reactions?.length && <Reactions m={m} list={m.reactions} can={can.react} />}
+                {thread && <ThreadLink m={m} thread={thread} />}
                 {(row.endsRun || needsStatus(m, bad) || !!remindAt) && (
                     <Status m={m} group={showSender} remindAt={remindAt} />
                 )}
