@@ -17,7 +17,7 @@ import { Outbox } from "./Outbox.tsx";
 import { PickActions, PickHead } from "./PickBar.tsx";
 import { pickTo, startPicking, toggleAll, usePicking } from "./picking.ts";
 import { RequestsHead } from "./RequestRows.tsx";
-import { useUi } from "./state.ts";
+import { useUi, type Density } from "./state.ts";
 import { SwipeWays } from "./ChatSwipe.tsx";
 import { useChatSwipe } from "./useChatSwipe.ts";
 import { ViewSwitcher } from "./ViewSwitcher.tsx";
@@ -36,6 +36,8 @@ const EMPTY: Record<View, [string, string]> = {
 type Rows = "chats" | "drafts" | "requests";
 /** The height of a row in pixels. A draft also says where it goes, and a request shows more of the message. */
 const HEIGHT: Record<Rows, number> = { chats: 60, drafts: 78, requests: 100 };
+/** How much each row grows or shrinks with the spacing the person chose. A finger still finds the lowest one. */
+const ROOM: Record<Density, number> = { compact: -12, comfortable: 0, spacious: 12 };
 
 /** Says why the list is empty, and offers a way on. */
 function Nothing() {
@@ -79,13 +81,17 @@ function Head({ kind, order, picks }: { kind: Rows; order: Conversation[]; picks
     return kind === "requests" && order.length > 0 ? <RequestsHead /> : null;
 }
 
+/** Where a row goes, and how high it is. The button in it leaves a line of space below. */
+const rowStyle = (height: number, top: number) =>
+    ({ height, "--row": `${height - 2}px`, transform: `translateY(${top}px)` }) as React.CSSProperties;
+
 /** The list of chats, with the pinned ones first. */
 export function ChatList() {
     const { pinned, rest } = useList();
     const { status, first, changes } = useSnapshot();
     const { ids: picked, busy } = usePicking();
     const picks = !!picked || !!busy;
-    const { view, network, label, filter, selected, landing, letterKeys, set } = useUi();
+    const { view, network, label, filter, selected, landing, letterKeys, density, set } = useUi();
     const { list, split } = useLayout();
     const scroller = useRef<HTMLDivElement>(null);
     const pins = useRef<HTMLDivElement>(null);
@@ -93,7 +99,7 @@ export function ChatList() {
     const [margin, setMargin] = useState(0);
     const order = [...pinned, ...rest];
     const kind = rowsFor(view, filter);
-    const height = HEIGHT[kind];
+    const height = HEIGHT[kind] + ROOM[density];
     const Row = kind === "requests" ? RequestedChat : ChatRow;
     const { swipes, handlers } = useChatSwipe(order);
     // eslint-disable-next-line react-hooks/incompatible-library -- this component is not memoised by the compiler
@@ -116,7 +122,16 @@ export function ChatList() {
         watch.observe(el);
         return () => watch.disconnect();
     }, [view]);
-    useLayoutEffect(() => rows.measure(), [height, rows]);
+    // Rows that change in height take the one at the top along.
+    const was = useRef(height);
+    useLayoutEffect(() => {
+        const el = scroller.current;
+        const past = (el?.scrollTop ?? 0) - margin;
+        rows.measure();
+        if (el && past > 0) el.scrollTop = margin + (past * height) / was.current;
+        was.current = height;
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- a new margin doesn't change the rows
+    }, [height, rows]);
     // Braces matter: newer browsers return a promise here, which React would treat as a clean-up function.
     useEffect(() => {
         scroller.current?.scrollTo(0, 0);
@@ -261,7 +276,7 @@ export function ChatList() {
                                         aria-setsize={rest.length}
                                         aria-posinset={v.index + 1}
                                         className="absolute inset-x-0 top-0"
-                                        style={{ height, transform: `translateY(${v.start - margin}px)` }}
+                                        style={rowStyle(height, v.start - margin)}
                                     >
                                         {kind === "drafts" ? (
                                             <DraftedChat c={c} order={order} />

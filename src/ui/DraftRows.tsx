@@ -57,7 +57,7 @@ export function DraftRow({
             type="button"
             data-chat={c.id}
             aria-current={active || undefined}
-            className="flex h-19 w-full items-center gap-3.5 pick rounded-lg touch:active:bg-hover pr-11 touch:pr-13 pl-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
+            className="flex h-(--row) w-full items-center gap-3.5 pick rounded-lg touch:active:bg-hover pr-11 touch:pr-13 pl-2.5 text-left hover:bg-hover aria-[current]:bg-tint"
         >
             {tick}
             <ConversationFace c={c} size={38} />

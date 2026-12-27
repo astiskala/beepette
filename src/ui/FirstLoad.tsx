@@ -62,7 +62,7 @@ export function FirstLoad() {
 
 /** Stands where the rows of the chat list will be. */
 export const ComingRows = () => (
-    <div aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
+    <div aria-hidden="true" className="animate-pulse">
         {[60, 45, 70, 50, 65, 40, 55, 48].map((width, i) => (
             <div key={i} className="flex h-15 items-center gap-3.5 px-2.5">
                 <span className="size-10 shrink-0 rounded-full bg-line" />

@@ -82,6 +82,7 @@ const tidy = (replies: Message[], root: string, showDeleted: boolean): Message[]
 
 /** Keeps the end of a thread in view while the person is there, and starts at the message it was opened from. */
 function usePlace(from: string, rows: unknown) {
+    const look = useUi((s) => `${s.textSize} ${s.density}`);
     const box = useRef<HTMLDivElement>(null);
     const atEnd = useRef(false);
     const note = useCallback(() => {
@@ -96,7 +97,7 @@ function usePlace(from: string, rows: unknown) {
     }, [from, note]);
     useLayoutEffect(() => {
         if (atEnd.current) box.current?.scrollTo(0, box.current.scrollHeight);
-    }, [rows]);
+    }, [rows, look]);
     return { box, note };
 }
 

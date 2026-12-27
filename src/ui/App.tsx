@@ -41,7 +41,7 @@ function Shell() {
     const inbox = useInbox();
     const { first } = useSnapshot();
     const { pinned, rest } = useList();
-    const { selected, details, thread, theme, set } = useUi();
+    const { selected, details, thread, set } = useUi();
     const { split } = useLayout();
     const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
@@ -49,10 +49,6 @@ function Shell() {
     useActivityFeed();
     useArchiveOnReply(inbox, order);
     useNoStrayDrop();
-    useEffect(() => {
-        if (theme === "system") delete document.documentElement.dataset.theme;
-        else document.documentElement.dataset.theme = theme;
-    }, [theme]);
     const c = selected ? inbox.byId.get(selected) : undefined;
     useBackButton();
     // Someone who came from another chat, or from further down in this one, goes back there first.
