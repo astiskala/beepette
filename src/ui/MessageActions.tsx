@@ -2,11 +2,24 @@
 
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { Copy, CornerUpLeft, Download, Ellipsis, Eye, Forward, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import {
+    Copy,
+    CornerUpLeft,
+    Download,
+    Ellipsis,
+    Eye,
+    Forward,
+    MessageSquareText,
+    MessagesSquare,
+    Pencil,
+    SmilePlus,
+    Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { whyNoEdit, type Allowed } from "../domain/allowed.ts";
 import { bodyText } from "../domain/preview.ts";
 import type { Message } from "../domain/types.ts";
+import { goTo } from "./actions.ts";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { EmojiPicker } from "./Emoji.tsx";
 import { download } from "./files.ts";
@@ -14,8 +27,12 @@ import { canForward } from "./forwarding.ts";
 import { copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
 import { QuickReactions } from "./QuickReactions.tsx";
 import { useUi } from "./state.ts";
+import { openThread } from "./threads.ts";
 import { useTouch } from "./touch.ts";
 import { MenuPanel, PopoverPanel } from "./Panel.tsx";
+
+/** Whether a message leads to a thread, or is shown inside one. */
+type InThread = "leads to one" | "inside";
 
 /** The choices in the menu of a message, the same from its button and from a right click. */
 export function MessageItems({
@@ -23,12 +40,14 @@ export function MessageItems({
     m,
     place,
     can,
+    thread,
 }: {
     convo: string;
     m: Message;
     /** Said in a merged chat, where the network isn't clear from the message itself. */
     place: string | undefined;
     can: Allowed;
+    thread: InThread | undefined;
 }) {
     const source = useSource();
     const text = copyable(m);
@@ -50,6 +69,16 @@ export function MessageItems({
             {can.reply && (
                 <Menu.Item className="pick menu-item" onClick={() => startReply(convo, m)}>
                     <CornerUpLeft size={15} /> Reply
+                </Menu.Item>
+            )}
+            {thread === "leads to one" && (
+                <Menu.Item className="pick menu-item" onClick={() => openThread(m)}>
+                    <MessagesSquare size={15} /> Open thread
+                </Menu.Item>
+            )}
+            {thread === "inside" && (
+                <Menu.Item className="pick menu-item" onClick={() => goTo({ chatId: m.chatId, id: m.id })}>
+                    <MessageSquareText size={15} /> Show in chat
                 </Menu.Item>
             )}
             {text && (
@@ -101,6 +130,7 @@ export function Toolbar({
     m,
     place,
     can,
+    thread,
     reactions,
     onHold,
 }: {
@@ -108,6 +138,7 @@ export function Toolbar({
     m: Message;
     place: string | undefined;
     can: Allowed;
+    thread: InThread | undefined;
     reactions: string[] | undefined;
     /** Keeps the bar in place while one of its menus is open. */
     onHold: (held: boolean) => void;
@@ -162,7 +193,7 @@ export function Toolbar({
                     <Pencil size={16} />
                 </button>
             )}
-            {hasItems(m, can) && (
+            {hasItems(m, can, !!thread) && (
                 <Menu.Root onOpenChange={onHold}>
                     <Menu.Trigger
                         className="icon-btn"
@@ -172,7 +203,7 @@ export function Toolbar({
                         <Ellipsis size={16} />
                     </Menu.Trigger>
                     <MenuPanel side="top" sideOffset={6}>
-                        <MessageItems convo={convo} m={m} place={place} can={can} />
+                        <MessageItems convo={convo} m={m} place={place} can={can} thread={thread} />
                     </MenuPanel>
                 </Menu.Root>
             )}

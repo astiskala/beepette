@@ -319,6 +319,8 @@ export interface Message {
     /** The network deletes it later. The time is known only when it runs from sending. */
     disappears?: { at?: number };
     replyTo?: { id: string; senderName: string; text: string };
+    /** The message that started the thread this one is in. */
+    thread?: string;
     /** Something that happened in the chat, rather than something anyone wrote. */
     change?: true;
     reactions?: Reaction[];

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useBack } from "./back.ts";
+import { OnTop } from "./onTop.ts";
 
 /** A dialog on top of the page. It keeps the focus inside, and Escape closes it, as Back does on a phone. */
 export function Modal({
@@ -35,7 +36,7 @@ export function Modal({
             onClick={(e) => e.target === e.currentTarget && onClose()}
             className={`mx-auto overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-page text-ink shadow-2xl ${className}`}
         >
-            {children}
+            <OnTop value={ref}>{children}</OnTop>
         </dialog>
     );
 }
