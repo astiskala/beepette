@@ -40,8 +40,19 @@ const projects: NonNullable<PlaywrightTestConfig["projects"]> = [
             },
         },
     },
-    // Safari's engine. Only a Mac has Safari itself.
-    { name: "webkit", use: { browserName: "webkit", launchOptions: at(WEBKIT_PATH) } },
+    {
+        // Safari's engine. Only a Mac has Safari itself.
+        name: "webkit",
+        use: {
+            browserName: "webkit",
+            launchOptions: at(WEBKIT_PATH),
+            // Shows which request a page was waiting for when a test failed on GitHub, where nobody can look. Not in
+            // Chrome, where a trace asks the page for its files a second time, which its security policy refuses.
+            trace: process.env.CI
+                ? { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: false }
+                : "off",
+        },
+    },
 ];
 
 export default defineConfig({
@@ -51,10 +62,6 @@ export default defineConfig({
         baseURL: DEMO,
         timezoneId,
         viewport: { width: 1280, height: 800 },
-        // GitHub's machines are gone after a run. What a failed test asked for and got back is kept with its results.
-        trace: process.env.CI
-            ? { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: false }
-            : "off",
     },
     projects,
     globalSetup: "./tests/setup.ts",
