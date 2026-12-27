@@ -164,6 +164,15 @@ test("the lists stand on the left, and the name of the open one never wraps", as
     await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
 });
 
+test("the lists come in the same order in the rail and the menu, and their numbers count up", async ({ page }) => {
+    const names = ["Inbox", "Activity", "Requests", "Low priority", "Snoozed", "Archive", "Outbox"];
+    const rail = page.getByRole("group", { name: "Show" }).getByRole("button");
+    await expect(rail).toHaveCount(names.length);
+    for (const [i, name] of names.entries()) await expect(rail.nth(i)).toHaveAttribute("title", `${name} (${i + 1})`);
+    await page.getByRole("button", { name: "Showing Inbox. Change" }).click();
+    await expect(page.getByRole("menuitemradio")).toContainText(names);
+});
+
 test("a number opens a list, and stays a number in a message", async ({ page }) => {
     await page.keyboard.press("6");
     await expect(page.getByRole("button", { name: "Showing Archive. Change" })).toBeVisible();

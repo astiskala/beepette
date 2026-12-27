@@ -21,16 +21,16 @@ const STAGES: Record<Stage, { icon: LucideIcon; label: string; edit?: string; ba
     unknown: { icon: TriangleAlert, label: "May not be sent", edit: "Edit may not be sent", bad: true },
 };
 
-/** Why a message hasn't arrived, and what happens next or what the person can do. */
+/** Why a message hasn't arrived, and what happens next or what the person can do. Empty if its stage says it all. */
 function reasonFor({ message: m, stage }: OutboxRow, place: string, { status, changes }: Snapshot): string {
     switch (stage) {
         case "waiting":
             if (changes === "ended") return `It stays here. ${status.text}.`;
-            return status.kind === "live" ? "It goes out by itself soon." : "It goes out once Beeper can be reached.";
+            return status.kind === "live" ? "" : "It goes out once Beeper can be reached.";
         case "blocked":
             return "It goes out once the one before it in this chat is sent or deleted.";
         case "sending":
-            return "It is on its way to Beeper.";
+            return "";
         case "held":
             return `Beeper has it, but ${place} hasn't confirmed it yet.`;
         case "failed":

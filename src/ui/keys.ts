@@ -22,11 +22,11 @@ export const MOD = MAC ? "⌘" : "Ctrl";
 export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["Mod", "K"], label: "Find a chat or action" },
     { keys: ["Mod", "Shift", "F"], label: "Search messages" },
-    { keys: ["1", "3", "–", "8"], label: "Inbox, Low priority, Snoozed, Requests, Archive, Outbox, Activity" },
+    { keys: ["1", "–", "7"], label: "Inbox, Activity, Requests, Low priority, Snoozed, Archive, Outbox" },
     { keys: [UNREAD_KEY], label: "Show only unread chats, or all again" },
     { keys: ["J"], label: "Next chat" },
     { keys: ["K"], label: "Previous chat" },
-    { keys: ["X"], label: "Select chats, which E, U and M then change together", changes: true },
+    { keys: ["X"], label: "Select chats", changes: true },
     { keys: ["Shift", "↑", "↓"], label: "Select more chats, from the chat list", changes: true },
     { keys: ["E"], label: "Archive or move to inbox", changes: true },
     { keys: ["P"], label: "Pin or unpin", changes: true },
@@ -83,7 +83,7 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
         ui.set({ view, network: undefined, label: undefined, filter: {} });
         return true;
     }
-    if (key === UNREAD_KEY) {
+    if (key === UNREAD_KEY.toLowerCase()) {
         // The filter is for chats, so from a list of messages it goes to the inbox.
         ui.set(
             listsMessages(ui.view)

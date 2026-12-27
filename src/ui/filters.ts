@@ -22,8 +22,8 @@ export function filterName({ who, what }: Filter): string {
     return names.map((n, i) => (i ? n.toLowerCase() : n)).join(", ");
 }
 
-/** The key that shows only unread chats, or all of them again. The lists have the numbers around it. */
-export const UNREAD_KEY = "2";
+/** The key that shows only unread chats, or all of them again. */
+export const UNREAD_KEY = "F";
 
 /** The filter with only unread chats, or without that if it was on. The kind of chat stays. */
 export const toggleUnreadOnly = (filter: Filter): Filter => ({
