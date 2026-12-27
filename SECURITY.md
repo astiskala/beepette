@@ -52,6 +52,8 @@ Matrix does not encrypt reactions, chat names or membership, so Beeper's server 
 - A forgotten passphrase can't be recovered. You sign in and verify again.
 - It protects a closed or locked Beepette, not one that is open.
 
+The search index can be deleted by itself in the settings. A browser may leave traces of deleted data on the disk, still encrypted.
+
 ## Received content
 
 Message HTML is parsed in a detached document, reduced to an allow-list of tags, and drawn as React elements. It is never inserted into the page. A link whose text names a different site shows its real destination. Received files are never opened in the page, apart from known image, audio and video types, and contact cards, which are read as data.

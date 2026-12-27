@@ -21,6 +21,12 @@ function run(desk: SearchDesk, c: Call): unknown {
             return undefined;
         case "find":
             return desk.find(...c.args);
+        case "about":
+            return desk.about();
+        case "oldest":
+            return desk.oldest();
+        case "clear":
+            return desk.clear();
         case "flush":
             return desk.flush();
         case "close":
@@ -88,6 +94,9 @@ export function callDesk(port: MessagePort, { patience = PATIENCE, broken }: Lin
         open: () => ask("open"),
         change: (change) => void ask("change", change).catch(() => undefined),
         find: (query, chatIds, narrow) => ask("find", query, chatIds, narrow),
+        about: () => ask("about"),
+        oldest: () => ask("oldest"),
+        clear: () => ask("clear"),
         flush: () => askBriefly("flush"),
         close: () => askBriefly("close").finally(() => port.close()),
     };

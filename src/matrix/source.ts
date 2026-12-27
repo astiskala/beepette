@@ -52,7 +52,7 @@ export class MatrixSource implements Source {
     private readonly dirty = new Set<string>();
     private timer: ReturnType<typeof setTimeout> | undefined;
     private readonly lookups: Lookups;
-    private readonly searching: Searching;
+    readonly searchCare: Searching;
     private reminders: Reminders | undefined;
     private readonly overlays = new Overlays();
     private readonly pinOrder = new PinOrder();
@@ -113,7 +113,7 @@ export class MatrixSource implements Source {
             merged: () => this.snap.merged,
             refresh: () => this.touchAll(),
         });
-        this.searching = new Searching(desk, {
+        this.searchCare = new Searching(desk, {
             chats: () => this.snap.chats,
             hasKeys: () => this.snap.changes === "on",
         });
@@ -182,7 +182,7 @@ export class MatrixSource implements Source {
         this.status = status;
         this.updateOnline();
         if (status.kind === "live" && this.snap.status.kind !== "live") {
-            this.searching.fill();
+            this.searchCare.fill();
             this.lookups.retry(this.snap.chats);
         }
         const text = status.kind === "live" && this.outbox.unsaved ? CANT_SAVE : status.text;
@@ -211,7 +211,7 @@ export class MatrixSource implements Source {
         this.guard.changes = changes === "on";
         this.snap = { ...this.snap, changes };
         this.emit();
-        this.searching.fill();
+        this.searchCare.fill();
     }
 
     /** Starts to show the live chats. Call once the client holds its first complete set of chats. */
@@ -221,23 +221,23 @@ export class MatrixSource implements Source {
         watch(client, {
             chat: (id) => this.touch(id),
             all: () => this.touchAll(),
-            reset: (id) => this.searching.reset(id),
+            reset: (id) => this.searchCare.reset(id),
         });
         this.reminders = new Reminders(client, (id) => this.touch(id));
         this.pictures.attach(client);
-        this.searching.attach(client);
+        this.searchCare.attach(client);
         this.touchAll();
         this.flush();
     }
 
     /** Searches messages, in these chats or in all of them. */
     search(...args: Parameters<Source["search"]>): Promise<Found> {
-        return this.searching.find(...args);
+        return this.searchCare.find(...args);
     }
 
     /** Reads older messages into the search. Returns whether there are more. */
     searchFurther(chatIds?: string[]): Promise<boolean> {
-        return this.searching.further(chatIds);
+        return this.searchCare.further(chatIds);
     }
 
     /** Plans to read every chat again. */
@@ -276,11 +276,11 @@ export class MatrixSource implements Source {
                 } catch {
                     // One chat with something malformed in it stays as it was, rather than stopping all of them.
                 }
-                this.searching.read(id);
+                this.searchCare.read(id);
             } else {
                 this.chats.delete(id);
                 this.unsent.forget(id);
-                this.searching.forget(id);
+                this.searchCare.forget(id);
             }
         }
         this.dirty.clear();

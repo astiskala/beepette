@@ -1,6 +1,6 @@
 /** @file What is kept between visits, and the source that shows it until there is a connection. */
 
-import type { MessagePage, Snapshot, Source } from "../source/source.ts";
+import type { MessagePage, SearchCare, Snapshot, Source } from "../source/source.ts";
 import type { Newest } from "../beeper/formats.ts";
 import { EXPIRED } from "../domain/preview.ts";
 
@@ -60,6 +60,13 @@ const WAITING: MessagePage = { messages: [], hasOlder: false, loading: true };
 const notYet = () => new Error("Still connecting. Try again in a moment.");
 /** Turns down a change that can't be made yet. */
 const STILL_CONNECTING = () => Promise.reject(notYet());
+/** The search index before it is there. */
+const NO_INDEX: SearchCare = {
+    coverage: STILL_CONNECTING,
+    rebuild: STILL_CONNECTING,
+    stop: STILL_CONNECTING,
+    clear: STILL_CONNECTING,
+};
 
 /** Shows the saved chats at once, then hands over to the live source. Kept free of the Matrix library so it loads fast. */
 export class StartingSource implements Source {
@@ -106,6 +113,11 @@ export class StartingSource implements Source {
     /** The live chats, or the saved ones until then. */
     snapshot(): Snapshot {
         return this.live?.snapshot() ?? this.snap;
+    }
+
+    /** The search index, once there is a connection. */
+    get searchCare(): SearchCare {
+        return this.live?.searchCare ?? NO_INDEX;
     }
 
     /** The messages of a chat, or a sign that they are still to come. */

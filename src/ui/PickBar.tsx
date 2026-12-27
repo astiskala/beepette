@@ -68,7 +68,7 @@ export function PickActions({ order }: { order: Conversation[] }) {
     return (
         <div role="group" aria-label="Change the selected chats" className="border-t border-line p-2">
             {picking.busy && (
-                <progress aria-hidden className="pick-progress" value={picking.busy.done} max={picking.busy.all} />
+                <progress aria-hidden className="pick-progress mb-2" value={picking.busy.done} max={picking.busy.all} />
             )}
             <div className="grid grid-cols-2 gap-1.5">
                 {bulkActions(source, picked).map((a) => (

@@ -1,7 +1,8 @@
 import type { MatrixClient } from "matrix-js-sdk";
 import type { Narrow } from "../domain/findable.ts";
 import type { Chat } from "../domain/types.ts";
-import type { Found } from "../source/source.ts";
+import type { Coverage, Found, SearchCare } from "../source/source.ts";
+import { Filling } from "./filling.ts";
 import { Indexer } from "./indexer.ts";
 import type { SearchDesk } from "./messageIndex.ts";
 
@@ -19,8 +20,9 @@ interface Host {
 }
 
 /** Search as the source offers it. It works once a client is attached. */
-export class Searching {
+export class Searching implements SearchCare {
     private indexer: Indexer | undefined;
+    private filling: Filling | undefined;
 
     constructor(
         private readonly desk: SearchDesk | undefined,
@@ -31,6 +33,7 @@ export class Searching {
     attach(client: MatrixClient): void {
         if (!this.desk) return;
         this.indexer = new Indexer(this.desk, client);
+        this.filling = new Filling(this.indexer);
         void this.indexer.start().then(
             () => this.fill(),
             () => undefined,
@@ -39,7 +42,7 @@ export class Searching {
 
     /** Starts with the recent messages of the chats in use. */
     fill(): void {
-        if (this.host.hasKeys()) void this.indexer?.fill(this.recent());
+        if (this.host.hasKeys()) void this.filling?.fill(this.recent());
     }
 
     /** The chats with recent messages, which are read further back without being asked. */
@@ -84,12 +87,62 @@ export class Searching {
     async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Found> {
         const found = await this.ready().find(query, chatIds, narrow);
         const here = new Set(this.host.chats().map((c) => c.id));
-        return { ...found, hits: found.hits.filter((h) => here.has(h.chatId)) };
+        const { cleared } = this.ready();
+        return { ...found, hits: found.hits.filter((h) => here.has(h.chatId)), ...(cleared ? { cleared } : {}) };
     }
 
     /** Reads older messages into the index, in the latest of these chats if there are many. Returns whether there are more. */
     async further(chatIds?: string[]): Promise<boolean> {
+        if (this.ready().cleared) return false;
         const ids = chatIds ? this.latest(chatIds) : this.recent();
         return this.ready().further(ids, chatIds && ids.length <= FURTHER.chats ? FURTHER.pages : 1);
+    }
+
+    /** Tells what the index holds, and how reading for it is going. */
+    async coverage(): Promise<Coverage> {
+        const indexer = this.ready();
+        const { count, since, bytes } = (await this.desk?.about()) ?? { count: 0 };
+        const progress = this.filling?.progress;
+        return {
+            count,
+            ...(since === undefined ? {} : { since }),
+            ...(bytes === undefined ? {} : { bytes }),
+            locked: indexer.lockedCount(),
+            cleared: indexer.cleared,
+            ...(progress ? { progress: { ...progress } } : {}),
+            unfinished: this.filling?.unfinished ?? false,
+        };
+    }
+
+    /** Reads every chat afresh, as far back as before. After a clear it starts with recent messages. */
+    async rebuild(): Promise<void> {
+        const indexer = this.ready();
+        if (!this.host.hasKeys())
+            throw new Error("Verify this browser first. Without its keys, messages can't be read.");
+        if (indexer.cleared) indexer.wake(this.host.chats().map((c) => c.id));
+        await this.filling?.rebuild(this.recent()).catch(() => {
+            throw new Error("Couldn't get all messages. Check your connection.");
+        });
+        await this.save();
+    }
+
+    /** Stops reading in the background, and gives up a rebuild. */
+    async stop(): Promise<void> {
+        await this.filling?.stop();
+        await this.save();
+    }
+
+    /** Empties the index, after stopping whatever fills it. */
+    async clear(): Promise<void> {
+        const indexer = this.ready();
+        await this.filling?.halt();
+        await indexer.clear().catch(() => {
+            throw new Error("Couldn't clear the index. Try again.");
+        });
+    }
+
+    /** Saves now rather than a little later. If that fails, the next save tries again. */
+    private async save(): Promise<void> {
+        await this.desk?.flush().catch(() => undefined);
     }
 }
