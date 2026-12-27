@@ -57,6 +57,61 @@ test("shows each key in under 50 ms", async ({ page }, info) => {
     expect(most(times)).toBeLessThan(50);
 });
 
+/** Counts the addresses of files that the page holds, from before it starts. */
+const countAddresses = () => {
+    const held = new Set<string>();
+    Object.assign(window, { held });
+    const [make, free] = [URL.createObjectURL.bind(URL), URL.revokeObjectURL.bind(URL)];
+    URL.createObjectURL = (from: Blob) => {
+        const url = make(from);
+        held.add(url);
+        return url;
+    };
+    URL.revokeObjectURL = (url) => {
+        held.delete(url);
+        free(url);
+    };
+};
+
+test("gives memory back after reading far back in a chat", async ({ page }, info) => {
+    await page.addInitScript(countAddresses);
+    await page.reload();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const log = page.getByRole("log");
+    /** Reads a chat with pictures to its beginning, and goes to a short one. */
+    const round = async () => {
+        await page.locator('[data-chat="studio"]').click();
+        await expect(async () => {
+            await log.evaluate((el) => (el.scrollTop = 0));
+            await expect(log.getByText("Start of this chat")).toBeVisible({ timeout: 100 });
+        }).toPass();
+        const messages = await log.locator("[data-msg]").count();
+        await page.locator('[data-chat="merged-nadia"]').click();
+        await expect.poll(() => log.locator("[data-msg]").count()).toBeLessThan(messages);
+        await cdp.send("HeapProfiler.collectGarbage");
+        const { metrics } = await cdp.send("Performance.getMetrics");
+        const get = (name: string) => metrics.find((m) => m.name === name)?.value ?? Infinity;
+        const files = await page.evaluate(() => (window as unknown as { held: Set<string> }).held.size);
+        return {
+            rows: messages,
+            mb: get("JSHeapUsedSize") / 1_048_576,
+            nodes: get("Nodes"),
+            listeners: get("JSEventListeners"),
+            files,
+        };
+    };
+    await round();
+    const early = await round();
+    for (let i = 0; i < 6; i++) await round();
+    const late = await round();
+    info.annotations.push({ type: "Before and after", description: JSON.stringify([early, late]) });
+    expect(late.mb - early.mb).toBeLessThan(2);
+    expect(late.nodes - early.nodes).toBeLessThan(200);
+    expect(late.listeners - early.listeners).toBeLessThan(50);
+    expect(late.files).toBe(early.files);
+});
+
 test("keeps its memory after 1,500 chat switches", async ({ page }, info) => {
     const cdp = await page.context().newCDPSession(page);
     const used = async () => {

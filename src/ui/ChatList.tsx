@@ -1,9 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ListChecks, Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { listFor, listsMessages, type View } from "../domain/inbox.ts";
+import type { Filter } from "../domain/filter.ts";
+import { listFor, listsMessages, type Conversation, type View } from "../domain/inbox.ts";
 import { Activity } from "./Activity.tsx";
-import { ChatRow, DraftedChat, PinnedChat } from "./ChatRows.tsx";
+import { ChatRow, DraftedChat, PinnedChat, RequestedChat } from "./ChatRows.tsx";
 import { useInbox, useList, useSnapshot } from "./data.ts";
 import { DraftsHead } from "./DraftRows.tsx";
 import { Divider } from "./Divider.tsx";
@@ -15,6 +16,7 @@ import { useLayout } from "./layout.ts";
 import { Outbox } from "./Outbox.tsx";
 import { PickActions, PickHead } from "./PickBar.tsx";
 import { pickTo, startPicking, toggleAll, usePicking } from "./picking.ts";
+import { RequestsHead } from "./RequestRows.tsx";
 import { useUi } from "./state.ts";
 import { SwipeWays } from "./ChatSwipe.tsx";
 import { useChatSwipe } from "./useChatSwipe.ts";
@@ -30,10 +32,10 @@ const EMPTY: Record<View, [string, string]> = {
     outbox: ["Nothing is waiting", "Messages that haven't arrived show here."],
     activity: ["No activity", "Messages that mention you or reply to you show here."],
 };
-/** The height of a row in pixels. */
-const ROW = 60;
-/** The height of a row that also says where its draft goes. */
-const DRAFT_ROW = 78;
+/** What the rows of the list look like. */
+type Rows = "chats" | "drafts" | "requests";
+/** The height of a row in pixels. A draft also says where it goes, and a request shows more of the message. */
+const HEIGHT: Record<Rows, number> = { chats: 60, drafts: 78, requests: 100 };
 
 /** Says why the list is empty, and offers a way on. */
 function Nothing() {
@@ -67,6 +69,16 @@ function Nothing() {
     );
 }
 
+/** Which rows a view has. The Drafts filter is about the drafts in any view. */
+const rowsFor = (view: View, filter: Filter): Rows =>
+    filter.what === "drafts" ? "drafts" : view === "requests" ? "requests" : "chats";
+
+/** What the list says above its rows, about drafts and requests. */
+function Head({ kind, order, picks }: { kind: Rows; order: Conversation[]; picks: boolean }) {
+    if (kind === "drafts" && !picks) return <DraftsHead order={order} />;
+    return kind === "requests" && order.length > 0 ? <RequestsHead /> : null;
+}
+
 /** The list of chats, with the pinned ones first. */
 export function ChatList() {
     const { pinned, rest } = useList();
@@ -80,8 +92,9 @@ export function ChatList() {
     const switcher = useRef<HTMLButtonElement>(null);
     const [margin, setMargin] = useState(0);
     const order = [...pinned, ...rest];
-    const drafts = filter.what === "drafts";
-    const height = drafts ? DRAFT_ROW : ROW;
+    const kind = rowsFor(view, filter);
+    const height = HEIGHT[kind];
+    const Row = kind === "requests" ? RequestedChat : ChatRow;
     const { swipes, handlers } = useChatSwipe(order);
     // eslint-disable-next-line react-hooks/incompatible-library -- this component is not memoised by the compiler
     const rows = useVirtualizer({
@@ -213,7 +226,7 @@ export function ChatList() {
                     className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 [scrollbar-width:thin]"
                 >
                     <div ref={pins}>
-                        {drafts && !picks && <DraftsHead order={order} />}
+                        <Head kind={kind} order={order} picks={picks} />
                         {pinned.length > 0 && (
                             <div
                                 role="group"
@@ -250,12 +263,12 @@ export function ChatList() {
                                         className="absolute inset-x-0 top-0"
                                         style={{ height, transform: `translateY(${v.start - margin}px)` }}
                                     >
-                                        {drafts ? (
+                                        {kind === "drafts" ? (
                                             <DraftedChat c={c} order={order} />
                                         ) : (
                                             <div className="swipes [--moving:var(--panel)]" data-swipes={c.id}>
                                                 {swipes && <SwipeWays c={c} />}
-                                                <ChatRow c={c} order={order} />
+                                                <Row c={c} order={order} />
                                             </div>
                                         )}
                                     </li>

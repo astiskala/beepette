@@ -99,13 +99,18 @@ test("narrows a merged chat to one of its networks", async ({ page }) => {
         await expect(status).toContainText(/result/);
         return parseInt((await status.textContent()) ?? "");
     };
+    // The network is enough by itself, and leaves out what came through the other one.
+    const own = [await count("WhatsApp"), await count("Signal")];
+    expect(Math.min(...own)).toBeGreaterThan(0);
     for (const name of ["Photos", "Files"]) await kind(page, name).click();
     const [all, whatsapp, signal] = [await count("Any network"), await count("WhatsApp"), await count("Signal")];
     expect(whatsapp).toBeGreaterThan(0);
     expect(signal).toBeGreaterThan(0);
     expect(whatsapp + signal).toBe(all);
     await network.selectOption("Telegram");
-    await expect(status).toContainText("No message fits.");
+    // Nothing was searched, so there is nothing to say about how far that went, or to read further back in.
+    await expect(status).toHaveText("No message fits.");
+    await expect(dialog(page).getByRole("button", { name: "Look further back" })).toHaveCount(0);
 });
 
 test("works from the keyboard", async ({ page }) => {

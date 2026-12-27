@@ -21,10 +21,16 @@ const words = new TextEncoder().encode("secret plan");
 const to = (encrypt: boolean) => ({ guard: newGuard(), encrypt, stop: () => undefined });
 const locked = async () => (await upload(client, words.buffer, "text/plain", to(true))).file as Json;
 
+/** The encryption library's own memory, which grows but never shrinks. */
+let library: WebAssembly.Memory;
+
 beforeAll(async () => {
+    const start = vi.spyOn(WebAssembly, "instantiate");
     const wasm = createRequire(import.meta.url).resolve("@matrix-org/matrix-sdk-crypto-wasm");
     await access(wasm);
     await initAsync();
+    const made = (await start.mock.results[0]?.value) as WebAssembly.WebAssemblyInstantiatedSource;
+    library = made.instance.exports.memory as WebAssembly.Memory;
 });
 beforeEach(() => {
     asked = [];
@@ -38,6 +44,17 @@ describe("files", () => {
         const back = await load(client, { file, info: { mimetype: "image/png" } }, "file");
         expect([await back.text(), back.type]).toEqual(["secret plan", "image/png"]);
         expect(asked).toEqual(["/_matrix/media/v3/upload", "/_matrix/client/v1/media/download/beeper.local/abc"]);
+    });
+    it("needs no more memory for many files than for one", async () => {
+        const big = new Uint8Array(4_000_000);
+        const once = async () => {
+            const { file } = await upload(client, big.buffer, "image/png", to(true));
+            expect((await load(client, { file }, "file")).size).toBe(big.length);
+        };
+        await once();
+        const before = library.buffer.byteLength;
+        for (let i = 0; i < 12; i++) await once();
+        expect(library.buffer.byteLength).toBe(before);
     });
     it("opens the picture of a link, locked or not, only if it is one", async () => {
         const file = await locked();

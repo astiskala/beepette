@@ -39,10 +39,11 @@ export function fieldOf(at: number): string {
     return `${String(d.getFullYear()).padStart(4, "0")}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
-/** What the index has to look at in each message. Undefined if everything fits. */
-export function narrowOf({ by, sender, kinds, from, to }: SearchFilter): Narrow | undefined {
+/** What the index has to know of the filter besides the ids from `chatsToSearch`. Undefined if nothing is chosen. */
+export function narrowOf({ network, account, who, by, sender, kinds, from, to }: SearchFilter): Narrow | undefined {
     const [first, end] = [startOf(from), startOf(to, 1)];
     const narrow: Narrow = {
+        ...((network ?? account ?? who) ? { chosen: true } : {}),
         ...(by ? { mine: by === "me" } : {}),
         ...(sender?.trim() ? { sender: sender.trim() } : {}),
         ...(kinds?.length ? { kinds } : {}),

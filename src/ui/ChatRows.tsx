@@ -17,6 +17,7 @@ import { MenuPanel } from "./Panel.tsx";
 import { Tick } from "./PickBar.tsx";
 import { pickedOf, pickTo, toggle, usePicking } from "./picking.ts";
 import { useUi } from "./state.ts";
+import { RequestRow } from "./RequestRows.tsx";
 import { usePinDrag } from "./usePinDrag.ts";
 
 /**
@@ -163,6 +164,16 @@ export function DraftedChat({ c, order }: { c: Conversation; order: Conversation
             </RowMenu>
             {!picks && <DiscardDraft c={c} order={order} />}
         </>
+    );
+}
+
+/** One chat in the list of requests. */
+export function RequestedChat({ c, order }: { c: Conversation; order: Conversation[] }) {
+    const { on, picks, press } = usePress(c, order);
+    return (
+        <RowMenu c={c} order={order}>
+            <RequestRow c={c} tick={picks && <Tick on={on} />} count={<Count c={c} />} {...press} />
+        </RowMenu>
     );
 }
 

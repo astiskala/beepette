@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { peopleToAdd } from "../domain/direct.ts";
+import { networkIdOf } from "../domain/inbox.ts";
 import type { Chat, Person } from "../domain/types.ts";
 import { Unseen } from "../source/source.ts";
 import { Face } from "./bits.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { say } from "./notice.ts";
+import { elsewhere } from "./requests.ts";
 import { useUi } from "./state.ts";
 
 /** Closes the dialog. */
@@ -27,7 +29,10 @@ async function finish(change: Promise<void>, done: string): Promise<void> {
 /** Asks before a chat is deleted, which for a group means leaving it. */
 function DeleteChat({ chat }: { chat: Chat }) {
     const source = useSource();
-    const place = placeName(chat, useInbox().dir);
+    const { dir } = useInbox();
+    const place = placeName(chat, dir);
+    const request = chat.aside === "request";
+    const network = dir.networks.get(networkIdOf(chat, dir.accounts) ?? "")?.name;
     return (
         <Confirm
             label="Delete chat"
@@ -45,6 +50,7 @@ function DeleteChat({ chat }: { chat: Chat }) {
                     : `The chat and its messages are deleted from your account on ${place} and in Beeper. The other person keeps their copy.`}{" "}
                 This can't be undone.
             </p>
+            {request && <p className="mt-2 text-sm text-soft">This doesn&apos;t block anyone. {elsewhere(network)}</p>}
         </Confirm>
     );
 }
