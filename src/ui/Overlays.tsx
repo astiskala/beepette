@@ -4,7 +4,7 @@ import { searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { chatActions } from "./chatActions.ts";
-import { placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
+import { placesOf, useInbox, useList, useOutbox, useSnapshot, useSource } from "./data.ts";
 import { MOD, SHORTCUTS } from "./keys.ts";
 import { useLayout } from "./layout.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
@@ -39,9 +39,11 @@ function Palette() {
     const { pinned, rest } = useList();
     const { selected, letterKeys, set, network, label, view } = useUi();
     const input = useRef<HTMLInputElement>(null);
+    const labelId = labels.find((l) => l.id === label)?.id;
+    const outbox = useOutbox({ network, label: labelId }).length;
     const views = useMemo(
-        () => viewsFor(all, { network, label: labels.find((l) => l.id === label)?.id }, view),
-        [all, network, labels, label, view],
+        () => viewsFor(all, { network, label: labelId }, view, outbox),
+        [all, network, labelId, view, outbox],
     );
     const [query, setQuery] = useState("");
     const [index, setIndex] = useState(0);

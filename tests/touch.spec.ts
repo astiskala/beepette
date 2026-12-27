@@ -244,6 +244,26 @@ test("everything fits, and buttons are large enough for a finger", async ({ page
     expect(size).toBeGreaterThanOrEqual(16);
 });
 
+test("the outbox fits a phone, and Back leads to it from a chat", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.getByRole("button", { name: /^Outbox/ }).tap();
+    const list = page.getByRole("list", { name: "Messages that haven't arrived" });
+    const heights = await list
+        .getByRole("button")
+        .evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().height)));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(40);
+    await list.getByRole("button", { name: /^Jonah Whitlock/ }).tap();
+    await expect(conversation(page)).toHaveAccessibleName("Jonah Whitlock");
+    await back(page);
+    await expect(list).toBeVisible();
+    await list
+        .getByRole("listitem")
+        .filter({ hasText: "Jonah Whitlock" })
+        .getByRole("button", { name: /^Delete/ })
+        .tap();
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+});
+
 test("a tablet keeps the list beside the chat, and Back leaves both alone", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await chat(page, "Studio move").tap();

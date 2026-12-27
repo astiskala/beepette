@@ -5,9 +5,10 @@
 
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { narrow } from "../domain/filter.ts";
-import { buildConversations, listFor, networkIdOf, type Conversation, type Directory } from "../domain/inbox.ts";
+import { buildConversations, listFor, type Conversation, type Directory, type Scope } from "../domain/inbox.ts";
 import { joinPages } from "../domain/timeline.ts";
 import { inShort, inWords } from "../domain/text.ts";
+import type { Unsent } from "../domain/unsent.ts";
 import type { Chat, Label, Message, Network, Reminder } from "../domain/types.ts";
 import type { MessagePage, Source } from "../source/source.ts";
 import { listTime } from "./format.ts";
@@ -107,6 +108,31 @@ export function useList() {
     );
 }
 
+/** Stands in for an outbox with nothing in it. */
+const NO_UNSENT: Unsent[] = [];
+
+/** A message in the outbox, with the conversation it is in. That is missing once the chat is gone. */
+export interface OutboxRow extends Unsent {
+    c: Conversation | undefined;
+}
+
+/** The messages that haven't arrived, all of them or those of one network or label. */
+export function useOutbox({ network, label }: Scope = {}): OutboxRow[] {
+    const { outbox = NO_UNSENT } = useSnapshot();
+    const { all, dir } = useInbox();
+    return useMemo(() => {
+        if (!outbox.length) return [];
+        const owners = new Map(all.flatMap((c) => c.chats.map((x) => [x.id, c] as const)));
+        return outbox
+            .map((u) => ({ ...u, c: owners.get(u.message.chatId) }))
+            .filter(
+                ({ c, accountId }) =>
+                    (!network || dir.accounts.get(accountId)?.networkId === network) &&
+                    (!label || c?.labels.includes(label)),
+            );
+    }, [outbox, all, dir, network, label]);
+}
+
 /**
  * Reads the pages of several chats. The list it gives stays the same until one of them changes, as pages keep their
  * identity until then.
@@ -200,10 +226,15 @@ export function routeName(chat: Chat, c: Conversation, dir: Directory): string {
     return chat.lastActivity ? `${name}, last used ${listTime(chat.lastActivity)}` : `${name}, not used yet`;
 }
 
-/** The network that a chat is on: "WhatsApp", or "WhatsApp, Work" when the person has several accounts there. */
-export function placeName(chat: Chat, dir: Directory): string {
-    const network = dir.networks.get(networkIdOf(chat, dir.accounts) ?? "");
-    if (!network || chat.route.state !== "clear") return "Unknown network";
+/** Names one of the person's accounts: "WhatsApp", or "WhatsApp, Work" when they have several there. */
+export function accountName(accountId: string, dir: Directory): string {
+    const account = dir.accounts.get(accountId);
+    const network = dir.networks.get(account?.networkId ?? "");
+    if (!account || !network) return "Unknown network";
     const several = [...dir.accounts.values()].filter((a) => a.networkId === network.id).length > 1;
-    return several ? `${network.name}, ${dir.accounts.get(chat.route.accountId)?.label ?? ""}` : network.name;
+    return several ? `${network.name}, ${account.label}` : network.name;
 }
+
+/** The network that a chat is on, and the account there if the person has several. */
+export const placeName = (chat: Chat, dir: Directory): string =>
+    chat.route.state === "clear" ? accountName(chat.route.accountId, dir) : "Unknown network";

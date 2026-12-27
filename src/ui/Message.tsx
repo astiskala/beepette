@@ -29,6 +29,7 @@ import { needsStatus, react } from "./messageTools.ts";
 import { PersonMenu } from "./PersonMenu.tsx";
 import { PollView } from "./Poll.tsx";
 import { Words } from "./RichText.tsx";
+import { UnsentButtons } from "./UnsentButtons.tsx";
 import { useUi } from "./state.ts";
 
 /** How each state of a message on its way out looks. A bad one needs the person's attention. */
@@ -240,28 +241,6 @@ function Status({ m, group, remindAt }: { m: Message; group: boolean; remindAt: 
     );
 }
 
-/** What the person can do about a message this browser still holds. */
-function Unsent({ m, id }: { m: Message; id: string }) {
-    const source = useSource();
-    const { changes } = useSnapshot();
-    const button = "rounded-md px-2 py-1 font-medium hover:bg-hover disabled:opacity-60";
-    return (
-        <span className="flex gap-1 px-1 text-xs">
-            <button
-                type="button"
-                className={button}
-                disabled={changes !== "on"}
-                onClick={() => source.retry(m.chatId, id)}
-            >
-                Try again
-            </button>
-            <button type="button" className={button} onClick={() => source.discard(m.chatId, id)}>
-                {m.edited ? "Drop the edit" : "Delete"}
-            </button>
-        </span>
-    );
-}
-
 /** The sender's picture beside the last message of a run, which opens their menu. */
 const SenderFace = ({ row }: { row: TimelineRow }) => (
     <span className="col-start-1 row-start-2 mr-2 w-7 self-end">
@@ -341,7 +320,7 @@ function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
                 {(row.endsRun || needsStatus(m, bad) || !!remindAt) && (
                     <Status m={m} group={showSender} remindAt={remindAt} />
                 )}
-                {m.queuedId !== undefined && bad && <Unsent m={m} id={m.queuedId} />}
+                {m.queuedId !== undefined && bad && <UnsentButtons m={m} id={m.queuedId} retry />}
             </div>
             {toolbar}
         </div>

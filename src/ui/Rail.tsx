@@ -2,7 +2,7 @@ import { Keyboard, Monitor, Moon, Settings, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { unreadTotals } from "../domain/inbox.ts";
 import { LabelBadge, NetworkBadge } from "./bits.tsx";
-import { useInbox } from "./data.ts";
+import { useInbox, useOutbox } from "./data.ts";
 import { useUi, type Theme } from "./state.ts";
 import { usePhone } from "./touch.ts";
 import { viewsFor } from "./views.ts";
@@ -29,8 +29,8 @@ function RailButton({
     shortcut?: string | undefined;
     active: boolean;
     count: number;
-    /** What the number counts. Requests wait quietly. */
-    counts?: "unread" | "waiting";
+    /** What the number counts. Only unread chats stand out. */
+    counts?: "unread" | "waiting" | "not arrived";
     onClick: () => void;
     children: ReactNode;
 }) {
@@ -67,8 +67,12 @@ export function Rail() {
     const T = THEMES[theme];
     // On a phone the menu above the list has the rest, which leaves room for the networks.
     const phone = usePhone();
-    const views = viewsFor(all, {}, view).filter(
-        (v) => !phone || ["inbox", "unread"].includes(v.id) || v.id === view || (v.id === "requests" && v.count > 0),
+    const views = viewsFor(all, {}, view, useOutbox().length).filter(
+        (v) =>
+            !phone ||
+            ["inbox", "unread"].includes(v.id) ||
+            v.id === view ||
+            (["requests", "outbox"].includes(v.id) && v.count > 0),
     );
     return (
         <nav
@@ -86,7 +90,7 @@ export function Rail() {
                             active={everywhere && view === v.id}
                             // The unread list would only repeat the inbox's number.
                             count={v.id === "inbox" ? totals.all : v.id === "unread" ? 0 : v.count}
-                            counts={v.id === "inbox" ? "unread" : "waiting"}
+                            counts={v.id === "inbox" ? "unread" : v.id === "outbox" ? "not arrived" : "waiting"}
                             onClick={() => set({ view: v.id, network: undefined, label: undefined, filter: {} })}
                         >
                             <v.icon size={20} />

@@ -178,10 +178,17 @@ export function invent(add: Add, now: number): void {
         ],
         { unread: 1, capabilities: BASIC },
     );
-    add("dentist", "Osei Dental", "messages-1", 300, [["Osei Dental", "Reply to choose a time in January", 300]], {
-        capabilities: BASIC,
-        snoozedUntil: now + 20 * HOUR,
-    });
+    add(
+        "dentist",
+        "Osei Dental",
+        "messages-1",
+        290,
+        [
+            ["Osei Dental", "Reply to choose a time in January", 10],
+            [ME, { body: { kind: "text", text: "The 14th at ten, please" }, delivery: "accepted" }],
+        ],
+        { capabilities: BASIC, snoozedUntil: now + 20 * HOUR },
+    );
     add(
         "kavya",
         "Kavya Rao",
@@ -192,7 +199,16 @@ export function invent(add: Add, now: number): void {
     );
     add("jonah", "Jonah Whitlock", "messenger-1", 96, [
         ["Jonah Whitlock", "Still have that ladder?", 100],
-        [ME, { body: { kind: "text", text: "Yes, come by any evening" }, delivery: "failed", queuedId: "ladder" }, 96],
+        [
+            ME,
+            {
+                body: { kind: "text", text: "Yes, come by any evening" },
+                delivery: "failed",
+                problem: "Beepette closed before it was sent.",
+                queuedId: "ladder",
+            },
+            96,
+        ],
     ]);
     add(
         "allotment",
@@ -299,9 +315,29 @@ export function invent(add: Add, now: number): void {
         aside: "request",
         capabilities: { ...BASIC, requests: { button: true } },
     });
-    add("deals", "Bike shop", "whatsapp-1", 700, [["Bike shop", "Your service is due next month", 700]], {
-        lowPriority: true,
-    });
+    add(
+        "deals",
+        "Bike shop",
+        "whatsapp-1",
+        690,
+        [
+            ["Bike shop", "Your service is due next month", 10],
+            [
+                ME,
+                {
+                    body: { kind: "text", text: "Can I bring it in on Monday?" },
+                    delivery: "unknown",
+                    queuedId: "service",
+                },
+                1,
+            ],
+            [
+                ME,
+                { body: { kind: "text", text: "The back brake squeals too" }, delivery: "waiting", queuedId: "brake" },
+            ],
+        ],
+        { lowPriority: true },
+    );
     add(
         "alumni",
         "Course alumni",
