@@ -79,7 +79,7 @@ export function PollView({ m, poll, can }: { m: Message; poll: Poll; can: boolea
                 <Option key={o.id} o={o} poll={poll} disabled={!can || (full && !o.mine)} onChoose={() => cast(o.id)} />
             ))}
             <p className="text-xs text-soft">{facts(poll, offered)}</p>
-            {poll.refused && <p className="text-xs text-danger">The network didn't take your last vote. Vote again.</p>}
+            {poll.refused && <p className="text-xs text-danger">Your last vote may not have arrived. Vote again.</p>}
         </div>
     );
 }

@@ -1,5 +1,6 @@
 /** @file Finds the messages that the outbox lists, in the queue and among those that Beeper has already. */
 
+import { isBad } from "../domain/standing.ts";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { progressOf, type Outbox } from "../domain/outbox.ts";
 import type { Account, Chat, Message } from "../domain/types.ts";
@@ -16,10 +17,10 @@ export const CONFIRMS_WITHIN = 60_000;
 /** How long a message that Beeper has stays listed, in milliseconds. Later its chat still marks it. */
 const LISTED_FOR = 7 * 24 * 60 * 60_000;
 
-/** A message that Beeper has, and that the network turned down or hasn't confirmed. */
+/** A message that Beeper has, and that went wrong on the way to the network, or that it hasn't confirmed. */
 interface Unconfirmed {
     message: Message;
-    stage: "held" | "failed";
+    stage: "held" | "failed" | "unknown";
 }
 
 /** Whether a message was sent by this browser. Beeper adds those written in a network's own app without a report. */
@@ -51,7 +52,7 @@ export function unconfirmedIn(
     const ends: number[] = [];
     const listed: MatrixEvent[] = [];
     const found = sent.flatMap(({ e, newest, delivery }): Unconfirmed[] => {
-        const isFailed = delivery === "failed";
+        const isFailed = isBad(delivery);
         const isSilent = delivery === "accepted" && confirms && isFromHere(newest);
         if (!isFailed && !isSilent && delivery !== "sending") return [];
         if (isFailed) {
@@ -65,7 +66,7 @@ export function unconfirmedIn(
         if (message.body.kind === "deleted") return [];
         listed.push(e);
         ends.push(e.getTs() + LISTED_FOR, ...(message.disappears?.at ? [message.disappears.at] : []));
-        return [{ message, stage: isFailed ? "failed" : "held" }];
+        return [{ message, stage: delivery === "failed" || delivery === "unknown" ? delivery : "held" }];
     });
     return { events: listed, found, ends };
 }

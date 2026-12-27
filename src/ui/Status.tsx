@@ -14,8 +14,9 @@ function Trouble({ m, standing }: { m: Message; standing: Standing }) {
         <span className={`min-w-0 ${m.mine ? "text-right" : ""}`}>
             <Icon size={13} className="mr-1 inline align-[-2px]" />
             {label}
-            {standing === "unknown" && ". Check in Beeper before trying again"}
-            {standing === "failed" && m.problem && `. ${m.problem}`}
+            {standing === "unknown" && m.queuedId !== undefined
+                ? ". Check in Beeper before trying again"
+                : m.problem && isBad(standing) && `. ${m.problem}`}
             <button
                 type="button"
                 // As tall as a finger needs, without pushing the lines apart.

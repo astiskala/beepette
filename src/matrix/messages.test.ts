@@ -177,9 +177,20 @@ describe("what a message holds", () => {
         };
         const missing = { kind: "locked", reason: "The key for this message hasn't reached this browser yet." };
         expect(reasonFor(DecryptionFailureCode.MEGOLM_UNKNOWN_INBOUND_SESSION_ID)).toEqual(missing);
+        // The library is still looking in the backup when it reports these.
+        expect(reasonFor(DecryptionFailureCode.HISTORICAL_MESSAGE_WORKING_BACKUP)).toEqual(missing);
+        expect(reasonFor(DecryptionFailureCode.HISTORICAL_MESSAGE_BACKUP_UNCONFIGURED)).toEqual(missing);
         const unexplained = { kind: "locked", reason: "This browser couldn't unlock it." };
         for (const code of [DecryptionFailureCode.UNKNOWN_ERROR, DecryptionFailureCode.UNKNOWN_SENDER_DEVICE, null])
             expect(reasonFor(code)).toEqual(unexplained);
+    });
+    it("says that something locked may not be a message when it refers to another", async () => {
+        const about = { rel_type: "m.reference", event_id: "$poll" };
+        const chat = await room([raw("m.room.encrypted", ME, { ciphertext: "x", "m.relates_to": about })]);
+        const e = chat.getLiveTimeline().getEvents().at(-1)!;
+        vi.spyOn(e, "isDecryptionFailure").mockReturnValue(true);
+        const { body } = toMessage(chat, e, ME);
+        expect(body).toMatchObject({ kind: "locked", reason: expect.stringContaining("may be a vote") as string });
     });
 });
 
@@ -339,6 +350,12 @@ describe("a poll", () => {
         const b = await shown([poll, first, second, refused]);
         expect(counts(b)).toEqual(["1 mine", "0"]);
         expect(b).toMatchObject({ refused: true });
+    });
+    it("stays open when the network didn't take its end", async () => {
+        const poll = raw(START, ME, start());
+        const over = end(ME, poll);
+        const b = await shown([poll, over, status(BOT, over, { status: "FAIL_PERMANENT" })]);
+        expect(b).not.toHaveProperty("ended");
     });
     it.each([{ answers: [] }, { answers: "x" }, { question: {} }])("can't show one with %j", async (more) => {
         expect(await shown([raw(START, FRIEND, start(more))])).toEqual({ kind: "unsupported", what: "a poll" });

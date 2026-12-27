@@ -3,6 +3,7 @@
  * in words. A missing capability always means no.
  */
 
+import { isBad } from "./standing.ts";
 import { inWords } from "./text.ts";
 import type { Capabilities, Chat, FileRule, Media, MediaKind, Message } from "./types.ts";
 
@@ -34,7 +35,7 @@ export function allowedFor(m: Message, chat: Chat | undefined, on: boolean, now:
     const gone = m.body.kind === "deleted" || m.body.kind === "notice";
     if (chat?.route.state !== "clear" || !on || gone || m.queuedId !== undefined) return NOTHING;
     const can = chat.capabilities;
-    const reached = m.delivery !== "failed";
+    const reached = !isBad(m.delivery);
     const readable = m.body.kind !== "locked" && m.body.kind !== "unsupported";
     return {
         reply: !!can.reply && reached && readable,
@@ -60,7 +61,7 @@ export function span(seconds: number): string {
 
 /** Why the person's own words can't be edited, given that they can't. Undefined if it isn't about the network. */
 export function whyNoEdit(m: Message, chat: Chat, place: string): string | undefined {
-    const sent = m.mine && m.body.kind === "text" && m.queuedId === undefined && m.delivery !== "failed";
+    const sent = m.mine && m.body.kind === "text" && m.queuedId === undefined && !isBad(m.delivery);
     const can = chat.capabilities;
     if (!sent || chat.route.state !== "clear") return undefined;
     return can.edit && can.editSeconds !== undefined

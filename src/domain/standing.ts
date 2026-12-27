@@ -93,6 +93,12 @@ export function labelOf(m: Message, standing: Standing): string {
 /** A place at the start of a sentence. */
 const start = (place: string): string => place.charAt(0).toUpperCase() + place.slice(1);
 
+/** What to do before sending the same words again. Even a reported failure can turn out to have arrived. */
+const CHECK_FIRST = "Check there before you write it again, or it may arrive twice.";
+
+/** What the network's bridge said went wrong, as a sentence. */
+const reported = ({ problem }: Message): string => (problem ? ` ${problem.replace(/[.!]?$/, ".")}` : "");
+
 /** What a standing means, without naming a cause that isn't known. */
 function meaning(m: Message, standing: Standing, { place, connection }: Around): string {
     switch (standing) {
@@ -113,10 +119,12 @@ function meaning(m: Message, standing: Standing, { place, connection }: Around):
             return "It reached someone's device.";
         case "failed": {
             if (m.queuedId !== undefined || m.body.kind === "deleted") return m.problem ?? "The reason isn't known.";
-            const again = m.edited ? "" : " Write it again in the chat.";
-            return `Beeper has it, but ${place} turned it down.${again}${m.problem ? ` ${m.problem}` : ""}`;
+            const again = m.edited ? "" : ` ${CHECK_FIRST}`;
+            return `Beeper has it, but reports that it didn't get to ${place}.${reported(m)}${again}`;
         }
         case "unknown":
+            if (m.queuedId === undefined)
+                return `Beeper has it, but can't tell whether it got to ${place}.${reported(m)}${m.edited ? "" : ` ${CHECK_FIRST}`}`;
             return "No answer came back. Check in Beeper before trying again, or it may arrive twice.";
     }
 }
@@ -158,13 +166,19 @@ export function explain(m: Message, standing: Standing, around: Around): Explain
     };
 }
 
+/** What can still make a message readable. */
+const lockedNote = (verified: boolean | undefined): string =>
+    verified === false
+        ? "Verify this browser with your recovery key to read older messages."
+        : "It shows by itself if this browser gets the key.";
+
 /** Explains why a message has no words to show. Undefined if it has. */
 export function explainMissing({ body }: Message, verified: boolean | undefined): Explained | undefined {
     if (body.kind === "locked")
         return {
             label: "Can't be read yet",
             says: body.reason,
-            note: "It shows by itself if this browser gets the key.",
+            note: lockedNote(verified),
             steps: [verified === false ? "verify" : "health"],
         };
     if (body.kind !== "deleted") return undefined;

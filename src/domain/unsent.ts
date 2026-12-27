@@ -8,7 +8,7 @@ import type { Message } from "./types.ts";
  * - blocked: goes out by itself, once an earlier message of its chat is settled
  * - sending: on its way to Beeper
  * - held: Beeper has it, and the network hasn't confirmed it
- * - failed: certainly not sent, or the network turned it down
+ * - failed: certainly not sent, or reported as not sent by the network's bridge
  * - unknown: we cannot tell whether it went out, so the person decides what to do
  */
 export type Stage = "waiting" | "blocked" | "sending" | "held" | "failed" | "unknown";

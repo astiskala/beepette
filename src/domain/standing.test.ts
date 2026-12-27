@@ -95,6 +95,14 @@ describe("what a standing means", () => {
         expect(explain(queued("unknown", { edited: true }), "unknown", around()).label).toBe("Edit may not be sent");
     });
 
+    it("never calls a message refused when the network only gave no answer in time", () => {
+        const late = message({ delivery: "unknown", problem: "No answer in time" });
+        const { label, says, steps } = explain(late, "unknown", around());
+        expect(label).toBe("May not be sent");
+        expect(says).toMatch(/can't tell whether it got to WhatsApp\. No answer in time\. Check there before/);
+        expect(steps).toEqual([]);
+    });
+
     it("tells what waits for a connection from what waits for another message", () => {
         const m = queued("waiting");
         expect(explain(m, "waiting", around())).toMatchObject({ says: "It goes out by itself.", steps: ["drop"] });
@@ -112,7 +120,7 @@ describe("what a standing means", () => {
     it("blames the network only for what it reported", () => {
         const failed = message({ delivery: "failed", problem: "Not connected" });
         expect(explain(failed, "failed", around()).says).toBe(
-            "Beeper has it, but WhatsApp turned it down. Write it again in the chat. Not connected",
+            "Beeper has it, but reports that it didn't get to WhatsApp. Not connected. Check there before you write it again, or it may arrive twice.",
         );
         expect(explain(queued("failed", { problem: "It's too big." }), "failed", around()).says).toBe("It's too big.");
         expect(explain(queued("failed"), "failed", around()).says).toBe("The reason isn't known.");
@@ -144,7 +152,9 @@ describe("what a standing means", () => {
 it("explains why a message has no words, and how to get them if there is a way", () => {
     const locked = message({ mine: false, body: { kind: "locked", reason: "No key yet." } });
     expect(explainMissing(locked, false)).toMatchObject({ says: "No key yet.", steps: ["verify"] });
+    expect(explainMissing(locked, false)?.note).toContain("Verify this browser");
     expect(explainMissing(locked, true)?.steps).toEqual(["health"]);
+    expect(explainMissing(locked, true)?.note).not.toContain("Verify");
     expect(explainMissing(message({ body: { kind: "deleted" } }), true)?.label).toBe("Message deleted");
     expect(explainMissing(message({ body: { kind: "deleted", expired: true } }), true)?.label).toBe(
         "Message disappeared",

@@ -160,6 +160,15 @@ test("sends to the chosen network, encrypted, and follows the bridge's reports",
     await expect(bubble("Too big for them")).toContainText("Not sent. Signal is not connected");
     // It is in the chat already, so there is nothing here to send again.
     await expect(bubble("Too big for them").getByRole("button", { name: "Try again" })).toHaveCount(0);
+
+    await write("Lost on the way");
+    const late = await arrived(world.chats.signal, "Lost on the way");
+    const reason = "m.event_too_old";
+    await report(world, world.chats.signal, late.id, { status: "FAIL_RETRIABLE", reason, message: "No answer" });
+    await expect(bubble("Lost on the way")).toContainText("May not be sent. No answer");
+    await bubble("Lost on the way").getByRole("button", { name: /^Why/ }).click();
+    await expect(page.getByRole("dialog")).toContainText("or it may arrive twice");
+    await page.keyboard.press("Escape");
 });
 
 test("replies on the message's own network, and only where the network allows it", async () => {
