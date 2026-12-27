@@ -19,7 +19,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 
 ## Features
 
-- **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unanswered chats, drafts, direct chats or groups.
+- **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unread or unanswered chats, drafts, direct chats or groups.
 - **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do.
 - **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.

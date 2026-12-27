@@ -46,6 +46,17 @@ describe("the filter", () => {
         expect(ids({ what: "unanswered" })).toEqual([["pinned"], ["group"]]);
         expect(ids({ what: "drafts" })).toEqual([["pinned group"], ["draft"]]);
     });
+    it("shows unread chats, also those marked by hand, and keeps the open one after it is read", () => {
+        const chats = (["new", "marked", "read"] as const).map((id) => ({
+            ...convo(id, [theirs]),
+            unread: id === "new" ? 2 : 0,
+            markedUnread: id === "marked",
+        }));
+        const left = (openId?: string) =>
+            narrow({ pinned: [], rest: chats }, { what: "unread" }, new Set(), openId).rest.map((c) => c.id);
+        expect(left()).toEqual(["new", "marked"]);
+        expect(left("read")).toEqual(["new", "marked", "read"]);
+    });
     it("combines both parts", () => {
         expect(ids({ who: "direct", what: "unanswered" })).toEqual([["pinned"], []]);
         expect(ids({ who: "groups", what: "drafts" })).toEqual([["pinned group"], []]);

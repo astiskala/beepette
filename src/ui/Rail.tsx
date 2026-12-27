@@ -68,11 +68,7 @@ export function Rail() {
     // On a phone the menu above the list has the rest, which leaves room for the networks.
     const phone = usePhone();
     const views = viewsFor(all, {}, view, useOutbox().length).filter(
-        (v) =>
-            !phone ||
-            ["inbox", "unread"].includes(v.id) ||
-            v.id === view ||
-            (["requests", "outbox"].includes(v.id) && v.count > 0),
+        (v) => !phone || v.id === "inbox" || v.id === view || (["requests", "outbox"].includes(v.id) && v.count > 0),
     );
     return (
         <nav
@@ -88,8 +84,7 @@ export function Rail() {
                             label={v.label}
                             shortcut={letterKeys ? v.key : undefined}
                             active={everywhere && view === v.id}
-                            // The unread list would only repeat the inbox's number.
-                            count={v.id === "inbox" ? totals.all : v.id === "unread" ? 0 : v.count}
+                            count={v.id === "inbox" ? totals.all : v.count}
                             counts={v.id === "inbox" ? "unread" : v.id === "outbox" ? "not arrived" : "waiting"}
                             onClick={() => set({ view: v.id, network: undefined, label: undefined, filter: {} })}
                         >

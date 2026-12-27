@@ -191,8 +191,9 @@ test("the row menu pins a chat", async ({ page }) => {
     await expect(page.getByRole("group", { name: "Pinned" }).locator('[data-chat="kavya"]')).toBeVisible();
 });
 
-test("reading an unread chat keeps it in the unread list until you leave it", async ({ page }) => {
-    await page.getByRole("button", { name: /^Unread/ }).click();
+test("reading an unread chat keeps it among the unread ones until you leave it", async ({ page }) => {
+    await page.getByRole("button", { name: /^Filter chats/ }).click();
+    await page.getByRole("menuitemradio", { name: /^Unread/ }).click();
     await row(page, "studio").click();
     await expect(row(page, "studio")).toBeVisible();
     await row(page, "daniela").click();

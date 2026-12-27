@@ -39,7 +39,7 @@ export interface Conversation {
 }
 
 /** A part of the inbox that can be shown on its own. The outbox lists messages, and the others chats. */
-export type View = "inbox" | "unread" | "low" | "snoozed" | "requests" | "archive" | "outbox";
+export type View = "inbox" | "low" | "snoozed" | "requests" | "archive" | "outbox";
 
 /** The networks and accounts, by id, to look up what a chat belongs to. */
 export interface Directory {
@@ -170,8 +170,6 @@ function inView(c: Conversation, view: View): boolean {
     switch (view) {
         case "inbox":
             return !c.archived && !c.lowPriority && !c.snoozedUntil;
-        case "unread":
-            return inView(c, "inbox") && isUnread(c);
         case "low":
             return !c.archived && c.lowPriority;
         case "snoozed":
@@ -200,14 +198,13 @@ export interface ListResult {
 /**
  * Picks and sorts the conversations of a view.
  * Chats set aside stay out of the inbox, and show in the archive or low priority if they are there too. Message
- * requests have a list of their own. Hidden chats show under their network, since they have no other place. `openId`
- * keeps the chat being read in the unread list after opening it marks it read.
+ * requests have a list of their own. Hidden chats show under their network, since they have no other place.
  */
-export function listFor(all: Conversation[], view: View, { network, label }: Scope = {}, openId?: string): ListResult {
-    const out = view === "inbox" || view === "unread";
+export function listFor(all: Conversation[], view: View, { network, label }: Scope = {}): ListResult {
+    const out = view === "inbox";
     const shown = all.filter(
         (c) =>
-            (inView(c, view) || (view === "unread" && c.id === openId && inView(c, "inbox"))) &&
+            inView(c, view) &&
             (label
                 ? c.labels.includes(label)
                 : network
@@ -236,7 +233,7 @@ export function unreadTotals(all: Conversation[]): {
     const byLabel = new Map<string, number>();
     let count = 0;
     for (const c of all) {
-        if (c.muted || c.aside || !inView(c, "unread")) continue;
+        if (c.muted || c.aside || !isUnread(c) || !inView(c, "inbox")) continue;
         count++;
         for (const n of c.networkIds) byNetwork.set(n, (byNetwork.get(n) ?? 0) + 1);
         for (const l of c.labels) byLabel.set(l, (byLabel.get(l) ?? 0) + 1);

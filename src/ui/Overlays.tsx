@@ -83,12 +83,13 @@ function Palette() {
                 hint: letterKeys ? key : "",
                 run: () => set({ view: v }),
             })),
-            ...FILTERS.map(({ label: name, filter }) => ({
+            ...FILTERS.map(({ label: name, filter, key }) => ({
                 icon: <ListFilter size={18} className="mx-1 text-soft" />,
                 id: `f-${name}`,
                 label: name,
-                hint: "",
-                run: () => set({ filter }),
+                hint: letterKeys ? (key ?? "") : "",
+                // The outbox holds messages, which have no filter.
+                run: () => set({ filter, ...(view === "outbox" && { view: "inbox" as const }) }),
             })),
             ...(["light", "dark", "system"] as const).map((t) => ({
                 id: `t-${t}`,
@@ -225,7 +226,7 @@ function Palette() {
 }
 
 /** Whether a shortcut is a letter, a number or a question mark by itself, which can be turned off. */
-const isLetter = (keys: string[]) => /^[A-Z?1]$/.test(keys[0] ?? "");
+const isLetter = (keys: string[]) => /^[A-Z?12]$/.test(keys[0] ?? "");
 
 /** The list of keyboard shortcuts. */
 function Help() {
