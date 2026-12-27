@@ -405,7 +405,7 @@ test("an edit that may be lost waits for the person, and can be dropped", async 
     proxy.faults = ["lose request"];
     await menu("Original words", "Edit");
     await write("Changed words");
-    await expect(bubble("Changed words")).toContainText("Can't tell if this edit was sent");
+    await expect(bubble("Changed words")).toContainText("Edit may not be sent");
     await bubble("Changed words").getByRole("button", { name: "Drop the edit" }).click();
     await expect(bubble("Original words")).toBeVisible();
     await expect(bubble("Changed words")).toHaveCount(0);

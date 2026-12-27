@@ -22,8 +22,12 @@ import { richFrom } from "./html.ts";
 import { bridgesOf } from "./rooms.ts";
 
 const WAITING = "The key for this message hasn't reached this browser yet.";
+/** For a failure that the library doesn't explain, or whose cause wouldn't help the person. */
+const UNEXPLAINED = "This browser couldn't unlock it.";
 /** Why a message can't be read, in words for the person. */
 const REASONS: Partial<Record<DecryptionFailureCode, string>> = {
+    [DecryptionFailureCode.MEGOLM_UNKNOWN_INBOUND_SESSION_ID]: WAITING,
+    [DecryptionFailureCode.OLM_UNKNOWN_MESSAGE_INDEX]: WAITING,
     [DecryptionFailureCode.HISTORICAL_MESSAGE_NO_KEY_BACKUP]:
         "Verify this browser with your recovery key to read older messages.",
     [DecryptionFailureCode.HISTORICAL_MESSAGE_BACKUP_UNCONFIGURED]:
@@ -222,7 +226,7 @@ function eventBody(e: MatrixEvent): Body {
     if (e.isDecryptionFailure())
         return {
             kind: "locked",
-            reason: REASONS[e.decryptionFailureReason ?? DecryptionFailureCode.UNKNOWN_ERROR] ?? WAITING,
+            reason: REASONS[e.decryptionFailureReason ?? DecryptionFailureCode.UNKNOWN_ERROR] ?? UNEXPLAINED,
         };
     if (e.getType() === "m.room.encrypted") return { kind: "locked", reason: "Unlocking this message." };
     return bodyOf(e.getType(), contentOf(e));

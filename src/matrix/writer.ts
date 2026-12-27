@@ -31,7 +31,7 @@ export function refusal(e: unknown): string {
         if (e.errcode === "M_FORBIDDEN") return "Beeper didn't allow it.";
         if (e.errcode === "M_TOO_LARGE") return "It's too big.";
         if (e.errcode === "M_UNKNOWN_TOKEN") return "This browser is signed out.";
-        return `Beeper answered with an error (${e.errcode ?? e.httpStatus ?? "unknown"}).`;
+        return "Beeper answered with an error.";
     }
     // Firefox can hold a request while it is offline, until it takes too long and is cut off.
     const cutOff = e instanceof DOMException && ["AbortError", "TimeoutError"].includes(e.name);

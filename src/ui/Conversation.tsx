@@ -150,7 +150,7 @@ function Dialogs({ c }: { c: Convo }) {
         <>
             <RemoveDialog c={c} />
             {dating && <DateDialog c={c} />}
-            {about && <MessageInfo m={about} />}
+            {about && <MessageInfo of={about} />}
             {reacting && <ReactDialog m={reacting} />}
             {viewing?.body.kind === "image" && (
                 <Viewer m={viewing} media={viewing.body} onClose={() => useUi.setState({ viewing: undefined })} />

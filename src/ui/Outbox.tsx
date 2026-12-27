@@ -1,61 +1,30 @@
-import { CircleCheck, Clock, Hourglass, Send, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { bodyText } from "../domain/preview.ts";
-import type { Stage } from "../domain/unsent.ts";
-import type { Snapshot, Source } from "../source/source.ts";
+import { isBad, labelOf } from "../domain/standing.ts";
+import type { Source } from "../source/source.ts";
 import { openAt } from "./actions.ts";
 import { ConversationFace, Face, NetworkBadge } from "./bits.tsx";
-import { accountName, useInbox, useOutbox, useSnapshot, useSource, type OutboxRow } from "./data.ts";
+import { accountName, useInbox, useOutbox, useSource, type OutboxRow } from "./data.ts";
 import { exact, listTime } from "./format.ts";
 import { useUi } from "./state.ts";
 import { UnsentButtons } from "./UnsentButtons.tsx";
+import { STANDING_ICONS, shownAs, useExplained } from "./useStanding.ts";
 import { rowId } from "./useTarget.ts";
 
-/** How each stage looks, and what it is called for a message and for an edit. A bad one needs the person. */
-const STAGES: Record<Stage, { icon: LucideIcon; label: string; edit?: string; bad?: true }> = {
-    waiting: { icon: Clock, label: "Waiting to send" },
-    blocked: { icon: Hourglass, label: "Behind an earlier message" },
-    sending: { icon: Send, label: "Sending" },
-    held: { icon: CircleCheck, label: "Held by Beeper" },
-    failed: { icon: TriangleAlert, label: "Not sent", edit: "Edit not sent", bad: true },
-    unknown: { icon: TriangleAlert, label: "May not be sent", edit: "Edit may not be sent", bad: true },
-};
-
-/** Why a message hasn't arrived, and what happens next or what the person can do. Empty if its stage says it all. */
-function reasonFor({ message: m, stage }: OutboxRow, place: string, { status, changes }: Snapshot): string {
-    switch (stage) {
-        case "waiting":
-            if (changes === "ended") return `It stays here. ${status.text}.`;
-            return status.kind === "live" ? "" : "It goes out once Beeper can be reached.";
-        case "blocked":
-            return "It goes out once the one before it in this chat is sent or deleted.";
-        case "sending":
-            return "";
-        case "held":
-            return `Beeper has it, but ${place} hasn't confirmed it yet.`;
-        case "failed":
-            if (m.queuedId !== undefined) return m.problem ?? "Something went wrong.";
-            return `Beeper has it, but ${place} turned it down. Write it again in the chat.${m.problem ? ` ${m.problem}` : ""}`;
-        case "unknown":
-            return "No answer came back. Check in Beeper before trying again, or it may arrive twice.";
-    }
-}
-
-/** Opens the chat where the message is. A queued edit shows on the message it changes, if that is loaded. */
+/** Opens the chat where the message is. */
 function goTo(source: Source, { message: m, c }: OutboxRow): void {
     if (!c) return;
-    const shown = source.page(m.chatId).messages.find((x) => m.queuedId !== undefined && x.queuedId === m.queuedId);
-    openAt(c, { chatId: m.chatId, id: (shown ?? m).id });
+    openAt(c, { chatId: m.chatId, id: shownAs(source, m).id });
 }
 
 /** One message, with its chat, where it was to go, and why it isn't there. */
 function OutboxItem({ row }: { row: OutboxRow }) {
     const source = useSource();
-    const snapshot = useSnapshot();
     const { dir } = useInbox();
     const active = useUi((s) => s.selected !== undefined && s.selected === row.c?.id);
     const { message: m, accountId, stage, c } = row;
-    const { icon: Icon, label, edit, bad } = STAGES[stage];
+    const { explained } = useExplained(m);
+    const Icon = STANDING_ICONS[stage];
     const name = c?.name ?? "A chat that is gone";
     const place = accountName(accountId, dir);
     const words = bodyText(m.body);
@@ -92,17 +61,17 @@ function OutboxItem({ row }: { row: OutboxRow }) {
                     </span>
                     <span className="mt-1 line-clamp-2 text-sm wrap-anywhere">{words}</span>
                     <span
-                        className={`mt-1 flex items-center gap-1 text-xs font-medium ${bad ? "text-danger" : "text-ink"}`}
+                        className={`mt-1 flex items-center gap-1 text-xs font-medium ${isBad(stage) ? "text-danger" : "text-ink"}`}
                     >
-                        <Icon size={13} className="shrink-0" /> {m.edited ? (edit ?? label) : label}
+                        <Icon size={13} className="shrink-0" /> {labelOf(m, stage)}
                     </span>
-                    <span className="block text-xs wrap-anywhere text-soft">{reasonFor(row, place, snapshot)}</span>
+                    <span className="block text-xs wrap-anywhere text-soft">{explained?.says}</span>
                 </span>
             </button>
-            {m.queuedId !== undefined && stage !== "sending" && (
+            {m.queuedId !== undefined && explained?.steps.includes("drop") && (
                 // Lines the first button up with the words.
                 <span className="flex pb-1 pl-12.5 touch:pl-11.5">
-                    <UnsentButtons m={m} id={m.queuedId} retry={!!bad} about={words.slice(0, 60)} />
+                    <UnsentButtons m={m} id={m.queuedId} about={words.slice(0, 60)} />
                 </span>
             )}
         </li>

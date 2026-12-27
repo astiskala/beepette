@@ -414,7 +414,7 @@ it("never shows an address or an id when something is refused", () => {
         refusal(new sdk.MatrixError({ errcode, error: "about !room:server" }, status, "https://matrix.example/!room"));
     expect(error("M_FORBIDDEN")).toBe("Beeper didn't allow it.");
     expect(error("M_UNKNOWN_TOKEN")).toBe("This browser is signed out.");
-    expect(error("M_ODD")).toBe("Beeper answered with an error (M_ODD).");
+    expect(error("M_ODD")).toBe("Beeper answered with an error.");
     expect(refusal(new sdk.ConnectionError("!room"))).toBe("Can't reach Beeper.");
     expect(refusal(new Error("!room"))).toBe("Something went wrong before it left this browser.");
 });

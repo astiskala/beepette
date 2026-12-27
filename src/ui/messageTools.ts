@@ -53,11 +53,13 @@ export function reactFast(source: Source, m: Message, can: boolean, chat: Chat |
 export const copyable = (m: Message) =>
     m.body.kind === "text" || m.body.kind === "notice" ? m.body.text : "mime" in m.body ? m.body.caption : undefined;
 
-/** What there is to say about who read a message and who reacted, as the name of a menu item. */
+/** What there is to say about a message, as the name of a menu item: who read it and reacted, or how it stands. */
 export function infoLabel(m: Message): string | undefined {
     const reacted = m.reactions?.some((r) => r.by?.length);
     if (m.seen?.length) return reacted ? "Who saw it and reacted" : "Who saw it";
-    return reacted ? "Who reacted" : undefined;
+    if (reacted) return "Who reacted";
+    const isGone = m.body.kind === "locked" || m.body.kind === "deleted";
+    return isGone || (m.mine && m.delivery) ? "About this message" : undefined;
 }
 
 /** Whether a message's menu would have anything in it. A message of a thread always leads somewhere. */

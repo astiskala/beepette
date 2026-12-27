@@ -1,6 +1,7 @@
 import { CircleCheck, CircleHelp, CloudOff, Ellipsis, RefreshCw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useContext } from "react";
 import { overall, type Area, type Check, type Condition, type Remedy } from "../domain/health.ts";
+import { STANDINGS } from "../domain/standing.ts";
 import type { Stage } from "../domain/unsent.ts";
 import { useSnapshot } from "./data.ts";
 import { dateName, exact, fileSize } from "./format.ts";
@@ -35,14 +36,8 @@ const CONDITIONS: Record<Condition, { icon: LucideIcon; tone: string; label: str
     unknown: { icon: CircleHelp, tone: "text-soft", label: "Unknown", sum: "Not everything is known yet" },
 };
 
-const STAGES: Record<Stage, string> = {
-    failed: "Not sent",
-    unknown: "May not be sent",
-    waiting: "Waiting to send",
-    blocked: "Behind an earlier message",
-    sending: "Sending",
-    held: "Not confirmed by the network yet",
-};
+/** The stages in the order in which they need the person. */
+const STAGES: Stage[] = ["failed", "unknown", "waiting", "blocked", "sending", "held"];
 const whole = new Intl.NumberFormat();
 
 /** The numbers behind what is said about an area. */
@@ -70,9 +65,9 @@ function factsOf(area: Area, { status, online, space, index }: Known, stages: St
                 ...(index?.since === undefined ? [] : [["Oldest one", dateName(index.since)] as [string, string]]),
             ];
         case "outbox":
-            return (Object.keys(STAGES) as Stage[]).flatMap((s): [string, string][] => {
+            return STAGES.flatMap((s): [string, string][] => {
                 const n = stages.filter((x) => x === s).length;
-                return n ? [[STAGES[s], whole.format(n)]] : [];
+                return n ? [[STANDINGS[s], whole.format(n)]] : [];
             });
         case "networks":
             return [];
