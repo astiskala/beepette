@@ -101,10 +101,16 @@ test("looks further back when asked, and goes to what it finds", async () => {
 test("shows people's pictures, and keeps them for the next start", async () => {
     await closeSearch();
     const face = row(world.chats.basic).locator("img[src^='blob:']");
+    // Its width is known before all of it is read, and Firefox calls a picture that a reload cuts off corrupt.
+    const size = () =>
+        face.evaluate(async (i: HTMLImageElement) => {
+            await i.decode();
+            return i.naturalWidth;
+        });
     await expect(face).toHaveCount(0);
     await world.friend.setAvatarUrl(await uploadPicture(world.friend));
     await expect(face).toBeVisible();
-    expect(await face.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(128);
+    expect(await size()).toBe(128);
     const downloads: string[] = [];
     const note = (r: Request) => {
         if (r.url().includes("/media/download/")) downloads.push(r.url());
@@ -112,6 +118,7 @@ test("shows people's pictures, and keeps them for the next start", async () => {
     page.on("request", note);
     await page.reload();
     await expect(face).toBeVisible();
+    expect(await size()).toBe(128);
     page.off("request", note);
     expect(downloads).toEqual([]);
 });
