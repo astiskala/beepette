@@ -12,6 +12,11 @@ const change = async (page: Page, set: () => Promise<unknown>) => {
     await set();
     await settings(page).getByRole("button", { name: "Close" }).click();
 };
+/** Starts the page again. Only once it has loaded, or the browser reports the files that the reload cuts off. */
+const again = async (page: Page) => {
+    await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+    await page.reload();
+};
 const check = (page: Page, name: string, on: boolean) =>
     change(page, () => settings(page).getByRole("checkbox", { name }).setChecked(on));
 
@@ -65,7 +70,7 @@ test("notifications can keep to some networks and messages, also after a reload"
         Object.defineProperty(Notification, "permission", { get: () => "granted" });
         Notification.requestPermission = () => Promise.resolve("granted");
     });
-    await page.reload();
+    await again(page);
     const open = () => page.getByRole("button", { name: "Settings", exact: true }).click();
     await open();
     await expect(settings(page).getByLabel("Notify about")).toHaveCount(0);
@@ -78,7 +83,7 @@ test("notifications can keep to some networks and messages, also after a reload"
     await settings(page).getByRole("checkbox", { name: "Discord" }).press("Space");
     await expect(settings(page).getByText("Networks (7 of 8)")).toBeVisible();
 
-    await page.reload();
+    await again(page);
     await open();
     await expect(settings(page).getByLabel("Notify about")).toHaveValue("mentions");
     await expect(settings(page).getByLabel("Sound")).toHaveValue("chime");
@@ -92,7 +97,7 @@ test("says when the browser has withdrawn its permission to notify", async ({ pa
         localStorage.setItem("beepette-ui", JSON.stringify({ alerts: "text" }));
         Object.defineProperty(Notification, "permission", { get: () => "denied" });
     });
-    await page.reload();
+    await again(page);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(settings(page).getByRole("alert")).toContainText("Your browser blocks notifications");
 });
