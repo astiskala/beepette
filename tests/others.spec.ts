@@ -97,6 +97,47 @@ test("accepts a message request only when asked, and moves it to the inbox", asy
     await expect(row(page, "stranger")).toBeVisible();
 });
 
+test("shows where a request is from, and opening it doesn't accept it", async ({ page }) => {
+    await page.getByRole("button", { name: /^Requests/ }).click();
+    await expect(page.getByText(/^Opening a request marks it as read/)).toBeVisible();
+    await expect(row(page, "stranger")).toContainText("LinkedIn");
+    await expect(row(page, "garden")).toContainText("Group on Signal");
+    await row(page, "stranger").focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    const bar = page.getByRole("region", { name: "Message request" });
+    await expect(bar).toContainText("Group request on Signal");
+    // Signal here accepts with a reply only.
+    await expect(bar.getByRole("button", { name: "Accept" })).toHaveCount(0);
+    await row(page, "stranger").click();
+    await expect(bar).toContainText("Message request on LinkedIn");
+    await expect(page.locator("[data-chat]")).toHaveCount(3);
+});
+
+test("offers nothing for a request whose network supports nothing, and says where to go instead", async ({ page }) => {
+    await page.getByRole("button", { name: /^Requests/ }).click();
+    await row(page, "prize").click();
+    const bar = page.getByRole("region", { name: "Message request" });
+    await expect(bar).toContainText("Replying or reacting may accept it");
+    await expect(bar).toContainText("To block or report, use Beeper or Instagram.");
+    await expect(bar.getByRole("button")).toHaveCount(0);
+});
+
+test("deletes a request once confirmed, without calling it a block", async ({ page }) => {
+    await page.getByRole("button", { name: /^Requests/ }).click();
+    await row(page, "stranger").click();
+    const bar = page.getByRole("region", { name: "Message request" });
+    const ask = page.getByRole("dialog", { name: "Delete chat" });
+    await bar.getByRole("button", { name: "Delete" }).click();
+    await expect(ask).toContainText("This doesn't block anyone");
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(row(page, "stranger")).toBeVisible();
+    await bar.getByRole("button", { name: "Delete" }).click();
+    await ask.getByRole("button", { name: "Delete" }).click();
+    await expect(row(page, "stranger")).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+});
+
 test("a name in a group leads to a chat with only that person", async ({ page }) => {
     await page.locator('[data-chat="studio"]').click();
     const log = page.getByRole("log");

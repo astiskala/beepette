@@ -1,21 +1,9 @@
 /** @file The conversations written for the demo. The tests look for many of these names and words. */
 
-import type { Chat, Message, Route } from "../domain/types.ts";
+import type { Add } from "./adding.ts";
+import { requests } from "./requests.ts";
 import { threadLines } from "./threads.ts";
 import { answering, BASIC, HOUR, ME, MIN, naming } from "./invented.ts";
-
-/**
- * Adds one chat with these lines: who, what, and how many minutes before the chat's last activity. That was
- * `minutesAgo` minutes before now.
- */
-export type Add = (
-    id: string,
-    name: string,
-    accountId: string | Route,
-    minutesAgo: number,
-    lines: [string, string | Partial<Message>, number?][],
-    extra?: Partial<Chat>,
-) => void;
 
 /** The chats the demo opens with. */
 export function invent(add: Add, now: number): void {
@@ -313,10 +301,7 @@ export function invent(add: Add, now: number): void {
     add("nowhere", "Beeper updates", { state: "unknown" }, 60 * 30, [
         ["Beeper updates", "Your weekly summary is ready", 60 * 30],
     ]);
-    add("stranger", "Wanjiru Marchetti", "linkedin-1", 300, [["Wanjiru Marchetti", "We met at the fair", 300]], {
-        aside: "request",
-        capabilities: { ...BASIC, requests: { button: true } },
-    });
+    requests(add);
     add(
         "deals",
         "Bike shop",

@@ -6,7 +6,8 @@ import type { Draft, Found, GroupChange, MessagePage, Organise, Part, Snapshot, 
 import { NETWORKS, ACCOUNTS, CARD, FULL, MIN, history, HOUR, PAGE, ME, people, faceOf, marks } from "./invented.ts";
 import { drawing, portrait, tone } from "./media.ts";
 import * as changes from "./changes.ts";
-import { invent, type Add } from "./chats.ts";
+import { writers, type Add } from "./adding.ts";
+import { invent } from "./chats.ts";
 import { olderChats } from "./older.ts";
 import { DemoSearch } from "./search.ts";
 import { DemoOutbox } from "./unsent.ts";
@@ -44,11 +45,10 @@ export class DemoSource implements Source {
                     ? { body: { kind: "text", text: body } }
                     : { body: { kind: "text", text: "" }, ...body }),
             }));
-            const names = [...new Set(lines.map(([s]) => s).filter((s) => s !== ME))];
-            this.all.set(id, [
-                ...history(id, names.length ? names : [name], (messages[0]?.at ?? last) - 3 * HOUR, 90),
-                ...messages,
-            ]);
+            const names = writers(lines, name);
+            // Someone who sent a request hasn't been written with before.
+            const older = history(id, names, (messages[0]?.at ?? last) - 3 * HOUR, extra.aside === "request" ? 0 : 90);
+            this.all.set(id, [...older, ...messages]);
             const final = messages.at(-1);
             chats.push({
                 id,
@@ -56,7 +56,7 @@ export class DemoSource implements Source {
                 ...(names.length > 1 ? {} : { picture: faceOf(name) }),
                 group: names.length > 1,
                 route,
-                participants: people(...(names.length ? names : [name])),
+                participants: people(...names),
                 capabilities: FULL,
                 archived: false,
                 lowPriority: false,
