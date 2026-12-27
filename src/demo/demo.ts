@@ -18,7 +18,7 @@ export class DemoSource implements Source {
     private readonly listeners = new Set<() => void>();
     private snap: Snapshot;
     private readonly all = new Map<string, Message[]>();
-    readonly searchCare = new DemoSearch(this.all);
+    readonly searchCare = new DemoSearch(this.all, (id) => this.snap.chats.find((c) => c.id === id)?.unread ?? 0);
     private readonly outbox = new DemoOutbox();
     private readonly shown = new Map<string, number>();
     private readonly pages = new Map<string, MessagePage>();

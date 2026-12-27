@@ -3,7 +3,7 @@
  * implement it, and src/ui knows nothing else about either.
  */
 
-import type { ActivityQuery, Collected } from "../domain/activity.ts";
+import type { ActivityRequest, Collected } from "../domain/activity.ts";
 import type { Entry, Narrow } from "../domain/findable.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type {
@@ -152,7 +152,7 @@ export interface Coverage {
 /** The index that search looks through. Nothing here touches anything else that is saved. */
 export interface SearchCare {
     /** Collects the messages that mention the person or answer theirs. Nothing is marked as read by it. */
-    activity(query: ActivityQuery): Promise<Activity>;
+    activity(request: ActivityRequest): Promise<Activity>;
     /** Calls back when the index was told of something new. Returns a way to stop that. */
     watch(listener: () => void): () => void;
     /** Tells what the index holds now. */

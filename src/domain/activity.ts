@@ -7,14 +7,23 @@ import type { Body } from "./types.ts";
 /** The parts of Activity. */
 export type Part = "all" | "mentions" | "replies";
 
-/** What to collect, and how much of it. */
-export interface ActivityQuery {
+/** What the page asks for, and how much of it. */
+export interface ActivityRequest {
     chatIds: string[];
     part: Part;
     /** The most messages to give. The counts are of all there are. */
     most: number;
-    /** How many messages of others are unread in each chat, if any. */
-    unread: Record<string, number>;
+    /** Which chats have unread messages. */
+    unread: string[];
+}
+
+/** What to collect from the index. */
+export interface ActivityQuery extends Omit<ActivityRequest, "unread"> {
+    /**
+     * The messages known to be unread, by chat. A number of them wouldn't do: the index misses messages, such as those
+     * that can't be decrypted, so counting back from its newest one can reach messages that were read long ago.
+     */
+    unread: Record<string, string[]>;
 }
 
 /** One message in Activity. */
@@ -22,7 +31,7 @@ export interface Happening {
     entry: Entry;
     mention: boolean;
     reply: boolean;
-    /** It is among the unread messages of its chat. */
+    /** It is known to be unread. */
     fresh: boolean;
 }
 
@@ -65,7 +74,7 @@ export function collect(
     now: number,
 ): Collected {
     const chats = new Set(chatIds);
-    const passed = new Map<string, number>();
+    const waiting = new Map(Object.entries(unread).map(([id, messages]) => [id, new Set(messages)]));
     const all: Collected = { items: [], counts: { all: 0, mentions: 0, replies: 0 }, fresh: {}, count: 0 };
     for (const entry of newestFirst) {
         const { chatId, to } = entry;
@@ -73,12 +82,10 @@ export function collect(
         all.count++;
         all.since = entry.at;
         if (entry.mine) continue;
-        const newer = passed.get(chatId) ?? 0;
-        passed.set(chatId, newer + 1);
         const about = relation(entry, to === undefined ? undefined : find(chatId, to));
         if (!about) continue;
         const { mention, reply } = about;
-        const fresh = newer < (unread[chatId] ?? 0);
+        const fresh = !!waiting.get(chatId)?.has(entry.id);
         all.counts.all++;
         if (mention) all.counts.mentions++;
         if (reply) all.counts.replies++;

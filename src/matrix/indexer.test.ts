@@ -362,7 +362,7 @@ describe("how far search reaches", () => {
 });
 
 describe("what messages have to do with the person", () => {
-    const query = { chatIds: [CHAT], part: "all" as const, most: 9, unread: {} };
+    const query = { chatIds: [CHAT], part: "all" as const, most: 9, unread: [] };
     const replyTo = (of: Json) => ({ "m.relates_to": { "m.in_reply_to": { event_id: of.event_id } } });
     it("notes mentions and replies, also in messages that were edited", async () => {
         const mine = text(ME, "who cooks?");
@@ -401,6 +401,64 @@ describe("what messages have to do with the person", () => {
         expect(saved[CHAT]).toMatchObject({ related: true });
         await restart();
         expect(indexer.goals.size).toBe(0);
+    });
+});
+
+describe("what is new in activity", () => {
+    const names = { "m.mentions": { user_ids: [ME] } };
+    const fresh = async (unread = [CHAT]) => {
+        const { items } = await indexer.activity({ chatIds: [CHAT], part: "all", most: 9, unread });
+        return items.map((i) => [i.entry.text, i.fresh]);
+    };
+    const count = (room: sdk.Room, n: number) => {
+        room.setUnreadNotificationCount(sdk.NotificationCountType.Total, n);
+    };
+    it("doesn't make up for messages the index lacks with older ones", async () => {
+        const seen = text(FRIEND, "seen", names);
+        const locked = raw("m.room.encrypted", FRIEND, { algorithm: "m.megolm.v1.aes-sha2" });
+        const timed = text(FRIEND, "timed", { "com.beeper.disappearing_timer": { type: "after_send", timer: 1 } });
+        const deleted = text(FRIEND, "deleted", names);
+        const room = await chatWith([seen, locked, timed, deleted]);
+        count(room, 3);
+        room.findEventById(String(deleted.event_id))?.makeRedacted(
+            new sdk.MatrixEvent(raw("m.room.redaction", FRIEND, {}, { redacts: deleted.event_id })),
+            room,
+        );
+        await read();
+        expect(await fresh()).toEqual([["seen", false]]);
+        count(room, 4);
+        expect(await fresh()).toEqual([["seen", true]]);
+        // Shown as read here already, before the server says so.
+        expect(await fresh([])).toEqual([["seen", false]]);
+    });
+    it("knows of the unread messages it read before the loaded ones, but not after a gap", async () => {
+        const [read1, new1, new2] = [text(FRIEND, "1", names), text(FRIEND, "2", names), text(FRIEND, "3", names)];
+        const room = await chatWith([new2]);
+        count(room, 2);
+        await read();
+        answer = () => json({ chunk: [new1, read1], start: "older" });
+        await indexer.further([CHAT], 1);
+        expect(await fresh()).toEqual([
+            ["3", true],
+            ["2", true],
+            ["1", false],
+        ]);
+        indexer.reset(CHAT);
+        expect(await fresh()).toEqual([
+            ["3", true],
+            ["2", false],
+            ["1", false],
+        ]);
+    });
+    it("stays right while the index is built again", async () => {
+        const seen = text(FRIEND, "seen", names);
+        const room = await chatWith([text(FRIEND, "a"), text(FRIEND, "b")], "older");
+        count(room, 2);
+        await read();
+        await indexer.clear();
+        indexer.wake([]);
+        index.put({ chatId: CHAT, id: String(seen.event_id), at: 1, sender: "Dana", text: "seen", names: "surely" });
+        expect(await fresh()).toEqual([["seen", false]]);
     });
 });
 
