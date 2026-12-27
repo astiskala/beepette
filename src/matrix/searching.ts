@@ -1,5 +1,5 @@
 import type { MatrixClient } from "matrix-js-sdk";
-import type { ActivityQuery } from "../domain/activity.ts";
+import type { ActivityRequest } from "../domain/activity.ts";
 import type { Narrow } from "../domain/findable.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Activity, Coverage, Found, SearchCare } from "../source/source.ts";
@@ -49,9 +49,9 @@ export class Searching implements SearchCare {
     }
 
     /** Collects the messages that mention the person or answer theirs. */
-    async activity(query: ActivityQuery): Promise<Activity> {
+    async activity(request: ActivityRequest): Promise<Activity> {
         const indexer = this.ready();
-        const found = await indexer.activity(query);
+        const found = await indexer.activity(request);
         return { ...found, ...(indexer.cleared ? { cleared: true } : {}) };
     }
 

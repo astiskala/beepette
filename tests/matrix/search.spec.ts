@@ -135,6 +135,46 @@ test("collects mentions and replies without marking anything as read, and follow
         .click();
 });
 
+test("calls nothing new that was read, even when newer messages can't be read", async () => {
+    const { whatsapp } = world.chats;
+    const { friend, owner } = world;
+    const activity = page.getByRole("navigation").getByRole("button", { name: /^Activity/ });
+    const inbox = page.getByRole("navigation").getByRole("button", { name: /^Inbox/ });
+    const mention = page.getByRole("list", { name: "Activity" }).getByRole("listitem").filter({ hasText: "See here" });
+    const dot = mention.getByRole("img", { name: "New" });
+    await activity.click();
+    const content = { msgtype: "m.text", body: "See here", "m.mentions": { user_ids: [owner.getSafeUserId()] } };
+    await friend.sendMessage(whatsapp, content as never);
+    const last = await say(friend, whatsapp, "That was all");
+    await expect(dot).toBeVisible({ timeout: 20_000 });
+    await expect(activity).toHaveAccessibleName(/new$/);
+    // Read on another device while Activity is open.
+    await owner.sendReadReceipt(await until("the last message", () => owner.getRoom(whatsapp)?.findEventById(last)));
+    await expect(dot).toHaveCount(0, { timeout: 20_000 });
+    await expect(activity).toHaveAccessibleName("Activity");
+    // Nobody has the key of these, so the index never holds them.
+    const locked = { algorithm: "m.megolm.v1.aes-sha2", ciphertext: "AwgA", session_id: "gone", sender_key: "gone" };
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+        const path = `/rooms/${encodeURIComponent(whatsapp)}/send/m.room.encrypted/locked${i}`;
+        const sent = await friend.http.authedRequest<{ event_id: string }>("PUT" as never, path, undefined, {
+            ...locked,
+            device_id: friend.getDeviceId(),
+        });
+        ids.push(sent.event_id);
+    }
+    await inbox.click();
+    await expect(row(world.chats.merged).getByLabel(/^[2-9] unread$/)).toBeVisible({ timeout: 20_000 });
+    await activity.click();
+    await expect(mention).toBeVisible();
+    // A wrong mark would come with the next look at the index.
+    await page.waitForTimeout(1000);
+    await expect(dot).toHaveCount(0);
+    await expect(activity).toHaveAccessibleName("Activity");
+    for (const id of ids) await friend.redactEvent(whatsapp, id);
+    await inbox.click();
+});
+
 test("looks further back when asked, and goes to what it finds", async () => {
     await closeSearch();
     await row(world.chats.merged).click();

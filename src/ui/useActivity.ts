@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
-import type { Collected, Part } from "../domain/activity.ts";
+import type { ActivityRequest, Collected, Part } from "../domain/activity.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Scope } from "../domain/inbox.ts";
 import type { Activity } from "../source/source.ts";
@@ -28,9 +28,10 @@ const textOf = (chats: Chat[]) =>
     JSON.stringify(chats.toSorted((a, b) => (a.id < b.id ? -1 : 1)).map((c) => [c.id, c.unread]));
 
 /** What to ask for these chats. */
-function queryFor(text: string, part: Part, most: number) {
+function queryFor(text: string, part: Part, most: number): ActivityRequest {
     const chats = JSON.parse(text) as [string, number][];
-    return { chatIds: chats.map(([id]) => id), unread: Object.fromEntries(chats), part, most };
+    const unread = chats.flatMap(([id, count]) => (count > 0 ? id : []));
+    return { chatIds: chats.map(([id]) => id), unread, part, most };
 }
 
 /** Counts name no message. */
