@@ -14,6 +14,21 @@ const reading = (page: Page) =>
         );
         return { id: first?.dataset.msg, top: Math.round((first?.getBoundingClientRect().top ?? 0) - top) };
     });
+/** Waits until the messages have stopped moving. Safari glides on for a while, and two looks can fall between its steps. */
+const atRest = (page: Page) =>
+    log(page).evaluate(
+        (el) =>
+            new Promise<void>((resolve) => {
+                let top = el.scrollTop;
+                let since = performance.now();
+                const look = () => {
+                    if (el.scrollTop !== top) [top, since] = [el.scrollTop, performance.now()];
+                    if (performance.now() - since > 300) resolve();
+                    else requestAnimationFrame(look);
+                };
+                look();
+            }),
+    );
 const fromEnd = (page: Page) => log(page).evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
 
 let problems: string[];
@@ -31,15 +46,8 @@ test("goes back to where the person was reading, and forward again", async ({ pa
     await log(page).hover();
     await page.mouse.wheel(0, -700);
     await expect.poll(() => fromEnd(page)).toBeGreaterThan(300);
-    // Safari takes a moment to come to rest.
-    let place = await reading(page);
-    await expect
-        .poll(async () => {
-            const last = place;
-            place = await reading(page);
-            return last.id === place.id && last.top === place.top;
-        })
-        .toBe(true);
+    await atRest(page);
+    const place = await reading(page);
     await row(page, "daniela").click();
     await expect(title(page)).toHaveText("Daniela Ibarra");
     await page.goBack();
