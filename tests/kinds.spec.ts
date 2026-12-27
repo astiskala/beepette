@@ -4,6 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 const log = (page: Page) => page.getByRole("log");
 const sticker = (page: Page) => log(page).getByRole("img", { name: /^Sticker/ });
 
+// The service worker would answer from its cache what the last test here holds back.
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(async ({ page }) => {
     await page.goto("/?demo");
     await page.locator('[data-chat="studio"]').click();
