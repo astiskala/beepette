@@ -1,18 +1,13 @@
 /** @file Keeps Activity up to date while messages arrive, change or go. */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
-import type { Part } from "../domain/activity.ts";
+import type { Collected, Part } from "../domain/activity.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Scope } from "../domain/inbox.ts";
 import type { Activity } from "../source/source.ts";
 import { useInbox, useSource, type Inbox } from "./data.ts";
-import { wordsOf } from "./notice.ts";
-
-/** How long to collect changes to the index before looking again, in milliseconds. */
-const EVERY = 400;
-/** The longest time a timer in the browser can wait, in milliseconds. */
-const LONGEST = 2 ** 31 - 1;
+import { useIndexed } from "./useIndexed.ts";
 
 /** How many messages are new in Activity, by chat. Kept in memory only. */
 const useFresh = create<Record<string, number>>()(() => ({}));
@@ -28,26 +23,6 @@ const chatsIn = (inbox: Inbox, { network, label }: Scope): Chat[] =>
         .flatMap((c) => c.chats)
         .filter((x) => !network || networkOf(x, inbox) === network);
 
-/** Goes up a little after the index was told of something new. */
-function useRound(): number {
-    const { searchCare } = useSource();
-    const [round, setRound] = useState(0);
-    useEffect(() => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const stop = searchCare.watch(() => {
-            timer ??= setTimeout(() => {
-                timer = undefined;
-                setRound((n) => n + 1);
-            }, EVERY);
-        });
-        return () => {
-            stop();
-            clearTimeout(timer);
-        };
-    }, [searchCare]);
-    return round;
-}
-
 /** The ids of chats with their numbers of unread messages, as a text, so that it only counts as new when it differs. */
 const textOf = (chats: Chat[]) =>
     JSON.stringify(chats.toSorted((a, b) => (a.id < b.id ? -1 : 1)).map((c) => [c.id, c.unread]));
@@ -58,26 +33,22 @@ function queryFor(text: string, part: Part, most: number) {
     return { chatIds: chats.map(([id]) => id), unread: Object.fromEntries(chats), part, most };
 }
 
+/** Counts name no message. */
+const none = () => [];
+/** The messages in what was collected. */
+const entriesIn = ({ items }: Collected) => items.map((i) => i.entry);
+
 /** Counts what is new in Activity for as long as the page is open. Call it once. */
 export function useActivityFeed(): void {
     const { searchCare } = useSource();
     const { all } = useInbox();
     const unread = useMemo(() => textOf(all.flatMap((c) => c.chats).filter((c) => c.unread > 0)), [all]);
-    const round = useRound();
-    useEffect(() => {
-        let late = false;
-        const show = (fresh: Record<string, number>) => !late && useFresh.setState(fresh, true);
+    const ask = useCallback(async () => {
         const query = queryFor(unread, "all", 0);
-        if (query.chatIds.length)
-            searchCare.activity(query).then(
-                ({ fresh }) => show(fresh),
-                () => show({}),
-            );
-        else show({});
-        return () => {
-            late = true;
-        };
-    }, [searchCare, unread, round]);
+        return query.chatIds.length ? searchCare.activity(query) : undefined;
+    }, [searchCare, unread]);
+    const { answer } = useIndexed({ ask, about: "new", entriesIn: none, failed: "" });
+    useEffect(() => useFresh.setState(answer?.fresh ?? {}, true), [answer]);
 }
 
 /** How many messages in Activity are new, in all chats or those of one network or label. */
@@ -105,32 +76,11 @@ export function useActivity({ network, label }: Scope, part: Part, most: number)
     const inbox = useInbox();
     const chats = useMemo(() => textOf(chatsIn(inbox, { network, label })), [inbox, network, label]);
     const chatIds = useMemo(() => queryFor(chats, "all", 0).chatIds, [chats]);
-    const place = JSON.stringify([network, label, part]);
-    const round = useRound();
-    const [expired, setExpired] = useState(0);
-    const [answer, setAnswer] = useState<{ place: string; found?: Activity; error?: string }>();
-    useEffect(() => {
-        let late = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        searchCare.activity(queryFor(chats, part, most)).then(
-            (found) => {
-                if (late) return;
-                setAnswer({ place, found });
-                // One that disappears goes at its time, even if nothing else happens.
-                const next = Math.min(...found.items.map((i) => i.entry.until ?? Infinity));
-                if (next < Infinity)
-                    timer = setTimeout(
-                        () => setExpired((n) => n + 1),
-                        Math.min(LONGEST, Math.max(0, next - Date.now()) + 50),
-                    );
-            },
-            (e: unknown) => !late && setAnswer({ place, error: wordsOf(e, "Couldn't look for activity.") }),
-        );
-        return () => {
-            late = true;
-            clearTimeout(timer);
-        };
-    }, [searchCare, chats, part, most, place, round, expired]);
-    const now = answer?.place === place ? answer : undefined;
-    return { found: now?.found, error: now?.error, chatIds };
+    const ask = useCallback(() => searchCare.activity(queryFor(chats, part, most)), [searchCare, chats, part, most]);
+    const { answer, error, lasts } = useIndexed({
+        ...{ ask, about: JSON.stringify([network, label, part]), entriesIn },
+        failed: "Couldn't look for activity.",
+    });
+    const found = answer && { ...answer, items: answer.items.filter((i) => lasts(i.entry)) };
+    return { found, error, chatIds };
 }

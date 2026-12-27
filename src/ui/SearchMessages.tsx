@@ -1,6 +1,5 @@
 import { Search, X, CircleX } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Narrow } from "../domain/findable.ts";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { adjusted, combined, completed } from "../domain/query.ts";
 import { chatsToSearch, narrowOf, type SearchFilter } from "../domain/searchFilter.ts";
 import type { Found } from "../source/source.ts";
@@ -13,10 +12,10 @@ import { only, partsOf } from "./searchParts.ts";
 import { SearchList } from "./SearchList.tsx";
 import { useUi } from "./state.ts";
 import { useChoice } from "./useChoice.ts";
+import { useIndexed } from "./useIndexed.ts";
 import { useTyped } from "./useTyped.ts";
 import { useTask } from "./useTask.ts";
 import { rowId } from "./useTarget.ts";
-import { wordsOf } from "./notice.ts";
 
 /** How long a pause in typing has to be before a search starts, in milliseconds. */
 const PAUSE = 80;
@@ -28,33 +27,26 @@ const idsIn = (list: string | undefined) => (list === "" ? [] : list?.split("\n"
 /** What came of a search: the messages, or why it failed. */
 type Answer = { found: Found; error?: undefined } | { error: string; found?: undefined };
 
+/** The messages that were found. */
+const entriesIn = ({ hits }: Found) => hits;
+
 /**
- * Searches the messages. Undefined until there is an answer. It asks again when the words, the chats, the filter or
- * `round` change, and drops an answer that comes too late.
+ * Searches the messages, and keeps the results up to date. Undefined until there is an answer for these words, this
+ * filter and, if only one is searched, this chat.
  */
 function useAnswer(
     query: string,
-    chatIds: string | undefined,
-    narrow: Narrow | undefined,
-    round: number,
+    { chatIds, filter, scope }: { chatIds: string | undefined; filter: SearchFilter; scope: string | undefined },
 ): Answer | undefined {
     const source = useSource();
-    const request = useMemo(() => ({ query, chatIds, narrow, round }), [query, chatIds, narrow, round]);
-    const [answer, setAnswer] = useState<{ request: typeof request; result: Answer }>();
-    useEffect(() => {
-        let late = false;
-        const timer = setTimeout(() => {
-            source.search(query, idsIn(chatIds), narrow).then(
-                (found) => !late && setAnswer({ request, result: { found } }),
-                (e: unknown) => !late && setAnswer({ request, result: { error: wordsOf(e, "Search failed.") } }),
-            );
-        }, PAUSE);
-        return () => {
-            late = true;
-            clearTimeout(timer);
-        };
-    }, [source, query, chatIds, narrow, request]);
-    return answer?.request === request ? answer.result : undefined;
+    const ask = useCallback(
+        () => source.search(query, idsIn(chatIds), narrowOf(filter)),
+        [source, query, chatIds, filter],
+    );
+    const about = JSON.stringify([query, filter, scope]);
+    const { answer, error, lasts } = useIndexed({ ask, about, entriesIn, failed: "Search failed.", pause: PAUSE });
+    if (error !== undefined) return { error };
+    return answer && { found: { ...answer, hits: answer.hits.filter(lasts) } };
 }
 
 /** Says how many messages couldn't be searched because they are still locked. */
@@ -132,7 +124,6 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     /** What the controls were set to. What was typed goes on top. */
     const [set, setSet] = useState<SearchFilter>(start.filter ?? {});
     const [choosing, setChoosing] = useState(false);
-    const [round, setRound] = useState(0);
     /** The chats that hold nothing older. */
     const [finished, setFinished] = useState<string>();
     const { busy, error, run } = useTask();
@@ -145,11 +136,11 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     // Within one chat it doesn't matter which kind it is.
     const { who } = filter;
     const applied = useMemo(() => (scoped ? only({ ...filter, who: undefined }) : filter), [scoped, filter]);
-    const chatIds = (chatsToSearch(applied, searched, dir) ?? scope?.chats.map((c) => c.id))?.join("\n");
-    const narrow = useMemo(() => narrowOf(applied), [applied]);
+    // In a fixed order, or every new message would make it another search.
+    const chatIds = (chatsToSearch(applied, searched, dir) ?? scope?.chats.map((c) => c.id))?.toSorted().join("\n");
     /** The filter leaves no chat to search, so there is nothing to read further back in either. */
     const chatless = chatIds === "";
-    const answer = useAnswer(words, chatIds, narrow, round);
+    const answer = useAnswer(words, { chatIds, filter: applied, scope: scope?.id });
     const filtered = partsOf(applied, inbox).length;
     const refilter = (f: SearchFilter) => {
         const next = adjusted(query, set, scope && who ? { ...f, who } : f, places);
@@ -208,12 +199,8 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     };
     const further = async () => {
         if (!(await source.searchFurther(idsIn(chatIds)))) setFinished(chatIds ?? "all");
-        setRound((n) => n + 1);
     };
-    const rebuild = async () => {
-        await source.searchCare.rebuild();
-        setRound((n) => n + 1);
-    };
+    const rebuild = () => source.searchCare.rebuild();
     const found = answer?.found;
     return (
         <Modal label="Search messages" onClose={onClose} className="mt-[10vh] w-[min(40rem,calc(100vw-2rem))]">
@@ -312,7 +299,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                             hits.length,
                         )}
                 </p>
-                {found && (!chatless || found.cleared === true) && finished !== (chatIds ?? "all") && (
+                {found && (found.cleared ?? (!chatless && finished !== (chatIds ?? "all"))) && (
                     <More {...{ found, busy, run, further, rebuild }} />
                 )}
             </div>

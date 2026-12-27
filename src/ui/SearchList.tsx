@@ -31,9 +31,13 @@ export function SearchList({
     onChoose: (n: number) => void;
 }) {
     const list = useRef<HTMLDivElement>(null);
+    const picked = active === undefined ? undefined : hits[active]?.hit;
+    // By name and not by number, so that the list stays where it is when others come and go.
+    const chosen = picked ? rowId(picked) : active;
     useEffect(() => {
-        if (active !== undefined) list.current?.children[active + hints.length]?.scrollIntoView({ block: "nearest" });
-    }, [active, hints.length]);
+        if (chosen !== undefined)
+            list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    }, [chosen]);
     const option = (n: number) => ({
         id: `hit-${n}`,
         role: "option",

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-/** A place in the list. The id is for one that was chosen before, since the list may have changed since. */
+/** A place in the list. The id finds the same result again when the list has changed. */
 interface Choice {
     id?: string;
     index: number;
@@ -23,7 +23,10 @@ export function useChoice(
     const index = same >= 0 ? same : (at?.index ?? first);
     const near = index < 0 && hints ? Math.max(-hints, index) : Math.max(0, Math.min(index, hits.length - 1));
     const active = near >= 0 && !hits.length ? undefined : near;
-    const point = (n: number) => setAt({ index: n });
+    const point = (n: number) => {
+        const id = hits[n];
+        setAt({ index: n, ...(id === undefined ? {} : { id }) });
+    };
     return {
         active,
         point,

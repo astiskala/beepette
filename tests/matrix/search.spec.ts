@@ -248,6 +248,41 @@ test("keeps the index after a reload, and drops a deleted message", async () => 
     await closeSearch();
 });
 
+test("follows what happens to the messages it shows, without being asked again", async () => {
+    const { signal } = world.chats;
+    const send = async (more: object) =>
+        (await world.friend.sendMessage(signal, { msgtype: "m.text", ...more } as never)).event_id;
+    const edit = (id: string, body: string) =>
+        send({
+            body: `* ${body}`,
+            "m.new_content": { msgtype: "m.text", body },
+            "m.relates_to": { rel_type: "m.replace", event_id: id },
+        });
+    const changed = await say(world.friend, signal, "The kingfisher sat still");
+    const deleted = await say(world.friend, signal, "One kingfisher feather");
+    await send({
+        body: "A kingfisher for a moment",
+        "com.beeper.disappearing_timer": { type: "after_send", timer: 10_000 },
+    });
+    await finds("kingfisher", 3);
+    const soon = { timeout: 15_000 };
+    await page.keyboard.press("ArrowDown");
+    const chosen = hits().filter({ hasText: "One kingfisher feather" });
+    await expect(chosen).toHaveAttribute("aria-selected", "true");
+    // From here on nothing in the dialog is touched.
+    await expect(hits().filter({ hasText: "for a moment" })).toHaveCount(0, soon);
+    await expect(hits()).toHaveCount(2);
+    await expect(chosen).toHaveAttribute("aria-selected", "true");
+    await edit(changed, "The heron sat still");
+    await expect(hits()).toHaveText([/One kingfisher feather/], soon);
+    await edit(changed, "The kingfisher is back");
+    await expect(hits().filter({ hasText: "The kingfisher is back" })).toHaveCount(1, soon);
+    await world.friend.redactEvent(signal, deleted);
+    await expect(hits()).toHaveText([/The kingfisher is back/], soon);
+    await expect(dialog().getByRole("status")).toContainText("1 result");
+    await closeSearch();
+});
+
 const care = () => page.getByRole("region", { name: "Search", exact: true });
 const openCare = async () => {
     await page.getByRole("button", { name: "Settings" }).click();
