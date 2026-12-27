@@ -6,15 +6,15 @@ It is built on matrix-js-sdk with its Rust encryption. The interface is its own,
 
 ## Modules
 
-| Folder        | Job                                                                                           | May import              |
-| ------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
-| `src/domain`  | Rules for the inbox, send routes, the outbox, formatting and files. No React, Matrix or page. | nothing else            |
-| `src/source`  | The interface between messaging and the screen                                                | `domain`                |
-| `src/beeper`  | Pure functions that read and write Beeper's event formats                                     | `domain`                |
-| `src/storage` | Encrypted storage in the browser                                                              | nothing else            |
-| `src/matrix`  | The live source: sign-in, sync, sending. The only user of matrix-js-sdk                       | all but `ui` and `demo` |
-| `src/demo`    | A source with invented chats, for design work and tests                                       | `domain`, `source`      |
-| `src/ui`      | The screen. Works with any source                                                             | `domain`, `source`      |
+| Folder        | Job                                                                                                                                         | May import              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `src/domain`  | Rules for the inbox, send routes, the outbox, search, Activity, threads, connection health, formatting and files. No React, Matrix or page. | nothing else            |
+| `src/source`  | The interface between messaging and the screen                                                                                              | `domain`                |
+| `src/beeper`  | Pure functions that read and write Beeper's event formats                                                                                   | `domain`                |
+| `src/storage` | Encrypted storage in the browser                                                                                                            | nothing else            |
+| `src/matrix`  | The live source: sign-in, sync, sending. The only user of matrix-js-sdk                                                                     | all but `ui` and `demo` |
+| `src/demo`    | A source with invented chats, for design work and tests                                                                                     | `domain`, `source`      |
+| `src/ui`      | The screen. Works with any source                                                                                                           | `domain`, `source`      |
 
 `.dependency-cruiser.js` enforces these boundaries, and a new folder needs a rule there and a row here. It also forbids import cycles, Node modules in the app, and loading the Matrix library before the saved chats are on screen. The app never imports from `monitor`, `.github` or `tests`, and monitoring and release scripts never import the app, so that they work whatever state it is in.
 
