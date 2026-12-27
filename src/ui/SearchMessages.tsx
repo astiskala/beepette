@@ -9,7 +9,7 @@ import { useInbox, useSource } from "./data.ts";
 import { dayName } from "./format.ts";
 import { Modal } from "./Modal.tsx";
 import { ActiveFilters, FilterButton, FilterControls } from "./SearchFilters.tsx";
-import { partsOf } from "./searchParts.ts";
+import { only, partsOf } from "./searchParts.ts";
 import { SearchList } from "./SearchList.tsx";
 import { useUi } from "./state.ts";
 import { useChoice } from "./useChoice.ts";
@@ -74,13 +74,14 @@ function reachText({ count, since, whole: all, locked, cleared }: Found, here: b
 /** The line above the results: how many there are, and what was searched. */
 function searchStatus(
     answer: Answer | undefined,
-    { query, filtered, here }: { query: string; filtered: boolean; here: boolean },
+    { query, filtered, here, chatless }: { query: string; filtered: boolean; here: boolean; chatless: boolean },
     count: number,
 ): string {
     if (!answer) return "Searching…";
     if (!answer.found) return answer.error;
     const reach = reachText(answer.found, here);
     if (answer.found.cleared || (!query.trim() && !filtered)) return reach;
+    if (chatless) return "No message fits.";
     if (!count) return `${filtered ? "No message fits" : "No message with those words"}. ${reach}`;
     if (answer.found.more) return `Showing the newest ${count}. ${reach}`;
     return `${count} ${count === 1 ? "result" : "results"}. ${reach}`;
@@ -140,11 +141,14 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     const searched = useMemo(() => (scope ? [scope] : all), [scope, all]);
     const { words, typed, places, suggested } = useTyped(query, cursor, searched);
     const filter = useMemo(() => combined(set, typed), [set, typed]);
+    const scoped = !!scope;
     // Within one chat it doesn't matter which kind it is.
-    const { who, ...rest } = filter;
-    const applied = scope ? rest : filter;
+    const { who } = filter;
+    const applied = useMemo(() => (scoped ? only({ ...filter, who: undefined }) : filter), [scoped, filter]);
     const chatIds = (chatsToSearch(applied, searched, dir) ?? scope?.chats.map((c) => c.id))?.join("\n");
-    const narrow = useMemo(() => narrowOf(filter), [filter]);
+    const narrow = useMemo(() => narrowOf(applied), [applied]);
+    /** The filter leaves no chat to search, so there is nothing to read further back in either. */
+    const chatless = chatIds === "";
     const answer = useAnswer(words, chatIds, narrow, round);
     const filtered = partsOf(applied, inbox).length;
     const refilter = (f: SearchFilter) => {
@@ -196,7 +200,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
         openAt(chosen.c, { chatId: chosen.hit.chatId, id: chosen.hit.id });
         // Afterwards, so that they belong to where the search led and not to where it began.
         useUi.setState({
-            results: { query, here: !!scope, filter: set, convo: chosen.c.id, at: { id: rowId(chosen.hit), index: n } },
+            results: { query, here: scoped, filter: set, convo: chosen.c.id, at: { id: rowId(chosen.hit), index: n } },
         });
     };
     const choose = (n: number | undefined) => {
@@ -294,7 +298,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                 hits={hits}
                 active={active}
                 query={words}
-                scoped={!!scope}
+                scoped={scoped}
                 busy={!answer}
                 onPoint={point}
                 onChoose={choose}
@@ -302,9 +306,15 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
             <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft">
                 <p className="min-w-48 flex-1" role="status">
                     {error ||
-                        searchStatus(answer, { query: words, filtered: filtered > 0, here: !!scope }, hits.length)}
+                        searchStatus(
+                            answer,
+                            { query: words, filtered: filtered > 0, here: scoped, chatless },
+                            hits.length,
+                        )}
                 </p>
-                {found && finished !== (chatIds ?? "all") && <More {...{ found, busy, run, further, rebuild }} />}
+                {found && (!chatless || found.cleared === true) && finished !== (chatIds ?? "all") && (
+                    <More {...{ found, busy, run, further, rebuild }} />
+                )}
             </div>
         </Modal>
     );

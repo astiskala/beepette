@@ -84,6 +84,15 @@ test("finds encrypted messages that were never opened", async () => {
     await finds("lighthouse", 0);
 });
 
+test("finds the messages of a network without any words", async () => {
+    await expect(async () => {
+        await search("");
+        await search("network:signal");
+        await expect(hits().filter({ hasText: "The otter is back" })).toHaveCount(1, { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(hits().filter({ hasText: "Filler" })).toHaveCount(0);
+});
+
 test("collects mentions and replies without marking anything as read, and follows deletions", async () => {
     await closeSearch();
     const { signal, whatsapp } = world.chats;
