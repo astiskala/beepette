@@ -17,6 +17,7 @@ import { RequestBar } from "./RequestBar.tsx";
 import { useUi } from "./state.ts";
 import { focusRow, nearest } from "./rowFocus.ts";
 import { rowId } from "./useTarget.ts";
+import { toggleDetails } from "./threads.ts";
 import { Timeline } from "./Timeline.tsx";
 import { addFiles } from "./tray.ts";
 import { Viewer } from "./Viewer.tsx";
@@ -199,7 +200,7 @@ function Typing({ c }: { c: Convo }) {
 /** The open chat, with its header, messages and composer. */
 export function Conversation({ c }: { c: Convo }) {
     const { dir } = useInbox();
-    const { details, set } = useUi();
+    const { details, thread, set } = useUi();
     const places = placesOf(c, dir);
     const { over, handlers } = useDrop(c);
     return (
@@ -240,10 +241,10 @@ export function Conversation({ c }: { c: Convo }) {
                         // On a phone the name opens them, as in other messengers, which leaves more room for it.
                         className="icon-btn phone:absolute phone:inset-y-0 phone:right-24 phone:left-13 phone:h-auto phone:w-auto phone:bg-transparent!"
                         id="details"
-                        aria-pressed={details}
+                        aria-pressed={details && !thread}
                         aria-label="Details"
                         title="Details"
-                        onClick={() => set({ details: !details })}
+                        onClick={toggleDetails}
                     >
                         <PanelRight size={18} className="phone:hidden" />
                     </button>

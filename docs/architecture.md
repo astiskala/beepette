@@ -89,6 +89,8 @@ Within one chat, the server's order holds, whatever the clocks say. A merged tim
 
 `src/matrix/history.ts` loads older messages instead of the SDK's `scrollback`. When a long gap restarts a chat's timeline, `scrollback` can add a page that belonged to the old one, and the messages in the gap are then never requested. Going to a message or a date loads the same pages, one after another, so what is loaded never has holes. For a date it pauses after 50 of them and asks whether to go on.
 
+A thread is a view of messages that also stay in the chat, so nothing depends on finding its start. It is made from what is loaded of its chat, without a request of its own. That never has holes, so a thread is complete once its first message is there, and until then the view says that replies may be missing. It has no composer, because a second one would hide where a message goes.
+
 Beeper's server can't search encrypted messages, so a worker keeps an encrypted index of what this browser has read. For filters it also keeps who sent a message and what it holds, so a photo without a caption can be found. Operators such as `has:image` (`src/domain/query.ts`) are read in the page and become the same filter, so the index knows only words, phrases and that filter. Edits replace and deletions remove what it holds. A disappearing message is indexed only while its end is known and still to come. Results always say how far back they reach, and how many messages couldn't be read.
 
 Rebuilding the index goes chat by chat. What is kept of a chat is dropped only once the server has answered for it, and the date of its oldest message is saved with it as a goal until it is met, so a rebuild goes on after a reload or a lost connection. A cleared index stays empty until the person asks for it again. Otherwise the next start would fill it.
@@ -119,7 +121,7 @@ Discarding a draft never changes which network the person picked for a merged ch
 
 ## Interface
 
-- Anything that covers the chat is a native modal dialog, so that nobody can type into or send from something they can't see.
+- Anything that covers the chat is a native modal dialog, so that nobody can type into or send from something they can't see. Menus in it open inside it, because the browser blocks everything outside.
 - `src/ui/layout.ts` alone decides what sits side by side. The chat keeps at least 360 pixels, so that its name and the sending account stay readable.
 - Message actions centre on the bubble and the avatar sits at its lower edge, so wrapping names, reactions and receipts cannot shift either.
 - `src/ui/chatActions.ts` lists what can be done to a chat, for menus, the palette and shortcuts alike. `src/ui/outgoing.ts` builds the messages and the notes that describe them from the same rules, so that they can't disagree.

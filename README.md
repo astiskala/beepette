@@ -21,7 +21,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 
 - **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unread or unanswered chats, drafts, direct chats or groups.
 - **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do.
-- **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, reactions, edits, forwarding and deleting.
+- **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, threads (to read), reactions, edits, forwarding and deleting.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Several at once:** select chats to archive, mute or mark them as read together, or to move them to low priority.
 - **Search:** full-text search of the messages this browser has read, with filters for network, account, kind of chat, sender, dates, and photos, videos, files, voice messages or links. Type them if you like, as in `from:me has:file after:2026-01-01 "hotel reservation"`; the empty search box lists what there is.

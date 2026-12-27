@@ -406,6 +406,13 @@ function repliedTo(e: MatrixEvent): string | undefined {
     return (fallback ? str(relation.event_id) : undefined) ?? e.replyEventId;
 }
 
+/** The id of the message that started the thread this one is in. The relation is readable even while the words are locked. */
+function threadIn(e: MatrixEvent): string | undefined {
+    const relation = obj(e.getWireContent()["m.relates_to"]);
+    const root = relation.rel_type === "m.thread" ? str(relation.event_id) : undefined;
+    return root === e.getId() ? undefined : root;
+}
+
 /** Reads an event as a message. `quick` skips the parts a chat list preview doesn't need. */
 export function toMessage(room: Room, e: MatrixEvent, me: string, quick = false): Message {
     const id = e.getId() ?? "";
@@ -434,6 +441,8 @@ export function toMessage(room: Room, e: MatrixEvent, me: string, quick = false)
     if (links.length) message.links = links;
     const to = repliedTo(e);
     if (to) message.replyTo = replyIn(room, to, me);
+    const thread = threadIn(e);
+    if (thread) message.thread = thread;
     const reactions = reactionsIn(room, id, me);
     if (reactions.length) message.reactions = reactions;
     return message;

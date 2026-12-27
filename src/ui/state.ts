@@ -60,6 +60,15 @@ export interface Jump {
     paused?: true;
 }
 
+/** A thread of the open chat. */
+export interface OpenThread {
+    chatId: string;
+    /** The message it started with. */
+    root: string;
+    /** The message it was opened from. */
+    from: string;
+}
+
 /** What the page itself remembers, apart from the chats and their messages. */
 export interface UiState {
     selected: string | undefined;
@@ -80,6 +89,8 @@ export interface UiState {
     /** The message to show in the open chat, such as a search result. */
     target: Target | undefined;
     jump: Jump | undefined;
+    /** The thread that is open, in the place of the details. */
+    thread: OpenThread | undefined;
     /** What was unread in the open chat when it was opened. */
     unreadAtOpen: { unread: Record<string, number>; until: number } | undefined;
     theme: Theme;
@@ -197,6 +208,7 @@ export const useUi = create<UiState>()((set) => ({
     results: undefined,
     target: undefined,
     jump: undefined,
+    thread: undefined,
     unreadAtOpen: undefined,
     theme: "system",
     alerts: "off",

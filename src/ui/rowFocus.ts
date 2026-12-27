@@ -1,4 +1,8 @@
-/** @file Moves the focus to another message when the one that had it goes away. */
+/** @file Finds the message at a place in the page, and moves the focus between messages. */
+
+import type { TimelineRow } from "../domain/timeline.ts";
+import type { Message } from "../domain/types.ts";
+import { rowId } from "./useTarget.ts";
 
 /** The part of the page that holds the messages. */
 const log = () => document.querySelector<HTMLElement>("[role=log]");
@@ -18,4 +22,21 @@ export function focusRow(ids: string[]): void {
     const rows = new Map(rowsOf(el).map((r) => [r.dataset.msg, r]));
     const row = ids.map((id) => rows.get(id)).find((r) => r !== undefined);
     (row ?? el)?.focus({ preventScroll: !row });
+}
+
+/** The message that an element of the page belongs to. */
+export function messageAt(rows: TimelineRow[], el: EventTarget | null): Message | undefined {
+    const id = el instanceof Element ? el.closest<HTMLElement>("[data-msg]")?.dataset.msg : undefined;
+    return rows.find((r) => rowId(r.message) === id)?.message;
+}
+
+/** Moves the focus up or down a list of messages, from the list itself to its last. Returns true if it moved. */
+export function moveFocus(list: HTMLElement, from: Node, key: string): boolean {
+    const step = key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0;
+    const rows = rowsOf(list);
+    const row = rows.findIndex((r) => r === from);
+    if (!step || (row < 0 && from !== list)) return false;
+    const next = row < 0 ? rows.at(-1) : rows[row + step];
+    next?.focus();
+    return !!next;
 }
