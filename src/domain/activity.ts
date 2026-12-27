@@ -1,18 +1,24 @@
-/** @file Activity: the messages of others that mention the person or answer something they wrote. */
+/**
+ * @file Activity: the messages of others that mention the person or answer something they wrote, and the threads they
+ * have to do with.
+ */
 
 import type { About, Entry } from "./findable.ts";
 import { peopleIn } from "./mentions.ts";
+import { ThreadList, type ListedThread } from "./threadList.ts";
 import type { Body } from "./types.ts";
 
 /** The parts of Activity. */
-export type Part = "all" | "mentions" | "replies";
+export type Part = "all" | "mentions" | "replies" | "threads";
 
 /** What the page asks for, and how much of it. */
 export interface ActivityRequest {
     chatIds: string[];
     part: Part;
-    /** The most messages to give. The counts are of all there are. */
+    /** The most messages or threads to give. The counts are of all there are. */
     most: number;
+    /** Also gives the threads that the person has nothing to do with. */
+    everyThread?: boolean;
     /** Which chats have unread messages. */
     unread: string[];
 }
@@ -37,8 +43,10 @@ export interface Happening {
 
 /** What was collected. */
 export interface Collected {
-    /** Newest first. */
+    /** Newest first. Empty for the part with the threads. */
     items: Happening[];
+    /** The one with the latest reply first. Empty for the other parts. */
+    threads: ListedThread[];
     counts: Record<Part, number>;
     /** How many are unread in each chat, if any. */
     fresh: Record<string, number>;
@@ -70,28 +78,41 @@ function relation(e: Entry, answered: Entry | undefined): { mention: boolean; re
 export function collect(
     newestFirst: Iterable<Entry>,
     find: (chatId: string, id: string) => Entry | undefined,
-    { chatIds, part, most, unread }: ActivityQuery,
+    { chatIds, part, most, unread, everyThread = false }: ActivityQuery,
     now: number,
 ): Collected {
     const chats = new Set(chatIds);
     const waiting = new Map(Object.entries(unread).map(([id, messages]) => [id, new Set(messages)]));
-    const all: Collected = { items: [], counts: { all: 0, mentions: 0, replies: 0 }, fresh: {}, count: 0 };
+    const all: Collected = {
+        ...{ items: [], threads: [], fresh: {}, count: 0 },
+        counts: { all: 0, mentions: 0, replies: 0, threads: 0 },
+    };
+    const threads = new ThreadList();
+    const lasts = (e: Entry) => e.until === undefined || e.until > now;
+    const about = (e: Entry) =>
+        e.mine ? undefined : relation(e, e.to === undefined ? undefined : find(e.chatId, e.to));
     for (const entry of newestFirst) {
-        const { chatId, to } = entry;
-        if (!chats.has(chatId) || (entry.until !== undefined && entry.until <= now)) continue;
+        const { chatId } = entry;
+        if (!chats.has(chatId) || !lasts(entry)) continue;
         all.count++;
         all.since = entry.at;
-        if (entry.mine) continue;
-        const about = relation(entry, to === undefined ? undefined : find(chatId, to));
-        if (!about) continue;
-        const { mention, reply } = about;
-        const fresh = !!waiting.get(chatId)?.has(entry.id);
+        const relates = about(entry);
+        const fresh = !entry.mine && !!waiting.get(chatId)?.has(entry.id);
+        threads.add(entry, { mention: !!relates?.mention, fresh });
+        if (!relates) continue;
+        const { mention, reply } = relates;
         all.counts.all++;
         if (mention) all.counts.mentions++;
         if (reply) all.counts.replies++;
         if (fresh) all.fresh[chatId] = (all.fresh[chatId] ?? 0) + 1;
-        const fits = part === "all" || (part === "mentions" ? mention : reply);
+        const fits = part === "all" || (part === "mentions" && mention) || (part === "replies" && reply);
         if (fits && all.items.length < most) all.items.push({ entry, mention, reply, fresh });
     }
+    const listed = threads.list(everyThread, (chatId, id) => {
+        const e = find(chatId, id);
+        return e && lasts(e) ? { entry: e, mention: !!about(e)?.mention } : undefined;
+    });
+    all.counts.threads = listed.length;
+    if (part === "threads") all.threads = listed.slice(0, most);
     return all;
 }

@@ -22,6 +22,11 @@ export interface Depth {
      * kept that.
      */
     related?: true;
+    /**
+     * It is known of each message which thread it is in. Missing for a chat that was read before the index kept that.
+     * Reading it again takes requests, so that waits for a rebuild.
+     */
+    threaded?: true;
     /** While the chat still has to be read afresh. */
     goal?: Goal;
 }

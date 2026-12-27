@@ -86,6 +86,8 @@ export interface UiState {
     filter: Filter;
     /** The part of Activity that is open. */
     activity: Part;
+    /** Lists all threads there, and not only those the person has something to do with. */
+    everyThread: boolean;
     details: boolean;
     dialog: "palette" | "help" | "settings" | "search" | "date" | "health" | "verify" | undefined;
     /** The part of the settings to open them at. */
@@ -214,6 +216,7 @@ export const useUi = create<UiState>()((set) => ({
     selected: undefined,
     view: "inbox",
     activity: "all",
+    everyThread: false,
     network: undefined,
     label: undefined,
     filter: {},

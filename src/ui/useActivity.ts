@@ -1,8 +1,11 @@
 /** @file Keeps Activity up to date while messages arrive, change or go. */
 
+import { omit } from "es-toolkit";
 import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
 import type { ActivityRequest, Collected, Part } from "../domain/activity.ts";
+import type { Entry } from "../domain/findable.ts";
+import type { ListedThread } from "../domain/threadList.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Scope } from "../domain/inbox.ts";
 import type { Activity } from "../source/source.ts";
@@ -28,16 +31,19 @@ const textOf = (chats: Chat[]) =>
     JSON.stringify(chats.toSorted((a, b) => (a.id < b.id ? -1 : 1)).map((c) => [c.id, c.unread]));
 
 /** What to ask for these chats. */
-function queryFor(text: string, part: Part, most: number): ActivityRequest {
+function queryFor(text: string, part: Part, most: number, everyThread = false): ActivityRequest {
     const chats = JSON.parse(text) as [string, number][];
     const unread = chats.flatMap(([id, count]) => (count > 0 ? id : []));
-    return { chatIds: chats.map(([id]) => id), unread, part, most };
+    return { chatIds: chats.map(([id]) => id), unread, part, most, everyThread };
 }
 
 /** Counts name no message. */
 const none = () => [];
 /** The messages in what was collected. */
-const entriesIn = ({ items }: Collected) => items.map((i) => i.entry);
+const entriesIn = ({ items, threads }: Collected) => [
+    ...items.map((i) => i.entry),
+    ...threads.flatMap(({ first, last, ending }) => [last, ...(first ? [first] : []), ...(ending ? [ending] : [])]),
+];
 
 /** Counts what is new in Activity for as long as the page is open. Call it once. */
 export function useActivityFeed(): void {
@@ -63,6 +69,12 @@ export function useNewActivity(scope: Scope): number {
     }, [fresh, inbox, network, label]);
 }
 
+/** A thread without its first message, once that has disappeared. */
+function forgetting(t: ListedThread, lasts: (e: Entry) => boolean): ListedThread {
+    if (!t.first || lasts(t.first)) return t;
+    return omit(t, ["first"]);
+}
+
 /** Activity as it is now, or why it can't be shown. */
 export interface ActivityState {
     /** Stays while newer results for the same chats and part are on their way. */
@@ -72,16 +84,23 @@ export interface ActivityState {
 }
 
 /** One part of Activity for a network, a label or all chats, with this many messages at most. */
-export function useActivity({ network, label }: Scope, part: Part, most: number): ActivityState {
+export function useActivity({ network, label }: Scope, part: Part, most: number, everyThread = false): ActivityState {
     const { searchCare } = useSource();
     const inbox = useInbox();
     const chats = useMemo(() => textOf(chatsIn(inbox, { network, label })), [inbox, network, label]);
     const chatIds = useMemo(() => queryFor(chats, "all", 0).chatIds, [chats]);
-    const ask = useCallback(() => searchCare.activity(queryFor(chats, part, most)), [searchCare, chats, part, most]);
+    const ask = useCallback(
+        () => searchCare.activity(queryFor(chats, part, most, everyThread)),
+        [searchCare, chats, part, most, everyThread],
+    );
     const { answer, error, lasts } = useIndexed({
-        ...{ ask, about: JSON.stringify([network, label, part]), entriesIn },
+        ...{ ask, about: JSON.stringify([network, label, part, everyThread]), entriesIn },
         failed: "Couldn't look for activity.",
     });
-    const found = answer && { ...answer, items: answer.items.filter((i) => lasts(i.entry)) };
+    const found = answer && {
+        ...answer,
+        items: answer.items.filter((i) => lasts(i.entry)),
+        threads: answer.threads.filter((t) => lasts(t.last)).map((t) => forgetting(t, lasts)),
+    };
     return { found, error, chatIds };
 }
