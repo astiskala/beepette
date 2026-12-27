@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
-import { chatActions } from "./chatActions.ts";
+import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import { placesOf, useInbox, useList, useOutbox, useSnapshot, useSource } from "./data.ts";
 import { MOD, SHORTCUTS } from "./keys.ts";
 import { useLayout } from "./layout.ts";
@@ -67,14 +67,16 @@ function Palette() {
             run: () => open(source, c),
         }));
         const actions: Item[] = [
-            ...(current && changes === "on"
-                ? chatActions(source, current, [...pinned, ...rest]).map((a) => ({
-                      id: `a-${a.id}`,
-                      icon: <a.icon size={18} className="mx-1 text-soft" />,
-                      label: `${a.label}: ${current.name}`,
-                      hint: letterKeys ? (a.key ?? "") : "",
-                      run: a.run,
-                  }))
+            ...(current
+                ? [DATE_ACTION, ...(changes === "on" ? chatActions(source, current, [...pinned, ...rest]) : [])].map(
+                      (a) => ({
+                          id: `a-${a.id}`,
+                          icon: <a.icon size={18} className="mx-1 text-soft" />,
+                          label: `${a.label}: ${current.name}`,
+                          hint: letterKeys ? (a.key ?? "") : "",
+                          run: a.run,
+                      }),
+                  )
                 : []),
             ...views.map(({ id: v, label: name, icon: Icon, key }) => ({
                 icon: <Icon size={18} className="mx-1 text-soft" />,

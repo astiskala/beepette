@@ -334,3 +334,19 @@ test("a tablet keeps the list beside the chat, and Back leaves both alone", asyn
     await expect(chat(page, "Kavya Rao")).toHaveCount(0);
     await expect(conversation(page)).toHaveAccessibleName("Studio move");
 });
+
+test("a day in a chat, and Back to where the person was", async ({ page }) => {
+    await chat(page, "Sunday lunch").tap();
+    const log = page.getByRole("log");
+    const newest = log.locator("[data-msg]").last();
+    await expect(newest).toBeInViewport();
+    await page.getByRole("button", { name: "More for this chat" }).tap();
+    await menu(page).getByRole("menuitem", { name: "Go to a date" }).tap();
+    const field = page.getByLabel("Show the messages from");
+    await field.fill("2001-02-03");
+    await page.getByRole("button", { name: "Go", exact: true }).tap();
+    await expect(log.locator("[data-found]")).toBeInViewport();
+    await back(page);
+    await expect(newest).toBeInViewport();
+    await expect(conversation(page)).toHaveAccessibleName("Sunday lunch");
+});

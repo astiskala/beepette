@@ -5,9 +5,10 @@ import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
 import { inShort } from "../domain/text.ts";
 import { ConversationFace } from "./bits.tsx";
-import { chatActions } from "./chatActions.ts";
+import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import { Composer } from "./Composer.tsx";
 import { placeName, placesOf, useInbox, useList, useSnapshot, useSource, useTyping } from "./data.ts";
+import { DateDialog } from "./DateDialog.tsx";
 import { useLayout } from "./layout.ts";
 import { MessageInfo } from "./MessageInfo.tsx";
 import { Confirm } from "./Confirm.tsx";
@@ -51,19 +52,19 @@ function useDrop(c: Convo) {
     };
 }
 
-/** The menu of the open chat. It has the same choices as a right click in the list, for the keyboard and for touch. */
+/** The menu of the open chat. It adds to what a right click in the list offers, for the keyboard and for touch. */
 function ChatMenu({ c }: { c: Convo }) {
     const source = useSource();
     const { pinned, rest } = useList();
     const letterKeys = useUi((s) => s.letterKeys);
-    if (useSnapshot().changes !== "on") return null;
+    const can = useSnapshot().changes === "on";
     return (
         <Menu.Root>
             <Menu.Trigger className="icon-btn" aria-label="More for this chat" title="More">
                 <EllipsisVertical size={18} />
             </Menu.Trigger>
             <MenuPanel align="end" sideOffset={6}>
-                {chatActions(source, c, [...pinned, ...rest]).map((a) => (
+                {[DATE_ACTION, ...(can ? chatActions(source, c, [...pinned, ...rest]) : [])].map((a) => (
                     <Menu.Item key={a.id} className={`pick menu-item ${a.danger ? "text-danger" : ""}`} onClick={a.run}>
                         <a.icon size={15} className={a.danger ? "" : "text-soft"} />
                         <span className="flex-1">{a.label}</span>
@@ -143,9 +144,11 @@ function Dialogs({ c }: { c: Convo }) {
     const viewing = useUi((s) => s.viewing);
     const about = useUi((s) => s.about);
     const reacting = useUi((s) => s.reacting);
+    const dating = useUi((s) => s.dialog === "date");
     return (
         <>
             <RemoveDialog c={c} />
+            {dating && <DateDialog c={c} />}
             {about && <MessageInfo m={about} />}
             {reacting && <ReactDialog m={reacting} />}
             {viewing?.body.kind === "image" && (

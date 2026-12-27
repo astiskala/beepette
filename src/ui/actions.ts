@@ -121,11 +121,11 @@ export const show = (c: Conversation, target?: Target): void => {
     const ui = useUi.getState();
     // Within the open chat, the line stays where it is.
     if (target && ui.selected === c.id) {
-        ui.set({ target });
+        ui.set({ target, jump: undefined });
         return;
     }
     const unread = Object.fromEntries(c.chats.map((x) => [x.id, x.unread]));
-    ui.set({ selected: c.id, target, unreadAtOpen: { unread, until: c.lastActivity } });
+    ui.set({ selected: c.id, target, jump: undefined, unreadAtOpen: { unread, until: c.lastActivity } });
 };
 
 /** Opens a chat at its end, which marks it as read. */

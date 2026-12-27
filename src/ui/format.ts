@@ -11,6 +11,7 @@ const longDate = new Intl.DateTimeFormat(undefined, {
     month: "long",
     year: "numeric",
 });
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 const full = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
 
 /** How many calendar days ago something was, in the person's time zone. */
@@ -19,6 +20,8 @@ const daysAgo = (at: number) =>
 
 /** The time of day. */
 export const clock = (at: number) => time.format(at);
+/** The date in words. */
+export const dateName = (at: number) => date.format(at);
 /** The full date and time. */
 export const exact = (at: number) => full.format(at);
 /** A time for the list: the hour today, the weekday this week, and the date before that. Nothing for a chat without messages. */

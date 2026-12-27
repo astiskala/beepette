@@ -12,7 +12,7 @@ export const rowId = (m: { chatId: string; id: string }) => `${m.chatId}/${m.id}
 const giveUp = (text: string) => useUi.getState().set({ target: undefined, toast: { text } });
 
 /** The messages that are loaded, and a way to load more. */
-interface Loaded {
+export interface Loaded {
     messages: Message[];
     hasOlder: boolean;
     loading: boolean;

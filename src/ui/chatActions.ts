@@ -8,6 +8,7 @@ import {
     ArrowRight,
     Bell,
     BellOff,
+    CalendarSearch,
     Mail,
     MailOpen,
     Pin,
@@ -34,6 +35,15 @@ export interface ChatAction {
     danger?: true;
     run: () => void;
 }
+
+/** Asks for a day to see in the open chat. It changes nothing, so it is there when changes aren't. */
+export const DATE_ACTION: ChatAction = {
+    id: "date",
+    icon: CalendarSearch,
+    label: "Go to a date",
+    key: "G",
+    run: () => useUi.setState({ dialog: "date" }),
+};
 
 /** What can be done to a chat, for its menus, the palette and the letter keys alike. */
 export function chatActions(source: Source, c: Conversation, order: Conversation[]): ChatAction[] {

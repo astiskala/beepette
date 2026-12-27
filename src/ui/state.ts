@@ -8,6 +8,7 @@ import type { Tone } from "../domain/emoji.ts";
 import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
 import type { SearchFilter } from "../domain/searchFilter.ts";
+import type { Day } from "../domain/timeline.ts";
 import type { Media, Message, Person, Small } from "../domain/types.ts";
 
 /** The colours that the person chose, or those of their device. */
@@ -51,6 +52,14 @@ export interface Target {
     end?: boolean;
 }
 
+/** A day that the person wants to see in the open chat, while the messages are loaded back to it. */
+export interface Jump {
+    convo: string;
+    day: Day;
+    /** It has loaded a lot without getting there, and waits to hear whether to go on. */
+    paused?: true;
+}
+
 /** What the page itself remembers, apart from the chats and their messages. */
 export interface UiState {
     selected: string | undefined;
@@ -63,13 +72,14 @@ export interface UiState {
     /** Leaves only some chats of the open list. Not kept for the next visit, when it would hide chats by surprise. */
     filter: Filter;
     details: boolean;
-    dialog: "palette" | "help" | "settings" | "search" | undefined;
+    dialog: "palette" | "help" | "settings" | "search" | "date" | undefined;
     /** What the message search opens with. */
     search: Search;
     /** The search that led to the open chat, to go back to. Kept in memory only. */
     results: (Search & { convo: string }) | undefined;
     /** The message to show in the open chat, such as a search result. */
     target: Target | undefined;
+    jump: Jump | undefined;
     /** What was unread in the open chat when it was opened. */
     unreadAtOpen: { unread: Record<string, number>; until: number } | undefined;
     theme: Theme;
@@ -186,6 +196,7 @@ export const useUi = create<UiState>()((set) => ({
     landing: undefined,
     results: undefined,
     target: undefined,
+    jump: undefined,
     unreadAtOpen: undefined,
     theme: "system",
     alerts: "off",

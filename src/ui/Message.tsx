@@ -151,7 +151,7 @@ const Quote = ({ of, chatId }: { of: NonNullable<Message["replyTo"]>; chatId: st
     <button
         type="button"
         title="Go to the message"
-        onClick={() => useUi.getState().set({ target: { chatId, id: of.id } })}
+        onClick={() => useUi.getState().set({ target: { chatId, id: of.id }, jump: undefined })}
         className="mb-1.5 block w-full min-w-0 rounded-r-md border-l-2 border-accent bg-page/60 px-2 py-1 text-left text-sm text-soft hover:bg-page hover:text-ink"
     >
         <span className="sr-only">Go to the message from </span>
