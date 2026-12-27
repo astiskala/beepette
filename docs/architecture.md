@@ -162,8 +162,11 @@ Cloudflare can preload the stylesheet and browsers can reuse files under `/asset
 | Showing a key press, 95th percentile | 50 ms  |
 | Searching 100,000 messages           | 200 ms |
 | Memory added by 1,500 chat switches  | 10 MB  |
+| Memory added by reading back 7 times | 2 MB   |
 
-Memory grows slowly with each new message, by about 12 KB in local tests, and behaviour over days of use is unproven. Measure long sessions in a Chrome that Playwright isn't attached to, since Playwright keeps a record of every request.
+Loaded messages stay in memory until the page closes: about 3 KB each in local tests, and more while their chat is open. Pictures and files are held up to 200 MB, plus those of the open chat. Memory over days of use is unproven. Measure long sessions in a Chrome that Playwright isn't attached to, since Playwright keeps a record of every request.
+
+The encryption library has memory of its own, which grows with the largest file and never shrinks. Free its objects that hold a file as soon as they were used, or each file adds to it.
 
 A message that didn't change keeps its object, so that only changed rows are drawn again.
 
