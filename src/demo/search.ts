@@ -1,4 +1,4 @@
-import { naming, type ActivityQuery } from "../domain/activity.ts";
+import { naming, type ActivityRequest } from "../domain/activity.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import { SearchIndex } from "../domain/search.ts";
 import type { Message } from "../domain/types.ts";
@@ -20,7 +20,11 @@ export class DemoSearch implements SearchCare {
     private progress: Coverage["progress"];
     private readonly listeners = new Set<() => void>();
 
-    constructor(private readonly all: ReadonlyMap<string, Message[]>) {}
+    constructor(
+        private readonly all: ReadonlyMap<string, Message[]>,
+        /** How many messages of a chat are unread. */
+        private readonly unread: (chatId: string) => number,
+    ) {}
 
     /** An index of everything the demo has made up so far. */
     private index(): SearchIndex {
@@ -46,8 +50,17 @@ export class DemoSearch implements SearchCare {
     }
 
     /** Collects the messages that mention the person or answer theirs. */
-    activity(query: ActivityQuery): Promise<Activity> {
-        const found = this.index().activity(query);
+    activity(request: ActivityRequest): Promise<Activity> {
+        // Nothing is missing from the demo's chats, so the last ones are the unread ones.
+        const last = (id: string) => {
+            const theirs = this.all.get(id)?.filter((m) => !m.mine && !m.change) ?? [];
+            return theirs
+                .toReversed()
+                .slice(0, this.unread(id))
+                .map((m) => m.id);
+        };
+        const unread = Object.fromEntries(request.unread.map((id) => [id, last(id)]));
+        const found = this.index().activity({ ...request, unread });
         return Promise.resolve({
             ...found,
             ...{ whole: !this.cleared, locked: 0, pending: 0 },
