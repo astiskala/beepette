@@ -132,6 +132,9 @@ export async function load(client: MatrixClient, content: Json, part: Part, with
         plain = Attachment.decrypt(attachment);
     } catch {
         throw damaged();
+    } finally {
+        // Its copy of the file is outside the page's own memory, so the browser may not notice it for a long time.
+        attachment.free();
     }
     return new Blob([plain as Uint8Array<ArrayBuffer>], { type });
 }
@@ -168,7 +171,9 @@ export async function upload(
     if (!encrypt) return { url: await put(data, mime) };
     const locked = Attachment.encrypt(new Uint8Array(data));
     const keys = JSON.parse(locked.mediaEncryptionInfo ?? "{}") as Json;
-    const url = await put(locked.encryptedData as Uint8Array<ArrayBuffer>, "application/octet-stream");
+    const body = locked.encryptedData as Uint8Array<ArrayBuffer>;
+    locked.free();
+    const url = await put(body, "application/octet-stream");
     return { file: { ...keys, url } };
 }
 
