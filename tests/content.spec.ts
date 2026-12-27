@@ -117,12 +117,19 @@ test("centres pins that don't fill a row", async ({ page }) => {
     expect(first.x - all.x).toBeGreaterThan(20);
 });
 
+test("the details name what a network lacks", async ({ page }) => {
+    await page.locator("[data-chat]").filter({ hasText: "Daniela Ibarra" }).first().click();
+    await page.getByRole("button", { name: "Details" }).click();
+    await expect(details(page)).toContainText("Not available here: replies, edits, deleting for everyone and polls.");
+});
+
 test("fills the details with the chat, what can be done, and what was shared", async ({ page }) => {
     await row(page, "merged-nadia").click();
     await page.getByRole("button", { name: "Details" }).click();
     await expect(details(page).getByRole("heading", { name: "Nadia Haddad" })).toBeVisible();
     await expect(details(page).getByRole("button", { name: "Open photo cabin.jpg" })).toBeVisible();
-    await expect(details(page)).toContainText("edit");
+    // These networks can do everything, so there is nothing to say about them.
+    await expect(details(page)).not.toContainText("Not available here");
     await details(page)
         .getByRole("button", { name: /cabin-booking\.pdf/ })
         .click();

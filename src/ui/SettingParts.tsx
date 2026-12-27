@@ -12,7 +12,7 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
     </section>
 );
 
-/** The line that opens and closes a `details`, with an arrow that says which it is. */
+/** The line that opens and closes what is folded away, with an arrow that says whether it is open. */
 export const Fold = ({ className = "", children }: { className?: string; children: ReactNode }) => (
     <summary className={`fold ${className}`}>
         <ChevronRight size={15} aria-hidden />
