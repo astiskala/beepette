@@ -123,6 +123,8 @@ Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github
 - What is made for fingers depends on the main way of pointing (`src/ui/touch.ts` and the `touch` and `phone` variants in `app.css`), never on the width alone. A small window on a computer keeps its layout.
 - A swipe is only a shortcut. Everything it does is also in the menu that a long press opens, because nothing on screen gives a swipe away.
 - By touch, Back closes what is on top (`src/ui/back.ts`). The browser's history only gets a count of open layers, never which chat is open, because it is stored unencrypted and may be synced.
+- With a mouse or a keyboard, the browser's Back and Forward lead through the chats and messages that the person went to (`src/ui/trail.ts`), and Beepette has no buttons of its own for it. Each place is a number in the browser's history. What it stands for is only in memory, so a reload starts afresh. By touch, Back returns to the earlier place before it closes the chat.
+- Use what the browser offers before building a control for it, and check that it works in the installed app too. That has two manifests: on a computer it asks for a window with the browser's Back button, which on a phone would only take up room.
 
 ## Dependencies
 

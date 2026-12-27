@@ -157,5 +157,6 @@ test("on a computer, even in a small window, nothing changes for touch", async (
     await expect(page.locator("[data-swipe]")).toHaveCount(0);
     await page.mouse.up();
     await expect(page.getByRole("button", { name: "Back to chats" })).toBeVisible();
-    expect(await page.evaluate(() => history.length)).toBe(before);
+    // Only the chat is a place to come back from.
+    expect(await page.evaluate(() => history.length)).toBe(before + 1);
 });

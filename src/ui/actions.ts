@@ -8,7 +8,7 @@ import { moved } from "../domain/pins.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { isUnread } from "../domain/inbox.ts";
 import type { Organise, Source } from "../source/source.ts";
-import { useUi } from "./state.ts";
+import { useUi, type Target } from "./state.ts";
 import { say, withReason } from "./notice.ts";
 
 /** A change to one chat. */
@@ -102,10 +102,16 @@ export function markRead(source: Source, c: Conversation): void {
     if (isUnread(c) && canChange(source)) void apply(source, partsOf(c, { markedUnread: false }));
 }
 
-/** Shows a chat, and remembers what was unread in it to draw the line there. */
-const show = (c: Conversation): void => {
+/** Shows a chat, at a message if there is one, and remembers what was unread in it to draw the line there. */
+export const show = (c: Conversation, target?: Target): void => {
+    const ui = useUi.getState();
+    // Within the open chat, the line stays where it is.
+    if (target && ui.selected === c.id) {
+        ui.set({ target });
+        return;
+    }
     const unread = Object.fromEntries(c.chats.map((x) => [x.id, x.unread]));
-    useUi.getState().set({ selected: c.id, target: undefined, unreadAtOpen: { unread, until: c.lastActivity } });
+    ui.set({ selected: c.id, target, unreadAtOpen: { unread, until: c.lastActivity } });
 };
 
 /** Opens a chat at its end, which marks it as read. */
@@ -115,10 +121,7 @@ export function open(source: Source, c: Conversation): void {
 }
 
 /** Opens a chat at one of its messages. It counts as read once the person gets to its end. */
-export function openAt(c: Conversation, target: { chatId: string; id: string }): void {
-    if (useUi.getState().selected !== c.id) show(c);
-    useUi.getState().set({ target });
-}
+export const openAt = (c: Conversation, target: Target): void => show(c, target);
 
 /** The row to go to once this one leaves the list. */
 export function neighbour(order: Conversation[], id: string): string | undefined {
