@@ -133,6 +133,7 @@ export function Composer({ c }: { c: Convo }) {
     const draft = useComposer(c, recording);
     const { text, edit, reply, bound, route, target, changes, label, files, excess, clearEdit, clearReply } = draft;
     const via = c.merged && target ? label : undefined;
+    const textSize = useUi((s) => s.textSize);
     const input = useRef<HTMLTextAreaElement>(null);
     const mentions = useMentions(input, target, text, draft.people, draft.addPerson);
 
@@ -141,7 +142,7 @@ export function Composer({ c }: { c: Convo }) {
         if (!el) return;
         el.style.height = "auto";
         el.style.height = `${el.scrollHeight}px`;
-    }, [text]);
+    }, [text, textSize]);
 
     if (changes === "unverified") return <Notice>Verify this browser with your recovery key to send messages.</Notice>;
     if (changes === "ended") return <Notice>This session has ended, so nothing can be sent from here.</Notice>;
@@ -182,7 +183,7 @@ export function Composer({ c }: { c: Convo }) {
                         void addFiles(c.id, pasted);
                     }}
                     onKeyDown={(e) => mentions.onKeyDown(e) || draft.onKeyDown(e)}
-                    className="block max-h-[min(12.5rem,max(2.5rem,22dvh))] w-full resize-none bg-transparent px-3 pt-2.5 pb-1 outline-none placeholder:text-soft"
+                    className="message-text block max-h-[min(12.5rem,max(2.5rem,22dvh))] w-full resize-none bg-transparent px-3 pt-2.5 pb-1 outline-none placeholder:text-soft"
                 />
                 <Notes draft={draft} via={via} />
                 <div className="flex flex-wrap items-center gap-1 px-2 pb-2">

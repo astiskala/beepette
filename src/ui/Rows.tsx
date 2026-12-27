@@ -92,7 +92,7 @@ export function Rows({ c, rows, can, fresh, found, threads, content, className =
                 }}
                 {...touches}
                 onPointerLeave={() => !holding && setActive(undefined)}
-                className={`@container ${className}`}
+                className={`message-text @container ${className}`}
             >
                 {children}
                 {rows.map((row, i) => {

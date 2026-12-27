@@ -9,9 +9,11 @@ import "./ui/app.css";
 import { fitManifest } from "./ui/install.ts";
 import { monitor, offlineFailed } from "./ui/health.ts";
 import { fitKeyboard } from "./ui/keyboard.ts";
+import { fitLook } from "./ui/look.ts";
 
 declare const __HOMESERVER__: string;
 monitor();
+fitLook();
 fitKeyboard();
 fitManifest();
 const element = document.getElementById("root");

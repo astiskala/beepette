@@ -81,7 +81,7 @@ export function Viewer({ m, media, onClose }: { m: Message; media: Media; onClos
                         alt={media.caption ?? media.name}
                         draggable={false}
                         style={{ transform: `translate(${x}px, ${y + drop}px) scale(${scale})` }}
-                        className={`max-h-full max-w-full object-contain ${scale > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"} ${glides ? "motion-safe:transition-transform" : ""}`}
+                        className={`max-h-full max-w-full object-contain ${scale > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"} ${glides ? "transition-transform" : ""}`}
                     />
                 ) : (
                     <span className="p-6 text-sm text-soft">{error ?? "Loading"}</span>

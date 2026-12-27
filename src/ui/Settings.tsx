@@ -2,6 +2,7 @@ import { About } from "./About.tsx";
 import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { QUICK, TONES, toned } from "../domain/emoji.ts";
+import { DisplaySetting } from "./DisplaySetting.tsx";
 import { MOD } from "./keys.ts";
 import { LIST } from "./layout.ts";
 import { LockSetting } from "./LockSetting.tsx";
@@ -115,6 +116,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                 <h2 className="shrink-0 text-title font-semibold">Settings</h2>
                 <div className="-mr-3 overflow-y-auto pr-3 pb-1 [scrollbar-width:thin]">
                     <Notifications />
+                    <DisplaySetting />
                     <Group title="Writing">
                         <Toggle
                             of="enterSends"
@@ -155,7 +157,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <Toggle
                             of="autoplay"
                             label="Play GIFs automatically"
-                            note="They always wait if your device asks for less motion."
+                            note="They always wait when motion is reduced."
                         />
                     </Group>
                     <Group title="Emoji and reactions">

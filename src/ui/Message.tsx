@@ -303,7 +303,7 @@ function Bubble({ row, showSender, can, remindAt, thread, toolbar }: RowProps) {
     const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;
     return (
         <div
-            className={`swipe-moves grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-3" : "mt-0.5"}`}
+            className={`swipe-moves grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-(--between-runs)" : "mt-(--between)"}`}
         >
             {!m.mine && showSender && <SenderFace row={row} />}
             {showSender && row.startsRun && !m.mine && (
@@ -317,7 +317,7 @@ function Bubble({ row, showSender, can, remindAt, thread, toolbar }: RowProps) {
             )}
             <div
                 data-bubble
-                className={`message-content row-start-2 rounded-2xl px-3 py-1.5 wrap-anywhere ${bubbleOf(m)}`}
+                className={`message-content row-start-2 rounded-2xl px-3 py-(--within) wrap-anywhere ${bubbleOf(m)}`}
             >
                 {m.replyTo && <Quote of={m.replyTo} chatId={m.chatId} />}
                 <BodyView m={m} can={can} />

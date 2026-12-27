@@ -37,6 +37,47 @@ export function Line({
     );
 }
 
+/** A setting with a few choices. */
+export function Choice<T extends string>({
+    label,
+    note,
+    value,
+    from,
+    first,
+    onChoose,
+}: {
+    label: string;
+    note?: string;
+    value: T;
+    from: [T, string][];
+    /** It gets the focus when the settings open. */
+    first?: true;
+    onChoose: (value: T) => void;
+}) {
+    return (
+        <Line label={label} {...(note ? { note } : {})}>
+            {(noteId) => (
+                <select
+                    data-first={first}
+                    value={value}
+                    aria-describedby={noteId}
+                    onChange={(e) => {
+                        const chosen = from.find(([v]) => v === e.target.value)?.[0];
+                        if (chosen) onChoose(chosen);
+                    }}
+                    className="choice"
+                >
+                    {from.map(([v, name]) => (
+                        <option key={v} value={v}>
+                            {name}
+                        </option>
+                    ))}
+                </select>
+            )}
+        </Line>
+    );
+}
+
 /** The settings that are only on or off. */
 type Switch = { [K in keyof UiState]: UiState[K] extends boolean ? K : never }[keyof UiState];
 
