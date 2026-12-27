@@ -62,7 +62,8 @@ const exceptText = (locked = 0): string =>
     locked ? `, except ${whole.format(locked)} ${locked === 1 ? "message" : "messages"} that can't be read yet` : "";
 
 /** Says how far back a search went, so nobody takes missing results for an answer. */
-function reachText({ count, since, whole: all, locked }: Found, here: boolean): string {
+function reachText({ count, since, whole: all, locked, cleared }: Found, here: boolean): string {
+    if (cleared) return "The search index of this browser was cleared, so there is nothing to search.";
     if (all) return `Covers ${here ? "this whole chat" : "the whole of these chats"}${exceptText(locked)}.`;
     if (here && since !== undefined)
         return `Covers this chat back to ${dayName(since).replace(/^[TY]/, (c) => c.toLowerCase())}${exceptText(locked)}.`;
@@ -79,10 +80,42 @@ function searchStatus(
     if (!answer) return "Searching…";
     if (!answer.found) return answer.error;
     const reach = reachText(answer.found, here);
-    if (!query.trim() && !filtered) return reach;
+    if (answer.found.cleared || (!query.trim() && !filtered)) return reach;
     if (!count) return `${filtered ? "No message fits" : "No message with those words"}. ${reach}`;
     if (answer.found.more) return `Showing the newest ${count}. ${reach}`;
     return `${count} ${count === 1 ? "result" : "results"}. ${reach}`;
+}
+
+/** The button to search through more: older messages, or any at all after the index was cleared. */
+function More({
+    found,
+    busy,
+    run,
+    further,
+    rebuild,
+}: {
+    found: Found;
+    further: () => Promise<void>;
+    rebuild: () => Promise<void>;
+} & Pick<ReturnType<typeof useTask>, "busy" | "run">) {
+    if (found.whole) return null;
+    const label = found.cleared
+        ? busy
+            ? "Reading messages"
+            : "Rebuild the index"
+        : busy
+          ? "Getting older messages"
+          : "Look further back";
+    return (
+        <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(found.cleared ? rebuild : further)}
+            className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-ink hover:bg-hover disabled:opacity-60"
+        >
+            {label}
+        </button>
+    );
 }
 
 /** The dialog to search the words of messages, in one chat or in all of them. */
@@ -171,6 +204,10 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     };
     const further = async () => {
         if (!(await source.searchFurther(idsIn(chatIds)))) setFinished(chatIds ?? "all");
+        setRound((n) => n + 1);
+    };
+    const rebuild = async () => {
+        await source.searchCare.rebuild();
         setRound((n) => n + 1);
     };
     const found = answer?.found;
@@ -267,16 +304,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                     {error ||
                         searchStatus(answer, { query: words, filtered: filtered > 0, here: !!scope }, hits.length)}
                 </p>
-                {found && !found.whole && finished !== (chatIds ?? "all") && (
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => run(further)}
-                        className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-ink hover:bg-hover disabled:opacity-60"
-                    >
-                        {busy ? "Getting older messages" : "Look further back"}
-                    </button>
-                )}
+                {found && finished !== (chatIds ?? "all") && <More {...{ found, busy, run, further, rebuild }} />}
             </div>
         </Modal>
     );

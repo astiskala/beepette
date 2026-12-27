@@ -13,6 +13,9 @@ const newDesk = (o: Partial<SearchDesk> = {}): SearchDesk => ({
     open: () => Promise.resolve({}),
     change: vi.fn(),
     find: () => Promise.resolve({ hits: [], more: false, count: 0 }),
+    about: () => Promise.resolve({ count: 0, bytes: 0, cleared: false }),
+    oldest: () => Promise.resolve({}),
+    clear: () => Promise.resolve(),
     flush: () => Promise.resolve(),
     close: () => Promise.resolve(),
     ...o,
@@ -74,5 +77,16 @@ describe("search", () => {
         // What the person asks for is another matter.
         expect(await search.further([CHAT])).toBe(false);
         expect(asked).toEqual([CHAT]);
+    });
+    it("rebuilds only with the keys, and says when that or clearing fails", async () => {
+        const { search, client } = await searching([chat(CHAT, 1)], {
+            desk: newDesk({ clear: () => Promise.reject(new Error("full")) }),
+            keys: false,
+        });
+        await expect(search.coverage()).rejects.toThrow("Search isn't available yet");
+        search.attach(client);
+        await expect(search.rebuild()).rejects.toThrow("Verify this browser first");
+        await expect(search.clear()).rejects.toThrow("Couldn't clear the index");
+        expect(await search.coverage()).toEqual({ count: 0, bytes: 0, locked: 0, cleared: false, unfinished: false });
     });
 });

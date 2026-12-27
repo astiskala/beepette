@@ -256,7 +256,7 @@
         }
     }
     .pick-progress {
-        @apply mb-2 block h-1 w-full appearance-none overflow-hidden rounded-full bg-line accent-accent;
+        @apply block h-1 w-full appearance-none overflow-hidden rounded-full bg-line accent-accent;
     }
     .pick-progress::-webkit-progress-bar {
         @apply bg-line;

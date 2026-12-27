@@ -4,6 +4,7 @@ import type { MatrixClient } from "matrix-js-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Json } from "../beeper/formats.ts";
 import { SearchIndex } from "../domain/search.ts";
+import { Filling } from "./filling.ts";
 import { Indexer } from "./indexer.ts";
 import type { Change, Depth, SearchDesk } from "./messageIndex.ts";
 import { bridged, CHAT, FRIEND, ME, people, raw, receive, STRANGER, testClient, testRoom, text } from "./testing.ts";
@@ -14,11 +15,15 @@ let saved: Record<string, Depth | null>;
 let answer: () => Response;
 let asked: string[];
 let indexer: Indexer;
+let filling: Filling;
+let cleared: boolean;
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const json = (body: unknown, status = 200) => Response.json(body, { status });
 const desk: SearchDesk = {
     open: () => Promise.resolve(saved as Record<string, Depth>),
     change: (c: Change) => {
+        if (c.wake) cleared = false;
+        if (cleared) return;
         c.forget.forEach((id) => index.forget(id));
         c.remove.forEach((r) => index.remove(r.chatId, r.id));
         c.put.forEach((e) => index.put(e));
@@ -30,6 +35,14 @@ const desk: SearchDesk = {
             ...index.find(query, ids && { chats: new Set(ids) }),
             count: index.reach(ids && new Set(ids)).count,
         }),
+    about: () => Promise.resolve({ ...index.reach(), bytes: 0, cleared }),
+    oldest: () => Promise.resolve(index.oldest()),
+    clear: () => {
+        index = new SearchIndex();
+        saved = {};
+        cleared = true;
+        return Promise.resolve();
+    },
     flush: () => Promise.resolve(),
     close: () => Promise.resolve(),
 };
@@ -49,10 +62,17 @@ const read = async () => {
     indexer.read(CHAT);
     await settle();
 };
+/** Starts afresh with what was saved, as after a reload. */
+const restart = async () => {
+    indexer = new Indexer(desk, client);
+    filling = new Filling(indexer);
+    await indexer.start();
+};
 
 beforeEach(async () => {
     index = new SearchIndex();
     saved = {};
+    cleared = false;
     asked = [];
     answer = () => json({ chunk: [], start: "s" });
     client = testClient((input) => {
@@ -60,8 +80,7 @@ beforeEach(async () => {
         asked.push(url.searchParams.get("from") ?? "");
         return Promise.resolve(answer());
     });
-    indexer = new Indexer(desk, client);
-    await indexer.start();
+    await restart();
 });
 
 describe("feeding the index", () => {
@@ -203,8 +222,7 @@ describe("reaching further back", () => {
     });
     it("starts over after the server skipped messages, so it never claims what it hasn't read", async () => {
         saved = { [CHAT]: { from: "deep", at: 5, pages: 9 } };
-        indexer = new Indexer(desk, client);
-        await indexer.start();
+        await restart();
         await chatWith([text(FRIEND, "now")], "gap");
         await read();
         expect(await indexer.find("x", [CHAT])).toMatchObject({ since: 5 });
@@ -216,11 +234,11 @@ describe("reaching further back", () => {
         await chatWith([text(FRIEND, "now")]);
         await read();
         answer = () => json({ errcode: "M_UNKNOWN" }, 500);
-        await indexer.fill([CHAT]);
+        await filling.fill([CHAT]);
         expect(saved[CHAT]?.pages).toBe(0);
         answer = () => json({ chunk: [text(FRIEND, "before")], start: "s", end: "more" });
-        await indexer.fill([CHAT]);
-        await indexer.fill([CHAT]);
+        await filling.fill([CHAT]);
+        await filling.fill([CHAT]);
         expect(texts()).toEqual(["now", "before"]);
         expect(asked).toHaveLength(2);
     });
@@ -234,7 +252,7 @@ describe("reaching further back", () => {
         });
         const locked = () => raw("m.room.encrypted", FRIEND, { algorithm: "m.megolm.v1.aes-sha2" });
         await chatWith(Array.from({ length: 180 }, locked));
-        await indexer.fill([CHAT]);
+        await filling.fill([CHAT]);
         expect([most, done]).toEqual([50, 180]);
     });
     it("unlocks loaded messages nobody has looked at, in chats that were filled before too", async () => {
@@ -244,12 +262,11 @@ describe("reaching further back", () => {
             if (e.shouldAttemptDecryption()) await e.attemptDecryption(backend as never);
         });
         saved = { [CHAT]: { from: null, at: 5, pages: 1 } };
-        indexer = new Indexer(desk, client);
-        await indexer.start();
+        await restart();
         await chatWith([raw("m.room.encrypted", FRIEND, { algorithm: "m.megolm.v1.aes-sha2" })]);
         await read();
         expect(texts()).toEqual([]);
-        await indexer.fill([CHAT]);
+        await filling.fill([CHAT]);
         await settle();
         expect(texts()).toEqual(["unlocked"]);
         expect(asked).toEqual([]);
@@ -340,5 +357,134 @@ describe("how far search reaches", () => {
         });
         await settle();
         expect(await indexer.find("found", [CHAT])).toMatchObject({ locked: 0, hits: [{ text: "found" }] });
+    });
+});
+
+describe("rebuilding and clearing", () => {
+    /** A chat whose older messages come on numbered pages, the newest first, and the last leads nowhere. */
+    const older = (...pages: Json[][]) => {
+        answer = () => {
+            const n = asked.at(-1) === "older" ? 0 : Number(asked.at(-1));
+            return json({ chunk: pages[n] ?? [], start: "s", ...(n + 1 < pages.length ? { end: String(n + 1) } : {}) });
+        };
+    };
+    const reachBack = async () => {
+        const [a, b, c] = [text(FRIEND, "oldest"), text(FRIEND, "older"), text(FRIEND, "now")];
+        const room = await chatWith([c]);
+        older([b], [a]);
+        await read();
+        await indexer.further([CHAT], 2);
+        expect(texts().sort()).toEqual(["now", "older", "oldest"]);
+        asked = [];
+        return room;
+    };
+
+    it("reads each chat afresh as far back as before, and drops what isn't there any more", async () => {
+        await reachBack();
+        index.put({ chatId: CHAT, id: "$ghost", at: 1, sender: "Dana", text: "ghost" });
+        await filling.rebuild([CHAT]);
+        await settle();
+        expect(texts().sort()).toEqual(["now", "older", "oldest"]);
+        expect(asked).toEqual(["older", "1"]);
+        expect(saved[CHAT]).not.toHaveProperty("goal");
+        expect([saved[CHAT]?.from, filling.unfinished, filling.progress]).toEqual([null, false, undefined]);
+    });
+    it("reads back to the oldest message it has, also from before a gap", async () => {
+        await reachBack();
+        indexer.reset(CHAT);
+        await receive(client.getRoom(CHAT)!, [text(FRIEND, "after the gap")]);
+        await read();
+        expect(saved[CHAT]?.from).toBe("older");
+        await filling.rebuild([]);
+        await settle();
+        expect(texts().sort()).toEqual(["after the gap", "now", "older", "oldest"]);
+        expect(saved[CHAT]?.from).toBeNull();
+    });
+    it("drops nothing without a connection", async () => {
+        await reachBack();
+        answer = () => json({ errcode: "M_UNKNOWN" }, 500);
+        await expect(filling.rebuild([])).rejects.toThrow();
+        await settle();
+        expect([texts().length, filling.unfinished]).toEqual([3, true]);
+    });
+    it("goes on after a reload where it was interrupted", async () => {
+        await reachBack();
+        const whole = answer;
+        answer = () => (asked.at(-1) === "older" ? whole() : json({ errcode: "M_UNKNOWN" }, 500));
+        await expect(filling.rebuild([])).rejects.toThrow();
+        await settle();
+        expect(filling.unfinished).toBe(true);
+        expect(saved[CHAT]).toMatchObject({ goal: { at: 0, begun: true }, from: "1" });
+        asked = [];
+        answer = whole;
+        await restart();
+        expect(filling.unfinished).toBe(true);
+        await filling.fill([]);
+        await settle();
+        expect(asked).toEqual(["1"]);
+        expect(texts().sort()).toEqual(["now", "older", "oldest"]);
+        expect(saved[CHAT]).not.toHaveProperty("goal");
+    });
+    it("keeps a chat as it was until its turn comes, and when it is stopped", async () => {
+        await reachBack();
+        const room = await testRoom(client, [...people(), text(FRIEND, "elsewhere")], "!first:s");
+        room.getLiveTimeline().setPaginationToken("older", sdk.EventTimeline.BACKWARDS);
+        indexer.read("!first:s");
+        await settle();
+        saved["!first:s"] = { from: null, at: 1, pages: 1 };
+        await restart();
+        answer = () => json({ errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 60_000 }, 429);
+        const rebuilt = filling.rebuild(["!first:s"]);
+        await vi.waitFor(() => expect(asked).toHaveLength(1));
+        expect(filling.progress).toEqual({ done: 0, total: 2 });
+        expect(texts()).toHaveLength(3);
+        await filling.stop();
+        await rebuilt;
+        await settle();
+        expect(asked).toHaveLength(1);
+        expect([filling.unfinished, filling.progress, texts().length]).toEqual([false, undefined, 3]);
+        expect(saved[CHAT]).toEqual({ from: null, at: expect.any(Number) as number, pages: 2 });
+    });
+    it("waits when the server wants a pause, and leaves a chat as it is that it refuses", async () => {
+        await reachBack();
+        const whole = answer;
+        let busy = true;
+        answer = () => {
+            if (!busy) return whole();
+            busy = false;
+            return json({ errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 10 }, 429);
+        };
+        await filling.rebuild([]);
+        expect(asked).toEqual(["older", "older", "1"]);
+        answer = () => json({ errcode: "M_FORBIDDEN" }, 403);
+        await filling.rebuild([]);
+        await settle();
+        expect([texts().length, filling.unfinished, saved[CHAT]?.from]).toEqual([3, false, null]);
+    });
+    it("leaves out what was deleted or has disappeared since", async () => {
+        const room = await reachBack();
+        const gone = index.in(CHAT).find((e) => e.text === "older")?.id;
+        const redacted = raw("m.room.message", FRIEND, {}, { event_id: gone, unsigned: { redacted_because: {} } });
+        const timer = { "com.beeper.disappearing_timer": { type: "after_send", timer: 1 } };
+        older([redacted], [text(FRIEND, "brief", { ...timer })]);
+        await receive(room, [raw("m.room.redaction", FRIEND, { redacts: gone }, { redacts: gone })]);
+        await filling.rebuild([]);
+        await settle();
+        expect(texts()).toEqual(["now"]);
+    });
+    it("keeps nothing after a clear, also after a reload, until it is woken", async () => {
+        const room = await reachBack();
+        await indexer.clear();
+        await receive(room, [text(FRIEND, "new")]);
+        await read();
+        expect([texts(), saved, indexer.lockedCount()]).toEqual([[], {}, 0]);
+        await restart();
+        await read();
+        expect([texts(), indexer.cleared]).toEqual([[], true]);
+        indexer.wake([CHAT]);
+        await filling.rebuild([CHAT]);
+        await settle();
+        expect(texts().sort()).toEqual(["new", "now", "older"]);
+        expect([indexer.cleared, saved[CHAT]?.pages]).toEqual([false, 1]);
     });
 });

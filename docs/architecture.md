@@ -91,6 +91,8 @@ Within one chat, the server's order holds, whatever the clocks say. A merged tim
 
 Beeper's server can't search encrypted messages, so a worker keeps an encrypted index of what this browser has read. For filters it also keeps who sent a message and what it holds, so a photo without a caption can be found. Operators such as `has:image` (`src/domain/query.ts`) are read in the page and become the same filter, so the index knows only words, phrases and that filter. Edits replace and deletions remove what it holds. A disappearing message is indexed only while its end is known and still to come. Results always say how far back they reach, and how many messages couldn't be read.
 
+Rebuilding the index goes chat by chat. What is kept of a chat is dropped only once the server has answered for it, and the date of its oldest message is saved with it as a goal until it is met, so a rebuild goes on after a reload or a lost connection. A cleared index stays empty until the person asks for it again. Otherwise the next start would fill it.
+
 ## Start-up and storage
 
 1. The page claims a browser lock, because two tabs must not share encryption keys. A second tab can ask the first to save and step aside. A page kept frozen for the Back button gives up the lock too.

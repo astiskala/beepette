@@ -31,7 +31,7 @@ export interface Proxy {
     /** Chats that can't be archived or marked as read until they are taken off. */
     refused: Set<string>;
     /** What becomes of requests for older messages while it is set. Those that wait go on once it is taken off. */
-    history: "wait" | "refuse" | undefined;
+    history: "wait" | "refuse" | "lose" | undefined;
     /** How many of the next uploads get cut off. */
     failUploads: number;
     /** Every message request the app made, in order. */
@@ -133,7 +133,9 @@ export function startProxy(target: string, port: number): Proxy {
             const what = `${method} ${url.replace(/\?.*/, "").replace(/%[24][^/]*|[!@$][^/]+/g, "…")}`;
             proxy.writes.set(what, (proxy.writes.get(what) ?? 0) + 1);
         }
-        return proxy.history === "refuse" && HISTORY.test(url) ? "refuse" : undefined;
+        if (!HISTORY.test(url)) return undefined;
+        if (proxy.history === "lose") return "lose request";
+        return proxy.history === "refuse" ? "refuse" : undefined;
     }
 
     /** Answers one request of the app, or does to it what the test asked for. */

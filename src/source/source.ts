@@ -101,6 +101,41 @@ export interface Found {
     whole: boolean;
     /** How many messages can't be read yet, so weren't searched. */
     locked?: number;
+    /** The person cleared the index, so there was nothing to search. */
+    cleared?: boolean;
+}
+
+/** What the search index holds, and what is being done with it. */
+export interface Coverage {
+    /** How many messages can be found. */
+    count: number;
+    /** When the oldest of them was sent. */
+    since?: number;
+    /** How many messages can't be read yet, so can't be found. */
+    locked: number;
+    /** About how much space it takes in this browser, if that is known. */
+    bytes?: number;
+    /** The person cleared it. It stays empty until they rebuild it. */
+    cleared: boolean;
+    /** How many of the chats that are being read for it are done. */
+    progress?: { done: number; total: number };
+    /** A rebuild was interrupted. It goes on by itself after a reload or once there is a connection. */
+    unfinished: boolean;
+}
+
+/** The index that search looks through. Nothing here touches anything else that is saved. */
+export interface SearchCare {
+    /** Tells what the index holds now. */
+    coverage(): Promise<Coverage>;
+    /**
+     * Reads the messages for it afresh, as far back as it reached before. Resolves when that is done or was stopped, and
+     * rejects if it was interrupted.
+     */
+    rebuild(): Promise<void>;
+    /** Stops reading. What was read stays. */
+    stop(): Promise<void>;
+    /** Deletes everything it holds from this browser. */
+    clear(): Promise<void>;
 }
 
 /** Beeper accepted a change, but this browser hasn't seen it come back. It is neither done nor failed. */
@@ -195,6 +230,8 @@ export interface Source {
     search(query: string, chatIds?: string[], narrow?: Narrow): Promise<Found>;
     /** Reads older messages, so that search covers more. Resolves with whether there are more to read. */
     searchFurther(chatIds?: string[]): Promise<boolean>;
+    /** The index behind the search. */
+    readonly searchCare: SearchCare;
 }
 
 /** What the person was writing in each conversation. Attached files aren't kept. */

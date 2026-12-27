@@ -135,6 +135,55 @@ describe("the saved search index", () => {
         expect(await records.get("index depth")).toBeUndefined();
         records.close();
     });
+    it("clears itself and nothing else, and stays empty after a reload until it is woken", async () => {
+        await desk.open();
+        const other = await Records.join(vault.key);
+        await other.put({ drafts: { a: "draft" }, outbox: [1], snapshot: { chats: [] } });
+        const lots = Array.from({ length: 80 }, (_, i) => entry(String(i + 1), "the van", { chatId: `!${i}:s` }));
+        const edit = { chatId: "!z:s", id: "1", by: "@ana:s", text: "new", at: 9, edit: "$e" };
+        desk.change({ ...noChange(), put: lots, edit: [edit], depth: { "!1:s": depth } });
+        await desk.flush();
+        expect(await desk.about()).toMatchObject({ count: 80, since: 1, cleared: false });
+        expect((await desk.about()).bytes).toBeGreaterThan(5000);
+        desk.change({ ...noChange(), put: [entry("99", "the van")] });
+        await desk.clear();
+        expect(await desk.about()).toMatchObject({ count: 0, cleared: true });
+        desk.change({ ...noChange(), put: [entry("100", "the van")], depth: { "!a:s": depth } });
+        await desk.flush();
+        expect(await desk.open()).toEqual({});
+        expect([await other.get("index reach"), await other.get("index edits")]).toEqual([undefined, undefined]);
+        expect(await other.get(`index ${partOf("!1:s")}`)).toBeUndefined();
+        expect([await other.get("drafts"), await other.get("outbox")]).toEqual([{ a: "draft" }, [1]]);
+        other.close();
+        expect(await reopen()).toEqual({});
+        desk.change({ ...noChange(), put: [entry("101", "the van")] });
+        expect(await texts("van")).toEqual([]);
+        desk.change({ ...noChange(), wake: true, put: [entry("102", "the van")], depth: { "!a:s": depth } });
+        expect(await reopen()).toEqual({ "!a:s": depth });
+        expect([await texts("van"), (await desk.about()).cleared]).toEqual([["the van"], false]);
+    });
+    it("takes nothing in that arrives before it knows that it was cleared", async () => {
+        await desk.clear();
+        await desk.close();
+        desk = new MessageIndex(await Records.join(vault.key));
+        desk.change({ ...noChange(), put: [entry("1", "early")] });
+        expect(await texts("early")).toEqual([]);
+        await reopen();
+        expect((await desk.about()).count).toBe(0);
+    });
+    it("keeps everything if clearing fails", async () => {
+        const records = await Records.join(vault.key);
+        desk = new MessageIndex(records);
+        desk.change({ ...noChange(), put: [entry("1", "the van")] });
+        await desk.flush();
+        const put = records.put.bind(records);
+        records.put = () => Promise.reject(new Error("full"));
+        await expect(desk.clear()).rejects.toThrow("full");
+        records.put = put;
+        desk.change({ ...noChange(), put: [entry("2", "the van")] });
+        await reopen();
+        expect(await texts("van")).toHaveLength(2);
+    });
     it("never names a chat in the clear", async () => {
         await desk.open();
         desk.change({ ...noChange(), put: [entry("1", "x")] });
@@ -164,6 +213,9 @@ describe("the index in a worker", () => {
         expect((await far.find("van", ["!a:s"])).hits).toHaveLength(1);
         expect((await far.find("van", ["!b:s"])).hits).toHaveLength(0);
         expect((await far.find("van", ["!a:s"], { mine: true })).hits).toHaveLength(0);
+        expect((await far.about()).count).toBe(1);
+        await far.clear();
+        expect(await far.about()).toMatchObject({ count: 0, cleared: true });
         await far.close();
         port1.close();
         const broken = new MessageChannel();

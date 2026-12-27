@@ -6,6 +6,7 @@ import { LIST } from "./layout.ts";
 import { LockSetting } from "./LockSetting.tsx";
 import { Modal } from "./Modal.tsx";
 import { Report } from "./Report.tsx";
+import { SearchSetting } from "./SearchSetting.tsx";
 import { SignOut } from "./SignOut.tsx";
 import { useUi, type Alerts, type UiState } from "./state.ts";
 import { usePhone, useTouch } from "./touch.ts";
@@ -258,6 +259,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <SkinTone />
                         <DoubleClick />
                     </Group>
+                    <SearchSetting />
                     <LockSetting />
                     <Report />
                     <About />
