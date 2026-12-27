@@ -110,9 +110,6 @@ function Coverage({ found, chatIds }: { found: Found; chatIds: string[] | undefi
     return (
         <div className="px-2.5 pt-3 pb-2 text-xs text-soft">
             <p role="status">{error === "" ? reachOf(found) : error}</p>
-            <p className="mt-1">
-                A mention counts when someone picks you in their app, not when they only type your name.
-            </p>
             {offer && (
                 <button
                     type="button"

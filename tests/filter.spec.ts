@@ -72,15 +72,15 @@ test("shows unread chats in whichever list is open, from the menu, the 2 and the
     await expect(button(page)).toHaveAccessibleName("Filter chats: Unread, groups");
     await expect(row(page, "daniela")).toHaveCount(0);
     // The kind of chat stays when the key takes the other half away.
-    await page.keyboard.press("2");
+    await page.keyboard.press("f");
     await expect(button(page)).toHaveAccessibleName("Filter chats: Groups");
 
     await page.keyboard.press("6");
-    await page.keyboard.press("2");
+    await page.keyboard.press("f");
     await expect(page.getByRole("button", { name: "Showing Archive. Change" })).toBeVisible();
     await expect(button(page)).toHaveAccessibleName("Filter chats: Unread");
     await page.keyboard.press("7");
-    await page.keyboard.press("2");
+    await page.keyboard.press("f");
     await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
     await expect(row(page, "studio")).toBeVisible();
 

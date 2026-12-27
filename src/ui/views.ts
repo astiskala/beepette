@@ -16,15 +16,18 @@ export interface ViewItem {
     key: string;
 }
 
-/** The lists in display order, with their number keys. The 2 belongs to the filter for unread chats. */
+/**
+ * The lists in display order, with their number keys: what is new, then chats that were set aside. The outbox is last,
+ * so that the others stay where they are when it comes and goes.
+ */
 const VIEWS: [View, string, LucideIcon, string][] = [
     ["inbox", "Inbox", Inbox, "1"],
-    ["low", "Low priority", SquareArrowDown, "3"],
-    ["snoozed", "Snoozed", Clock, "4"],
-    ["requests", "Requests", UserPlus, "5"],
+    ["activity", "Activity", AtSign, "2"],
+    ["requests", "Requests", UserPlus, "3"],
+    ["low", "Low priority", SquareArrowDown, "4"],
+    ["snoozed", "Snoozed", Clock, "5"],
     ["archive", "Archive", Archive, "6"],
     ["outbox", "Outbox", Send, "7"],
-    ["activity", "Activity", AtSign, "8"],
 ];
 
 /** The list a number key opens. */

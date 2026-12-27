@@ -38,7 +38,6 @@ export function DateDialog({ c }: { c: Conversation }) {
                         className="h-9 w-full rounded-lg border border-edge bg-page px-2.5 touch:h-11 touch:text-base"
                     />
                 </label>
-                <p className="mt-2 text-xs text-soft">Going back in your browser returns you to where you are now.</p>
                 <div className="mt-4 flex justify-end gap-2 text-sm font-medium">
                     <button type="button" className="rounded-lg px-3 py-1.5 hover:bg-hover" onClick={close}>
                         Cancel
