@@ -70,6 +70,11 @@ it("lists what the network turned down, until the person writes there again", as
     expect(await found(...down, own("b", 1000))).toEqual([]);
 });
 
+it("lists what may not have arrived as uncertain, not as failed", async () => {
+    const late = report("a", "FAIL_RETRIABLE", { reason: "m.event_too_old" });
+    expect(await found(own("a", OLD), late)).toEqual(["$a unknown"]);
+});
+
 it("keeps a failure that was reported after the next message was written", async () => {
     expect(await found(own("a", OLD), own("b", 1000), report("a", "FAIL_PERMANENT"))).toEqual(["$a failed"]);
 });

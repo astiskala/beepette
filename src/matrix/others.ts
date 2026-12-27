@@ -3,6 +3,7 @@
  * Matrix app would.
  */
 
+import { isBad } from "../domain/standing.ts";
 import type { Room } from "matrix-js-sdk";
 import { roleOf } from "../beeper/formats.ts";
 import type { Message } from "../domain/types.ts";
@@ -45,7 +46,7 @@ export function withReaders(room: Room, messages: Message[], me: string): Messag
         if (id && names.length) seen.set(id, names);
     }
     return messages.map((m) => {
-        const by = m.mine && m.delivery !== "failed" && m.body.kind !== "deleted" ? seen.get(m.id) : undefined;
+        const by = m.mine && !isBad(m.delivery) && m.body.kind !== "deleted" ? seen.get(m.id) : undefined;
         return by ? { ...m, seen: by } : m;
     });
 }

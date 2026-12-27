@@ -224,6 +224,13 @@ it("never claims delivery that the bridge didn't report", () => {
     expect(states.map(deliveryOf)).toEqual(["sent", "delivered", "failed", "sending", undefined]);
 });
 
+it("doesn't call a message failed when nobody knows whether it arrived", () => {
+    const because = (reason: string) => deliveryOf({ status: "FAIL_RETRIABLE", reason });
+    expect(because("m.event_too_old")).toBe("unknown");
+    expect(because("m.bridge_unavailable")).toBe("unknown");
+    expect(because("m.no_permission")).toBe("failed");
+});
+
 describe("network features", () => {
     it("offers only what the network declares", () => {
         expect(capabilitiesFrom({ reply: 2, reaction: 1, edit: 0, delete: -2, max_text_length: 4096 })).toEqual({
