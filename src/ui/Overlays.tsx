@@ -1,4 +1,4 @@
-import { CircleX, ListFilter, Search, MessagesSquare, X, type LucideIcon } from "lucide-react";
+import { CircleX, ListFilter, Search, MessagesSquare, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
@@ -16,7 +16,6 @@ import { Settings } from "./Settings.tsx";
 import { FILTERS } from "./filters.ts";
 import { viewsFor } from "./views.ts";
 import { useUi } from "./state.ts";
-import { useWays } from "./trail.ts";
 import { useTouch } from "./touch.ts";
 
 /** Closes the open dialog. */
@@ -31,21 +30,12 @@ interface Item {
     run: () => void;
 }
 
-/** Shows an action in the palette. Its letter is only worth showing while it works. */
-const itemOf = (a: Omit<Item, "hint" | "icon"> & { icon: LucideIcon; key?: string }, letters: boolean): Item => ({
-    ...{ id: a.id, label: a.label, run: a.run },
-    icon: <a.icon size={18} className="mx-1 text-soft" />,
-    hint: letters ? (a.key ?? "") : "",
-});
-
 /** The palette to find a chat or an action by typing. */
 function Palette() {
     const touch = useTouch();
     const source = useSource();
     const { changes } = useSnapshot();
-    const inbox = useInbox();
-    const { all, byId, dir, labels } = inbox;
-    const ways = useWays(inbox);
+    const { all, byId, dir, labels } = useInbox();
     const { pinned, rest } = useList();
     const { selected, letterKeys, set, network, label, view } = useUi();
     const input = useRef<HTMLInputElement>(null);
@@ -78,24 +68,27 @@ function Palette() {
         const actions: Item[] = [
             ...(current && changes === "on"
                 ? chatActions(source, current, [...pinned, ...rest]).map((a) => ({
-                      ...itemOf(a, letterKeys),
                       id: `a-${a.id}`,
+                      icon: <a.icon size={18} className="mx-1 text-soft" />,
                       label: `${a.label}: ${current.name}`,
+                      hint: letterKeys ? (a.key ?? "") : "",
+                      run: a.run,
                   }))
                 : []),
-            ...ways.filter((w) => w.to).map((w) => itemOf(w, letterKeys)),
-            ...views.map(({ id: v, label: name, icon, key }) =>
-                itemOf(
-                    {
-                        ...{ id: `v-${v}`, icon, key, run: () => set({ view: v }) },
-                        label: `Go to ${v === "requests" ? "message requests" : name.toLowerCase()}`,
-                    },
-                    letterKeys,
-                ),
-            ),
-            ...FILTERS.map(({ label: name, filter }) =>
-                itemOf({ id: `f-${name}`, label: name, icon: ListFilter, run: () => set({ filter }) }, letterKeys),
-            ),
+            ...views.map(({ id: v, label: name, icon: Icon, key }) => ({
+                icon: <Icon size={18} className="mx-1 text-soft" />,
+                id: `v-${v}`,
+                label: `Go to ${v === "requests" ? "message requests" : name.toLowerCase()}`,
+                hint: letterKeys ? key : "",
+                run: () => set({ view: v }),
+            })),
+            ...FILTERS.map(({ label: name, filter }) => ({
+                icon: <ListFilter size={18} className="mx-1 text-soft" />,
+                id: `f-${name}`,
+                label: name,
+                hint: "",
+                run: () => set({ filter }),
+            })),
             ...(["light", "dark", "system"] as const).map((t) => ({
                 id: `t-${t}`,
                 label: `Use ${t} theme`,
@@ -116,7 +109,7 @@ function Palette() {
         const q = words.toLocaleLowerCase();
         const matching = actions.filter((a) => a.label.toLocaleLowerCase().includes(q));
         return q ? [...chats, ...matching, search] : [...chats.slice(0, 8), search, ...matching];
-    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, touch, ways]);
+    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, touch]);
 
     const active = Math.min(index, items.length - 1);
     useEffect(() => {

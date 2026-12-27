@@ -140,6 +140,15 @@ test("Back from a message that a quote led to goes to where the person was, and 
     await expect.poll(() => steps(page)).toBe(0);
 });
 
+test("the installed app fills the screen of a phone", async ({ page }) => {
+    const address = await page.locator('link[rel="manifest"]').getAttribute("href");
+    const manifest = (await (await page.request.get(address ?? "")).json()) as { display: string };
+    expect(manifest.display).toBe("standalone");
+    // The two differ in nothing else.
+    const other = (await (await page.request.get("/desktop.webmanifest")).json()) as { display: string };
+    expect({ ...other, display: "standalone" }).toEqual(manifest);
+});
+
 test("a reload with a chat open leaves no dead step Back", async ({ page }) => {
     await chat(page, "Studio move").tap();
     await expect.poll(() => steps(page)).toBe(1);

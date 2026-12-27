@@ -6,7 +6,6 @@ import { canChange, open } from "./actions.ts";
 import { chatActions } from "./chatActions.ts";
 import type { Inbox } from "./data.ts";
 import { useUi } from "./state.ts";
-import { travel } from "./trail.ts";
 import { viewAt } from "./views.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { focusComposer } from "./notice.ts";
@@ -22,8 +21,6 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["1", "–", "7"], label: "Inbox, Unread, Low priority, Snoozed, Requests, Archive, Outbox" },
     { keys: ["J"], label: "Next chat" },
     { keys: ["K"], label: "Previous chat" },
-    { keys: ["B"], label: "Back to where you were" },
-    { keys: ["F"], label: "Forward again" },
     { keys: ["E"], label: "Archive or move to inbox", changes: true },
     { keys: ["P"], label: "Pin or unpin", changes: true },
     { keys: ["U"], label: "Mark as read or unread", changes: true },
@@ -73,8 +70,6 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
     const actions: Record<string, (() => void) | undefined> = {
         j: () => go(order[row && i >= 0 ? i : i + 1]),
         k: () => go(order[i < 0 ? 0 : i - 1]),
-        b: () => travel(-1, inbox),
-        f: () => travel(1, inbox),
         d: c && (() => ui.set({ details: !ui.details })),
         "?": () => ui.set({ dialog: "help" }),
         r: focusComposer,
