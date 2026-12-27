@@ -1,6 +1,6 @@
 /** @file The controls that narrow a message search, and the filters that are on. */
 
-import { SlidersHorizontal, X } from "lucide-react";
+import { Bookmark, SlidersHorizontal, X } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import type { SearchFilter } from "../domain/searchFilter.ts";
@@ -54,6 +54,9 @@ function ClearAll({ onClick }: { onClick: () => void }) {
 
 const field =
     "mt-1 block h-8 w-full min-w-0 rounded-lg border border-edge bg-page px-2 text-sm font-normal text-ink touch:h-10";
+
+const toggle =
+    "flex min-h-8 items-center gap-1.5 rounded-lg border border-edge bg-page px-2.5 text-sm hover:border-soft aria-pressed:border-accent aria-pressed:bg-tint touch:min-h-10";
 
 /** The name of a control above it. */
 function Named({ label, children }: { label: string; children: ReactNode }) {
@@ -208,7 +211,16 @@ export function FilterControls({
                     />
                 </Named>
             </div>
-            <div role="group" aria-label="With any of these" className="mt-3 flex flex-wrap gap-1.5">
+            <button
+                type="button"
+                aria-pressed={!!filter.bookmarked}
+                onClick={() => change({ bookmarked: filter.bookmarked ? undefined : true })}
+                className={`mt-3 ${toggle}`}
+            >
+                <Bookmark size={14} className="shrink-0" />
+                Bookmarked
+            </button>
+            <div role="group" aria-label="With any of these" className="mt-1.5 flex flex-wrap gap-1.5">
                 {KINDS.map(({ id, label, icon: Icon }) => (
                     <button
                         key={id}
@@ -218,7 +230,7 @@ export function FilterControls({
                             const next = kinds.includes(id) ? kinds.filter((k) => k !== id) : [...kinds, id];
                             change({ kinds: next.length ? next : undefined });
                         }}
-                        className="flex min-h-8 items-center gap-1.5 rounded-lg border border-edge bg-page px-2.5 text-sm hover:border-soft aria-pressed:border-accent aria-pressed:bg-tint touch:min-h-10"
+                        className={toggle}
                     >
                         <Icon size={14} className="shrink-0" />
                         {label}

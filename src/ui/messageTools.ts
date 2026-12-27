@@ -1,5 +1,6 @@
 /** @file What the buttons, menus and gestures on a message do, and which of them it has. */
 
+import { canMark } from "../domain/bookmarks.ts";
 import { takesReaction, type Allowed } from "../domain/allowed.ts";
 import { bare, toned } from "../domain/emoji.ts";
 import { peopleIn } from "../domain/mentions.ts";
@@ -28,6 +29,13 @@ export function startEdit(convo: string, m: Message): void {
 export function react(source: Source, m: Message, key: string, on: boolean): void {
     source.react(m.chatId, m.id, key, on).catch((e: unknown) => {
         say(withReason(`Couldn't ${on ? "add" : "remove"} ${key}.`, e));
+    });
+}
+
+/** Adds or removes a bookmark, and says so if that fails. */
+export function bookmark(source: Source, { chatId, id, at }: { chatId: string; id: string; at: number }, on: boolean) {
+    source.bookmarks.set({ chatId, id, at }, on).catch((e: unknown) => {
+        say(withReason(`Couldn't ${on ? "add" : "remove"} the bookmark.`, e));
     });
 }
 
@@ -62,8 +70,8 @@ export function infoLabel(m: Message): string | undefined {
 
 /** Whether a message's menu would have anything in it. */
 export const hasItems = (m: Message, can: Allowed): boolean =>
-    can.reply || can.edit || can.remove || !!copyable(m) || !!infoLabel(m) || "mime" in m.body;
+    can.reply || can.edit || can.remove || canMark(m) || !!copyable(m) || !!infoLabel(m) || "mime" in m.body;
 
 /** Whether there is something to say under a message in the middle of a run. */
-export const needsStatus = (m: Message, bad: boolean): boolean =>
-    m.queuedId !== undefined || bad || !!m.edited || !!m.outdated || !!m.disappears;
+export const needsStatus = (m: Message, bad: boolean, marked = false): boolean =>
+    marked || m.queuedId !== undefined || bad || !!m.edited || !!m.outdated || !!m.disappears;

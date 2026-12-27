@@ -1,3 +1,4 @@
+import { markKey } from "./bookmarks.ts";
 import { describe, expect, it } from "vitest";
 import type { Entry, Narrow } from "./findable.ts";
 import { SearchIndex, snippet } from "./search.ts";
@@ -119,6 +120,13 @@ describe("narrowing a search", () => {
         expect(find(index, { kinds: ["image", "link", "file"] })).toEqual(["file", "link", "photo"]);
         expect(find(index, { kinds: ["link", "file"], sender: "leif" }, "van")).toEqual(["file"]);
         expect(find(index, { kinds: ["voice"] })).toEqual([]);
+    });
+    it("keeps to the messages that were named, and tells which of them it lacks", () => {
+        const only = ["photo", "file", "never read"].map((id) => markKey({ ...entry(""), id }));
+        expect(find(index, { only })).toEqual(["file", "photo"]);
+        expect(find(index, { only }, "van")).toEqual(["file"]);
+        expect(find(index, { only: [] })).toEqual([]);
+        expect(index.lacking(only)).toEqual(only.slice(2));
     });
     it("goes by who sent it, by any part of the name", () => {
         expect(find(index, { mine: true })).toEqual(["photo"]);

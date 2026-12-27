@@ -27,7 +27,8 @@ const finds = (words: string, count: number) =>
         await search("");
         await search(words);
         await expect(hits()).toHaveCount(count, { timeout: 500 });
-        await expect(dialog()).toContainText(count ? words : "No message with those words", { timeout: 500 });
+        const says = words.startsWith("is:") ? "bookmark" : words;
+        await expect(dialog()).toContainText(count ? says : "No message with those words", { timeout: 500 });
     }).toPass({ timeout: 20_000 });
 const closeSearch = () => page.keyboard.press("Escape");
 /** The names and kinds of everything saved, as someone reading the browser's profile would find it. */
@@ -194,6 +195,33 @@ test("keeps the index after a reload, and drops a deleted message", async () => 
     await finds("lighthouse", 1);
     await world.friend.redactEvent(world.chats.signal, secret);
     await finds("walrus", 0);
+    await closeSearch();
+});
+
+test("keeps bookmarks in this browser, and drops one whose message is deleted", async () => {
+    const mark = async (text: string) => {
+        await log().getByText(text).click({ button: "right" });
+        await page.getByRole("menuitem", { name: "Bookmark", exact: true }).click();
+        await expect(log().locator("[data-msg]", { hasText: text }).getByLabel("Bookmarked")).toBeVisible();
+    };
+    await row(world.chats.merged).click();
+    const short = await say(world.friend, world.chats.signal, "A short-lived heron");
+    // Reading the chat marks it as read, and keys are looked up at any time. Neither has to do with bookmarks.
+    const writes = () => [...proxy.writes].filter(([what]) => !/\/inbox_state$|\/keys\//.test(what));
+    const before = writes();
+    await mark("The otter is back");
+    await mark("A short-lived heron");
+    expect(writes()).toEqual(before);
+    expect((await onDisk()).names).toContain("bookmarks");
+
+    await page.reload();
+    await live();
+    await finds("is:bookmarked", 2);
+    await finds("is:bookmarked otter", 1);
+    await world.friend.redactEvent(world.chats.signal, short);
+    await finds("is:bookmarked", 1);
+    await expect(hits()).toContainText("The otter is back");
+    await expect(dialog().getByRole("status")).toHaveText("1 bookmark, kept in this browser only.");
     await closeSearch();
 });
 

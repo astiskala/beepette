@@ -6,6 +6,7 @@
 import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
+import { Bookmarks } from "./bookmarks.ts";
 import { Outbox, type Queued } from "../domain/outbox.ts";
 import type { Message } from "../domain/types.ts";
 import type { Changes, Draft, Found, MessagePage, Part, Snapshot, Source, Within } from "../source/source.ts";
@@ -69,6 +70,7 @@ export class MatrixSource implements Source {
         desk?: SearchDesk,
         private readonly pictures = new Pictures(),
         private readonly notices = new TypingNotices(guard),
+        readonly bookmarks = new Bookmarks(),
     ) {
         const saved = stored && withoutExpired(stored, Date.now());
         this.snap = {
@@ -116,6 +118,7 @@ export class MatrixSource implements Source {
         this.searchCare = new Searching(desk, {
             chats: () => this.snap.chats,
             hasKeys: () => this.snap.changes === "on",
+            bookmarks: () => this.bookmarks.open(),
         });
         this.latest = new LatestMessages(saved?.latest ?? {}, this.settled);
         this.lookups = new Lookups(saved?.blank ?? {}, {
@@ -226,6 +229,7 @@ export class MatrixSource implements Source {
         this.reminders = new Reminders(client, (id) => this.touch(id));
         this.pictures.attach(client);
         this.searchCare.attach(client);
+        this.bookmarks.attach(client, () => this.emit());
         this.touchAll();
         this.flush();
     }
@@ -438,11 +442,7 @@ export class MatrixSource implements Source {
 
     /** Loads a file: from this browser if it is still to be sent, and else from the server. */
     async load(message: Message, part: Part, within?: Within): Promise<Blob> {
-        if (message.queuedId && "mime" in message.body) {
-            const data = await this.files.read(message.queuedId);
-            if (!data) throw new Error("This file is no longer here.");
-            return new Blob([data], { type: message.body.mime });
-        }
+        if (message.queuedId && "mime" in message.body) return this.files.open(message.queuedId, message.body.mime);
         const event = this.client?.getRoom(message.chatId)?.findEventById(message.id);
         if (!this.client || !event) throw new Error("Still connecting. Try again in a moment.");
         return load(this.client, event.getContent(), part, within);

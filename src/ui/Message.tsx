@@ -1,5 +1,6 @@
 import {
     AlarmClock,
+    Bookmark,
     Check,
     CheckCheck,
     CircleCheck,
@@ -21,7 +22,7 @@ import type { TimelineRow } from "../domain/timeline.ts";
 import type { Body, Delivery, Media, Message, Reaction } from "../domain/types.ts";
 import { Face } from "./bits.tsx";
 import { Contacts } from "./Contacts.tsx";
-import { useSnapshot, useSource } from "./data.ts";
+import { useMarked, useSnapshot, useSource } from "./data.ts";
 import { clock, exact, reminderText, mapOf } from "./format.ts";
 import { LinkCards } from "./LinkCard.tsx";
 import { Clip, FileCard, Picture, Sound, Sticker } from "./MediaView.tsx";
@@ -201,8 +202,16 @@ function deliveryIn(m: Message, group: boolean): (typeof DELIVERY)[Delivery] | u
     return { icon: Eye, label: group ? `Seen by ${inShort(m.seen)}` : "Seen" };
 }
 
-/** The time of a message, how far it got, and its reminder. */
-function Status({ m, group, remindAt }: { m: Message; group: boolean; remindAt: number | undefined }) {
+/** What stands under a message besides what it says itself. */
+interface Notes {
+    group: boolean;
+    remindAt: number | undefined;
+    /** It has a bookmark. */
+    marked: boolean;
+}
+
+/** The time of a message, how far it got, its reminder and its bookmark. */
+function Status({ m, group, remindAt, marked }: { m: Message } & Notes) {
     const d = deliveryIn(m, group);
     return (
         <span
@@ -214,6 +223,11 @@ function Status({ m, group, remindAt }: { m: Message; group: boolean; remindAt: 
             {remindAt !== undefined && (
                 <span className="flex items-center gap-1" title={exact(remindAt)}>
                     <AlarmClock size={13} aria-hidden /> <span>{reminderText(remindAt)}</span>
+                </span>
+            )}
+            {marked && (
+                <span title="Bookmarked">
+                    <Bookmark size={13} role="img" aria-label="Bookmarked" className="fill-current" />
                 </span>
             )}
             {m.edited && <span>Edited</span>}
@@ -293,6 +307,7 @@ function bubbleOf({ body, mine, replyTo }: Message): string {
 function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
     const m = row.message;
     const bad = DELIVERY[m.delivery ?? "sent"].bad ?? false;
+    const marked = useMarked(m);
     return (
         <div
             className={`swipe-moves grid grid-cols-[auto_minmax(0,auto)_auto] ${m.mine ? "justify-end justify-items-end" : "justify-start justify-items-start"} ${row.startsRun ? "mt-3" : "mt-0.5"}`}
@@ -317,8 +332,8 @@ function Bubble({ row, showSender, can, remindAt, toolbar }: RowProps) {
             </div>
             <div className={`message-content row-start-3 flex flex-col ${m.mine ? "items-end" : "items-start"}`}>
                 {!!m.reactions?.length && <Reactions m={m} list={m.reactions} can={can.react} />}
-                {(row.endsRun || needsStatus(m, bad) || !!remindAt) && (
-                    <Status m={m} group={showSender} remindAt={remindAt} />
+                {(row.endsRun || needsStatus(m, bad, marked) || !!remindAt) && (
+                    <Status m={m} group={showSender} remindAt={remindAt} marked={marked} />
                 )}
                 {m.queuedId !== undefined && bad && <UnsentButtons m={m} id={m.queuedId} retry />}
             </div>

@@ -34,11 +34,12 @@ export const only = (f: { [K in keyof SearchFilter]: SearchFilter[K] | undefined
 
 /** What is narrowed at the moment, each with its name and the filter without it. */
 export function partsOf(f: SearchFilter, { dir }: Inbox): { id: string; name: string; without: SearchFilter }[] {
-    const { network, account, who, by, sender, kinds = [], from, to } = f;
+    const { network, account, who, by, sender, kinds = [], from, to, bookmarked } = f;
     const part = (key: keyof SearchFilter, name: string | undefined) =>
         name ? [{ id: key, name, without: only({ ...f, [key]: undefined }) }] : [];
     const left = (k: Kind) => kinds.filter((x) => x !== k);
     return [
+        ...part("bookmarked", bookmarked && "Bookmarked"),
         ...part("network", network && (dir.networks.get(network)?.name ?? "Unknown network")),
         ...part("account", account && accountName(account, dir)),
         ...part("who", who && WHO.find((x) => x.id === who)?.label),

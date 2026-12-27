@@ -25,6 +25,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Several at once:** select chats to archive, mute or mark them as read together, or to move them to low priority.
 - **Search:** full-text search of the messages this browser has read, with filters for network, account, kind of chat, sender, dates, and photos, videos, files, voice messages or links. Type them if you like, as in `from:me has:file after:2026-01-01 "hotel reservation"`; the empty search box lists what there is.
+- **Bookmarks:** keep a message to come back to from its menu, and find it under Bookmarks or with `is:bookmarked`.
 - **Go to a date:** press `G` in a chat, or use its menu, to read the messages of any day that Beeper still has.
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
@@ -71,6 +72,7 @@ Beepette is early software. Some network actions have only been tested against a
 - **Reminders, snoozes and labels are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
 - **Not every network confirms messages.** The outbox can only show that a message is held up on networks that report what became of it, and covers the messages of the last week that this browser has loaded.
 - **Drafts stay in this browser.** The Drafts filter lists them with where they go. They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.
+- **Bookmarks stay in this browser.** They aren't Beeper's own, because Beeper doesn't publish how it keeps those. Signing out deletes them. Messages that disappear can't have one.
 - **Location data is removed from common photo and video formats only.** See [Files you send](SECURITY.md#files-you-send).
 - **Browsers:** Chrome gets the most testing. The automated tests also run in Firefox and WebKit, Safari's engine. Recording a voice message hasn't been tested in Safari.
 

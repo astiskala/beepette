@@ -2,16 +2,29 @@
 
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { Copy, CornerUpLeft, Download, Ellipsis, Eye, Forward, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import {
+    Bookmark,
+    BookmarkMinus,
+    Copy,
+    CornerUpLeft,
+    Download,
+    Ellipsis,
+    Eye,
+    Forward,
+    Pencil,
+    SmilePlus,
+    Trash2,
+} from "lucide-react";
 import { useState } from "react";
+import { canMark } from "../domain/bookmarks.ts";
 import { whyNoEdit, type Allowed } from "../domain/allowed.ts";
 import { bodyText } from "../domain/preview.ts";
 import type { Message } from "../domain/types.ts";
-import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
+import { placeName, useInbox, useMarked, useSnapshot, useSource } from "./data.ts";
 import { EmojiPicker } from "./Emoji.tsx";
 import { download } from "./files.ts";
 import { canForward } from "./forwarding.ts";
-import { copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
+import { bookmark, copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
 import { QuickReactions } from "./QuickReactions.tsx";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
@@ -35,6 +48,7 @@ export function MessageItems({
     const info = infoLabel(m);
     const media = "mime" in m.body ? m.body : undefined;
     const { chats, changes } = useSnapshot();
+    const marked = useMarked(m);
     const { dir } = useInbox();
     const chat = chats.find((c) => c.id === m.chatId);
     const noEdit = chat && changes === "on" && !can.edit ? whyNoEdit(m, chat, placeName(chat, dir)) : undefined;
@@ -65,6 +79,12 @@ export function MessageItems({
             {media && (
                 <Menu.Item className="pick menu-item" onClick={() => download(source, m, media)}>
                     <Download size={15} /> Save file
+                </Menu.Item>
+            )}
+            {source.bookmarks.list && canMark(m) && (
+                <Menu.Item className="pick menu-item" onClick={() => bookmark(source, m, !marked)}>
+                    {marked ? <BookmarkMinus size={15} /> : <Bookmark size={15} />}
+                    {marked ? "Remove bookmark" : "Bookmark"}
                 </Menu.Item>
             )}
             {info && (

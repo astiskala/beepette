@@ -1,6 +1,6 @@
 /** @file What is kept between visits, and the source that shows it until there is a connection. */
 
-import type { MessagePage, SearchCare, Snapshot, Source } from "../source/source.ts";
+import type { BookmarkList, MessagePage, SearchCare, Snapshot, Source } from "../source/source.ts";
 import type { Newest } from "../beeper/formats.ts";
 import { EXPIRED } from "../domain/preview.ts";
 
@@ -68,6 +68,9 @@ const NO_INDEX: SearchCare = {
     clear: STILL_CONNECTING,
 };
 
+/** The bookmarks before they are there. */
+const NO_BOOKMARKS: BookmarkList = { list: undefined, set: STILL_CONNECTING };
+
 /** Shows the saved chats at once, then hands over to the live source. Kept free of the Matrix library so it loads fast. */
 export class StartingSource implements Source {
     private readonly listeners = new Set<() => void>();
@@ -113,6 +116,11 @@ export class StartingSource implements Source {
     /** The live chats, or the saved ones until then. */
     snapshot(): Snapshot {
         return this.live?.snapshot() ?? this.snap;
+    }
+
+    /** The bookmarks, once there is a connection. */
+    get bookmarks(): BookmarkList {
+        return this.live?.bookmarks ?? NO_BOOKMARKS;
     }
 
     /** The search index, once there is a connection. */

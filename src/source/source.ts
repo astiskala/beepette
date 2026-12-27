@@ -3,6 +3,7 @@
  * implement it, and src/ui knows nothing else about either.
  */
 
+import type { Bookmark } from "../domain/bookmarks.ts";
 import type { Entry, Narrow } from "../domain/findable.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type {
@@ -103,6 +104,16 @@ export interface Found {
     locked?: number;
     /** The person cleared the index, so there was nothing to search. */
     cleared?: boolean;
+    /** For a search among the bookmarks: how many there are, and those the index has nothing of. */
+    marked?: { count: number; missing: Bookmark[] };
+}
+
+/** The person's bookmarks, which stay in this browser. The source tells its listeners when they change. */
+export interface BookmarkList {
+    /** Missing until they were read. */
+    readonly list: Bookmark[] | undefined;
+    /** Adds or removes one. Rejects if that couldn't be saved. */
+    set(mark: Bookmark, on: boolean): Promise<void>;
 }
 
 /** What the search index holds, and what is being done with it. */
@@ -169,6 +180,7 @@ export type Part = "file" | "preview" | { link: number };
 
 /** Feeds the interface. Snapshots and pages keep their identity until they change. */
 export interface Source {
+    readonly bookmarks: BookmarkList;
     /** Calls back after every change. Returns a way to stop. */
     subscribe(listener: () => void): () => void;
     /** Everything the list needs, as it is now. */

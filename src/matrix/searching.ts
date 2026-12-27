@@ -1,4 +1,5 @@
 import type { MatrixClient } from "matrix-js-sdk";
+import { markKey, type Bookmark } from "../domain/bookmarks.ts";
 import type { Narrow } from "../domain/findable.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Coverage, Found, SearchCare } from "../source/source.ts";
@@ -17,6 +18,8 @@ interface Host {
     chats(): Chat[];
     /** Whether this browser has the keys. Without them, most messages couldn't be read yet. */
     hasKeys(): boolean;
+    /** The person's bookmarks. Rejects if they can't be read. */
+    bookmarks(): Promise<Bookmark[]>;
 }
 
 /** Search as the source offers it. It works once a client is attached. */
@@ -85,10 +88,26 @@ export class Searching implements SearchCare {
 
     /** Searches messages, and leaves out chats that aren't in the list. */
     async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Found> {
+        if (narrow?.bookmarked) return this.findMarked(query, chatIds, narrow);
         const found = await this.ready().find(query, chatIds, narrow);
         const here = new Set(this.host.chats().map((c) => c.id));
         const { cleared } = this.ready();
         return { ...found, hits: found.hits.filter((h) => here.has(h.chatId)), ...(cleared ? { cleared } : {}) };
+    }
+
+    /** Searches the messages with a bookmark. The index may have nothing of some, so it says which. */
+    private async findMarked(query: string, chatIds: string[] | undefined, narrow: Narrow): Promise<Found> {
+        const chats = new Set(chatIds ?? this.host.chats().map((c) => c.id));
+        const marks = (await this.host.bookmarks()).filter((b) => chats.has(b.chatId));
+        const only = marks.map(markKey);
+        const { missing = [], ...found } = await this.ready().find(query, [...chats], { ...narrow, only });
+        const lacking = new Set(missing);
+        // Everything that has a bookmark was searched, however far back the rest goes.
+        return {
+            ...found,
+            whole: true,
+            marked: { count: marks.length, missing: marks.filter((b) => lacking.has(markKey(b))) },
+        };
     }
 
     /** Reads older messages into the index, in the latest of these chats if there are many. Returns whether there are more. */

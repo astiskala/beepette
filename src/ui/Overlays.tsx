@@ -1,4 +1,4 @@
-import { CircleX, ListFilter, Search, MessagesSquare, X } from "lucide-react";
+import { Bookmark, CircleX, ListFilter, Search, MessagesSquare, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
@@ -102,6 +102,13 @@ function Palette() {
             ...(changes === "on" && view !== "outbox"
                 ? [{ id: "select", label: "Select chats", hint: letterKeys ? "X" : "", run: startPicking }]
                 : []),
+            {
+                id: "bookmarks",
+                icon: <Bookmark size={18} className="mx-1 text-soft" />,
+                label: "Bookmarks",
+                hint: "",
+                run: () => set({ dialog: "search", search: { query: "", here: false, filter: { bookmarked: true } } }),
+            },
             { id: "settings", label: "Settings", hint: `${MOD} ,`, run: () => set({ dialog: "settings" }) },
             { id: "help", label: "Show shortcuts", hint: letterKeys ? "?" : "", run: () => set({ dialog: "help" }) },
         ];
@@ -300,7 +307,7 @@ function Toast() {
         const t = setTimeout(() => set({ toast: undefined }), 8000);
         return () => clearTimeout(t);
     }, [toast, stays, held, set]);
-    const act = toast?.undo ?? toast?.again;
+    const act = toast?.undo ?? toast?.again ?? toast?.unmark;
     return (
         // Beside the chat rather than on it, where it would look like a part of the messages.
         <div
@@ -329,7 +336,7 @@ function Toast() {
                                 act();
                             }}
                         >
-                            {toast.undo ? "Undo" : "Try again"}
+                            {toast.undo ? "Undo" : toast.again ? "Try again" : "Remove bookmark"}
                         </button>
                     )}
                     {stays && (

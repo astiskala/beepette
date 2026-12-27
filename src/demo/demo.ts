@@ -8,6 +8,7 @@ import { drawing, portrait, tone } from "./media.ts";
 import * as changes from "./changes.ts";
 import { invent, type Add } from "./chats.ts";
 import { olderChats } from "./older.ts";
+import { DemoBookmarks } from "./bookmarks.ts";
 import { DemoSearch } from "./search.ts";
 import { DemoOutbox } from "./unsent.ts";
 
@@ -16,7 +17,8 @@ export class DemoSource implements Source {
     private readonly listeners = new Set<() => void>();
     private snap: Snapshot;
     private readonly all = new Map<string, Message[]>();
-    readonly searchCare = new DemoSearch(this.all);
+    readonly bookmarks = new DemoBookmarks(() => this.emit());
+    readonly searchCare = new DemoSearch(this.all, this.bookmarks);
     private readonly outbox = new DemoOutbox();
     private readonly shown = new Map<string, number>();
     private readonly pages = new Map<string, MessagePage>();
@@ -360,8 +362,7 @@ export class DemoSource implements Source {
     remove(id: string, messageId: string): Promise<void> {
         const m = this.find(id, messageId);
         if (m) this.put({ ...m, body: { kind: "deleted" }, reactions: [] });
-        this.emit();
-        return Promise.resolve();
+        return this.bookmarks.set({ chatId: id, id: messageId, at: 0 }, false);
     }
 
     /** Looks up one message. */

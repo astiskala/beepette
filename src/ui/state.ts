@@ -141,7 +141,7 @@ export interface UiState {
     preferred: Record<string, string>;
     /** The last message sent from here in each merged chat. */
     sentOn: Record<string, { chatId: string; at: number }>;
-    toast: { text: string; undo?: () => void; again?: () => void } | undefined;
+    toast: { text: string; undo?: () => void; again?: () => void; unmark?: () => void } | undefined;
     set: (p: Partial<Omit<UiState, "set">>) => void;
 }
 

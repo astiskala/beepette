@@ -14,7 +14,7 @@ const PHRASE = `${QUOTE}([^"“”„]*)(?:${QUOTE}|$)`;
 const OPERATORS = [
     { name: "from", says: "me, others or part of a name" },
     { name: "has", says: "image, video, file, voice or link" },
-    { name: "is", says: "dm or group" },
+    { name: "is", says: "dm, group or bookmarked" },
     { name: "network", says: "WhatsApp, for example" },
     { name: "account", says: "one of several on a network" },
     { name: "after", says: "from this day on, such as 2026-01-31" },
@@ -47,7 +47,7 @@ export interface Place {
 }
 
 /** The parts of a filter in groups. What belongs together is replaced together. */
-const PARTS = [["network", "account"], ["by", "sender"], ["who"], ["kinds"], ["from"], ["to"]] as const;
+const PARTS = [["network", "account"], ["by", "sender"], ["who"], ["kinds"], ["from"], ["to"], ["bookmarked"]] as const;
 /** One such group. */
 type Part = (typeof PARTS)[number];
 
@@ -111,6 +111,7 @@ function meaningOf({ operator, value, quoted }: Token, places: Place[]): SearchF
         return kind && { kinds: [kind] };
     }
     if (operator === "is") {
+        if (word === "bookmarked") return { bookmarked: true };
         const who = IS.get(word);
         return who && { who };
     }
@@ -217,6 +218,7 @@ function valuesOf(operator: Operator, { places, names, now }: Sources): Suggesti
         return [
             { text: "dm", says: "Direct chats" },
             { text: "group", says: "Groups" },
+            { text: "bookmarked", says: "Messages with a bookmark" },
         ];
     if (operator === "network" || operator === "account")
         return places

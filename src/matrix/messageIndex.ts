@@ -46,6 +46,8 @@ export interface Results {
     hits: Entry[];
     more: boolean;
     count: number;
+    /** Which of the messages that `only` named aren't in the index. */
+    missing?: string[];
 }
 
 /** What the index holds, and the space it takes in storage. */
@@ -195,6 +197,7 @@ export class MessageIndex implements SearchDesk {
         return {
             ...this.index.find(query, { ...(chats && { chats }), ...(narrow && { narrow }) }),
             count: this.index.reach(chats).count,
+            ...(narrow?.only && { missing: this.index.lacking(narrow.only) }),
         };
     }
 

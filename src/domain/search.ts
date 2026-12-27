@@ -2,6 +2,7 @@
  * @file Search over the messages that this browser has read. It is held in memory, and saved by whoever owns the index.
  */
 
+import { markKey } from "./bookmarks.ts";
 import { reworded, type Entry, type Narrow } from "./findable.ts";
 import { termsOf } from "./query.ts";
 import { fold } from "./text.ts";
@@ -190,6 +191,14 @@ export class SearchIndex {
         return { hits, more: false };
     }
 
+    /** Which of these messages, named by `markKey`, it doesn't hold. */
+    lacking(keys: string[]): string[] {
+        return keys.filter((key) => {
+            const [chatId = "", id = ""] = key.split("\n");
+            return !this.chats.get(chatId)?.has(id);
+        });
+    }
+
     /** How many messages can be found, and when the oldest was sent. */
     reach(chats?: ReadonlySet<string>): { count: number; since?: number } {
         const all = chats ? this.newestFirst().filter((e) => chats.has(e.chatId)) : this.newestFirst();
@@ -224,7 +233,7 @@ function plain(kept: Kept): Entry {
 }
 
 /** Tells whether a message fits, apart from its words and the earliest time. Each name is only looked at once. */
-function fitting({ sender, mine, kinds, before }: Narrow): (e: Entry) => boolean {
+function fitting({ sender, mine, kinds, before, only }: Narrow): (e: Entry) => boolean {
     const names = new Map<string, boolean>();
     const words = fold(sender ?? "")
         .split(/\s+/)
@@ -237,7 +246,9 @@ function fitting({ sender, mine, kinds, before }: Narrow): (e: Entry) => boolean
         names.set(name, fits);
         return fits;
     };
+    const wanted = only && new Set(only);
     return (e) =>
+        (!wanted || wanted.has(markKey(e))) &&
         (before === undefined || e.at < before) &&
         (mine === undefined || !!e.mine === mine) &&
         (!kinds || kinds.some((k) => (k === "link" ? e.link : e.kind === k))) &&

@@ -48,7 +48,7 @@ test("clears only after asking, with the keyboard alone, and search says so", as
     await openSettings(page);
     const clear = care(page).getByRole("button", { name: "Clear index" });
     await clear.press("Enter");
-    await expect(care(page)).toContainText("Your chats, drafts, unsent messages, keys and settings stay.");
+    await expect(care(page)).toContainText("Your chats, bookmarks, drafts, unsent messages, keys and settings stay.");
     await expect(care(page).getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(care(page).getByRole("button", { name: "Rebuild index" })).toBeFocused();

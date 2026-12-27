@@ -93,6 +93,8 @@ Beeper's server can't search encrypted messages, so a worker keeps an encrypted 
 
 Rebuilding the index goes chat by chat. What is kept of a chat is dropped only once the server has answered for it, and the date of its oldest message is saved with it as a goal until it is met, so a rebuild goes on after a reload or a lost connection. A cleared index stays empty until the person asks for it again. Otherwise the next start would fill it.
 
+A bookmark (`src/matrix/bookmarks.ts`) is only the ids of a message and its chat, and when it was sent. The words come from the search index, so there is no second copy that could outlive the message. One that the index hasn't read is still listed, and opens its place in the chat. A bookmark goes when its message is deleted, turns out to disappear, or its chat was left. A disappearing message, or one that can't be read yet, can't get one. Nothing about bookmarks reaches Beeper.
+
 ## Start-up and storage
 
 1. The page claims a browser lock, because two tabs must not share encryption keys. A second tab can ask the first to save and step aside. A page kept frozen for the Back button gives up the lock too.

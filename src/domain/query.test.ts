@@ -32,6 +32,7 @@ describe("operators", () => {
         });
         expect(typed("network:whatsapp has:image has:link")).toEqual({ network: "wa", kinds: ["image", "link"] });
         expect(typed("is:group")).toEqual({ who: "groups" });
+        expect(typed("is:bookmarked is:dm")).toEqual({ bookmarked: true, who: "direct" });
         expect(typed("IS:DM From:OTHERS")).toEqual({ who: "direct", by: "others" });
     });
     it("covers January from after the first until before the first of February", () => {

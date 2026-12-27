@@ -104,7 +104,8 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
     <div className="mt-3" role="group" aria-label="Clear the search index">
         <p>
             Search will find nothing, and new messages won&apos;t be added, until you rebuild the index. A rebuild after
-            clearing starts with recent messages only. Your chats, drafts, unsent messages, keys and settings stay.
+            clearing starts with recent messages only. Your chats, bookmarks, drafts, unsent messages, keys and settings
+            stay.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={`${quiet} text-danger`} onClick={onClear}>

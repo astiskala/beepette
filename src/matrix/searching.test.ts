@@ -1,3 +1,4 @@
+import type { Bookmark } from "../domain/bookmarks.ts";
 import { EventTimeline } from "matrix-js-sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { Chat } from "../domain/types.ts";
@@ -22,7 +23,7 @@ const newDesk = (o: Partial<SearchDesk> = {}): SearchDesk => ({
 });
 
 /** Search over these chats, with the chats whose older messages it asks the server for. */
-async function searching(chats: Chat[], { desk = newDesk(), keys = true } = {}) {
+async function searching(chats: Chat[], { desk = newDesk(), keys = true, marks = [] as Bookmark[] } = {}) {
     const client = testClient();
     for (const { id } of chats) {
         const room = await testRoom(client, [...people(), text(FRIEND, "hello")], id);
@@ -33,7 +34,11 @@ async function searching(chats: Chat[], { desk = newDesk(), keys = true } = {}) 
         asked.push(id);
         return Promise.resolve({ start: "older", chunk: [] });
     });
-    const search = new Searching(desk, { chats: () => chats, hasKeys: () => keys });
+    const search = new Searching(desk, {
+        chats: () => chats,
+        hasKeys: () => keys,
+        bookmarks: () => Promise.resolve(marks),
+    });
     return { search, client, asked, read: () => chats.forEach((c) => search.read(c.id)) };
 }
 
@@ -42,7 +47,11 @@ describe("search", () => {
         const { search, client } = await searching([]);
         await expect(search.find("van")).rejects.toThrow("Search isn't available yet");
         await expect(search.further()).rejects.toThrow("Search isn't available yet");
-        const without = new Searching(undefined, { chats: () => [], hasKeys: () => true });
+        const without = new Searching(undefined, {
+            chats: () => [],
+            hasKeys: () => true,
+            bookmarks: () => Promise.resolve([]),
+        });
         without.attach(client);
         await expect(without.find("van")).rejects.toThrow("Search isn't available yet");
     });
@@ -53,6 +62,22 @@ describe("search", () => {
         const { search, client } = await searching([chat(CHAT, 1)], { desk });
         search.attach(client);
         expect((await search.find("van")).hits).toEqual([hit(CHAT)]);
+    });
+    it("searches the bookmarks of the given chats, and says which the index has nothing of", async () => {
+        const mark = (chatId: string, id: string) => ({ chatId, id, at: 1 });
+        const marks = [mark(CHAT, "$1"), mark(CHAT, "$2"), mark("!b:s", "$3"), mark("!left:s", "$4")];
+        const find = vi.fn<SearchDesk["find"]>(() =>
+            Promise.resolve({ hits: [hit(CHAT)], more: false, count: 2, missing: [`${CHAT}\n$2`] }),
+        );
+        const { search, client } = await searching([chat(CHAT, 1), chat("!b:s", 1)], {
+            desk: newDesk({ find }),
+            marks,
+        });
+        search.attach(client);
+        const found = await search.find("", [CHAT], { bookmarked: true });
+        expect(found).toMatchObject({ hits: [hit(CHAT)], whole: true, marked: { count: 2, missing: [marks[1]] } });
+        expect(found).not.toHaveProperty("missing");
+        expect((await search.find("", undefined, { bookmarked: true })).marked?.count).toBe(3);
     });
     it("reads further back by itself only in recent chats that aren't set aside, the newest first", async () => {
         const chats = [chat("!b:s", 2), chat("!old:s", 91), chat("!aside:s", 1, { aside: "hidden" }), chat("!a:s", 1)];

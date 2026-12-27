@@ -1,6 +1,6 @@
 import { Search, X, CircleX } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Narrow } from "../domain/findable.ts";
+import type { Entry, Narrow } from "../domain/findable.ts";
 import { adjusted, combined, completed } from "../domain/query.ts";
 import { chatsToSearch, narrowOf, type SearchFilter } from "../domain/searchFilter.ts";
 import type { Found } from "../source/source.ts";
@@ -57,6 +57,22 @@ function useAnswer(
     return answer?.request === request ? answer.result : undefined;
 }
 
+/**
+ * The messages that were found, each with its conversation. Nothing is known of a bookmark that search hasn't read but
+ * where it leads, so it is only among them if `plain`: when nothing but bookmarks was asked for.
+ */
+function useHits(found: Found | undefined, plain: boolean) {
+    const { all } = useInbox();
+    const owners = useMemo(() => new Map(all.flatMap((c) => c.chats.map((x) => [x.id, c] as const))), [all]);
+    const unread = plain ? (found?.marked?.missing ?? []).map((b) => ({ ...b, sender: "", text: "" })) : [];
+    const hits: Entry[] = [...(found?.hits ?? []), ...unread];
+    if (unread.length) hits.sort((a, b) => b.at - a.at);
+    return hits.flatMap((hit) => {
+        const c = owners.get(hit.chatId);
+        return c ? [{ hit, c }] : [];
+    });
+}
+
 /** Says how many messages couldn't be searched because they are still locked. */
 const exceptText = (locked = 0): string =>
     locked ? `, except ${whole.format(locked)} ${locked === 1 ? "message" : "messages"} that can't be read yet` : "";
@@ -71,6 +87,20 @@ function reachText({ count, since, whole: all, locked, cleared }: Found, here: b
     return `Covers ${messages} this browser has read${exceptText(locked)}. Older ones may be missing.`;
 }
 
+/** Says what a search among the bookmarks found. `count` is how many are shown. */
+function markedText({ count: all, missing }: NonNullable<Found["marked"]>, count: number, here: boolean): string {
+    if (!all)
+        return here
+            ? "No bookmarks in this chat."
+            : "No bookmarks yet. To add one, open the menu of a message and choose Bookmark.";
+    const bookmarks = all === 1 ? "bookmark" : "bookmarks";
+    if (count === all) return `${count} ${bookmarks}, kept in this browser only.`;
+    const unsure = missing.length
+        ? ` ${missing.length} couldn't be searched, because the search index doesn't hold them.`
+        : "";
+    return `${whole.format(count)} of ${whole.format(all)} ${bookmarks}.${unsure}`;
+}
+
 /** The line above the results: how many there are, and what was searched. */
 function searchStatus(
     answer: Answer | undefined,
@@ -79,6 +109,7 @@ function searchStatus(
 ): string {
     if (!answer) return "Searching…";
     if (!answer.found) return answer.error;
+    if (answer.found.marked) return markedText(answer.found.marked, count, here);
     const reach = reachText(answer.found, here);
     if (answer.found.cleared || (!query.trim() && !filtered)) return reach;
     if (!count) return `${filtered ? "No message fits" : "No message with those words"}. ${reach}`;
@@ -154,11 +185,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
         setSet(next.filter);
         reset();
     };
-    const owners = useMemo(() => new Map(all.flatMap((c) => c.chats.map((x) => [x.id, c] as const))), [all]);
-    const hits = (answer?.found?.hits ?? []).flatMap((hit) => {
-        const c = owners.get(hit.chatId);
-        return c ? [{ hit, c }] : [];
-    });
+    const hits = useHits(answer?.found, !words.trim() && Object.keys(narrow ?? {}).length === 1);
     // Below an empty box they are the help. With a filter on, the results belong there.
     const hints = !query.trim() && filtered ? [] : suggested.list;
     const { active, point, reset, step } = useChoice(

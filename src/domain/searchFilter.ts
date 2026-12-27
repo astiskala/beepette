@@ -19,6 +19,8 @@ export interface SearchFilter {
     from?: string;
     /** The last day, which counts too. */
     to?: string;
+    /** Only messages with a bookmark. */
+    bookmarked?: true;
 }
 
 /** When a day starts here, some days later if asked. Undefined if there is no such day. */
@@ -40,7 +42,7 @@ export function fieldOf(at: number): string {
 }
 
 /** What the index has to look at in each message. Undefined if everything fits. */
-export function narrowOf({ by, sender, kinds, from, to }: SearchFilter): Narrow | undefined {
+export function narrowOf({ by, sender, kinds, from, to, bookmarked }: SearchFilter): Narrow | undefined {
     const [first, end] = [startOf(from), startOf(to, 1)];
     const narrow: Narrow = {
         ...(by ? { mine: by === "me" } : {}),
@@ -48,6 +50,7 @@ export function narrowOf({ by, sender, kinds, from, to }: SearchFilter): Narrow 
         ...(kinds?.length ? { kinds } : {}),
         ...(first === undefined ? {} : { from: first }),
         ...(end === undefined ? {} : { before: end }),
+        ...(bookmarked ? { bookmarked } : {}),
     };
     return Object.keys(narrow).length ? narrow : undefined;
 }

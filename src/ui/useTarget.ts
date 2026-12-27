@@ -3,13 +3,16 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Message } from "../domain/types.ts";
+import { useSource } from "./data.ts";
+import { bookmark } from "./messageTools.ts";
 import { useUi } from "./state.ts";
 
 /** Names a message together with its chat, since a merged chat shows messages from several. */
 export const rowId = (m: { chatId: string; id: string }) => `${m.chatId}/${m.id}`;
 
 /** Stops looking for a message, and says why. */
-const giveUp = (text: string) => useUi.getState().set({ target: undefined, toast: { text } });
+const giveUp = (text: string, unmark?: () => void) =>
+    useUi.getState().set({ target: undefined, toast: { text, ...(unmark && { unmark }) } });
 
 /** The messages that are loaded, and a way to load more. */
 export interface Loaded {
@@ -35,6 +38,7 @@ export function useTarget(
     const target = useUi((s) => (c.chats.some((x) => x.id === s.target?.chatId) ? s.target : undefined));
     const id = target && rowId(target);
     const index = id === undefined ? -1 : messages.findIndex((m) => rowId(m) === id);
+    const source = useSource();
     const shown = useRef<object | undefined>(undefined);
     useEffect(() => {
         if (!target || shown.current === target) return;
@@ -59,8 +63,11 @@ export function useTarget(
         } else if (failed) giveUp("Couldn't load older messages. Try again.");
         else if (hasOlder) loadOlder();
         else if (target.top !== undefined) useUi.setState({ target: undefined });
-        else giveUp("That message is no longer in this chat.");
-    }, [target, index, loading, failed, hasOlder, loadOlder, box, leaveEnd, goToEnd]);
+        else {
+            const mark = source.bookmarks.list?.find((b) => rowId(b) === rowId(target));
+            giveUp("That message is no longer in this chat.", mark && (() => bookmark(source, mark, false)));
+        }
+    }, [target, index, loading, failed, hasOlder, loadOlder, box, leaveEnd, goToEnd, source]);
     const back = target?.top !== undefined;
     return { id: back ? undefined : id, index, searching: !!target && !target.end && index < 0 };
 }

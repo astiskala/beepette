@@ -113,6 +113,13 @@ export class QueuedFiles {
         return this.fresh.get(id)?.arrayBuffer() ?? this.store.getFile(id);
     }
 
+    /** Opens a file that waits to be sent, to show it. */
+    async open(id: string, mime: string): Promise<Blob> {
+        const data = await this.read(id);
+        if (!data) throw new Error("This file is no longer here.");
+        return new Blob([data], { type: mime });
+    }
+
     /** Keeps a message's file, and the smaller picture that goes with it. */
     addAll(id: string, { data, small }: NonNullable<Draft["file"]>): void {
         // Whoever sends the message asks `secure` whether this worked.

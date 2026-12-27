@@ -9,9 +9,11 @@ import type { Logger } from "matrix-js-sdk/lib/logger";
 import loglevel from "loglevel";
 import { CryptoEvent, decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
 import type { MatrixClient } from "matrix-js-sdk";
+import type { Bookmark } from "../domain/bookmarks.ts";
 import type { Queued } from "../domain/outbox.ts";
 import type { Verification } from "../source/source.ts";
 import type { Vault } from "../storage/vault.ts";
+import { Bookmarks } from "./bookmarks.ts";
 import { guardedFetch, newGuard } from "./guard.ts";
 import type { SearchDesk } from "./messageIndex.ts";
 import { Pictures } from "./pictures.ts";
@@ -110,6 +112,7 @@ export class Connection {
     private readonly client: MatrixClient;
     private readonly store: EncryptedSyncStore;
     private readonly desk: SearchDesk | undefined;
+    private readonly marks: Bookmarks;
     private stopped = false;
     private saves = true;
     readonly source: MatrixSource;
@@ -122,6 +125,10 @@ export class Connection {
         private readonly on: { verification: (v: Verification) => void; changed: () => void },
     ) {
         this.desk = openDesk(vault);
+        this.marks = new Bookmarks({
+            read: () => vault.get<Bookmark[]>("bookmarks"),
+            write: (bookmarks) => vault.put({ bookmarks }),
+        });
         this.source = new MatrixSource(
             saved,
             on.changed,
@@ -137,6 +144,8 @@ export class Connection {
                 read: (name) => vault.getFile(PICTURE + name),
                 write: (name, picture) => vault.putFile(PICTURE + name, picture),
             }),
+            undefined,
+            this.marks,
         );
         this.store = new EncryptedSyncStore(vault);
         this.store.onSaved = (ok) => {
@@ -291,7 +300,7 @@ export class Connection {
     /** Writes everything that still waits to be saved. */
     async flush(): Promise<void> {
         if (this.stopped) return;
-        await Promise.all([this.store.flush(), this.desk?.flush()]);
+        await Promise.all([this.store.flush(), this.desk?.flush(), this.marks.flush()]);
     }
 
     /**

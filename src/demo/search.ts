@@ -1,3 +1,4 @@
+import { markKey, type Bookmark } from "../domain/bookmarks.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import { SearchIndex } from "../domain/search.ts";
 import type { Message } from "../domain/types.ts";
@@ -11,7 +12,10 @@ export class DemoSearch implements SearchCare {
     private cleared = false;
     private progress: Coverage["progress"];
 
-    constructor(private readonly all: ReadonlyMap<string, Message[]>) {}
+    constructor(
+        private readonly all: ReadonlyMap<string, Message[]>,
+        private readonly bookmarks: { list: Bookmark[] },
+    ) {}
 
     /** An index of everything the demo has made up so far. */
     private index(): SearchIndex {
@@ -28,6 +32,17 @@ export class DemoSearch implements SearchCare {
     find(query: string, chatIds?: string[], narrow: Narrow = {}): Found {
         const chats = chatIds && new Set(chatIds);
         const index = this.index();
+        if (narrow.bookmarked) {
+            const marks = this.bookmarks.list.filter((b) => !chats || chats.has(b.chatId));
+            const only = marks.map(markKey);
+            const lacking = new Set(index.lacking(only));
+            return {
+                ...index.find(query, { narrow: { ...narrow, only } }),
+                count: marks.length,
+                whole: true,
+                marked: { count: marks.length, missing: marks.filter((b) => lacking.has(markKey(b))) },
+            };
+        }
         return {
             ...index.find(query, { narrow, ...(chats && { chats }) }),
             count: index.reach(chats).count,

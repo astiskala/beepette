@@ -20,16 +20,19 @@ function FileKind({ hit }: { hit: Entry }) {
 
 /** One message that was found, with its chat unless only that one was searched. */
 export function SearchHit({ hit, c, query, scoped }: { scoped: boolean; hit: Entry; c: Conversation; query: string }) {
+    // A bookmark that search has read nothing of.
+    const unknown = !hit.sender;
     return (
         <>
             {!scoped && <ConversationFace c={c} size={32} />}
             <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
-                    <span className="truncate font-medium">{scoped ? hit.sender : c.name}</span>
+                    <span className="truncate font-medium">{scoped ? hit.sender || "Message" : c.name}</span>
                     <span className="ml-auto shrink-0 text-xs text-soft">{listTime(hit.at)}</span>
                 </span>
                 <span className="line-clamp-2 text-sm text-soft [overflow-wrap:anywhere]">
-                    {!scoped && (c.group || hit.mine) && `${hit.sender}: `}
+                    {unknown && "Open it to see it"}
+                    {!unknown && !scoped && (c.group || hit.mine) && `${hit.sender}: `}
                     <FileKind hit={hit} />
                     {snippet(hit.text, query).map((p, i) =>
                         p.hit ? (

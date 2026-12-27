@@ -40,6 +40,10 @@ export interface Narrow {
     from?: number;
     /** Before this moment. */
     before?: number;
+    /** Only messages with a bookmark. */
+    bookmarked?: true;
+    /** Only these messages, each named with its chat. The index is told this, and doesn't know of bookmarks. */
+    only?: string[];
 }
 
 /** What kind of file a message is. Stickers aren't offered, and an audio file counts as a file. */

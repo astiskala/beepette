@@ -3,6 +3,7 @@
  * they are on.
  */
 
+import { isMarked } from "../domain/bookmarks.ts";
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { inOrder, narrow } from "../domain/filter.ts";
 import { buildConversations, listFor, type Conversation, type Directory, type Scope } from "../domain/inbox.ts";
@@ -159,6 +160,15 @@ export function useTyping(c: Conversation): string[] {
     const { pages } = usePages(c);
     const live = useSnapshot().status.kind === "live";
     return live ? [...new Set(pages.flatMap((p) => p.typing ?? []))] : [];
+}
+
+/** Whether a message has a bookmark. Its row is only drawn again when that changes. */
+export function useMarked(m: Message): boolean {
+    const source = useSource();
+    return useSyncExternalStore(
+        (l) => source.subscribe(l),
+        () => isMarked(source.bookmarks.list, m),
+    );
 }
 
 /** One timeline for a conversation, however many chats it holds. */
