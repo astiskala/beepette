@@ -94,10 +94,7 @@ test("works with the keyboard alone", async ({ page }) => {
 });
 
 test("picks all of the open list only, and stops when another list opens", async ({ page }) => {
-    await page
-        .getByRole("button", { name: /^Unread/ })
-        .first()
-        .click();
+    await page.keyboard.press("2");
     const shown = await page.locator("[data-chat]").count();
     await page.keyboard.press("x");
     await all(page).click();
@@ -106,8 +103,9 @@ test("picks all of the open list only, and stops when another list opens", async
     await expect(actions(page)).toHaveCount(0);
     await page
         .getByRole("group", { name: "Show" })
-        .getByRole("button", { name: /^Unread/ })
+        .getByRole("button", { name: /^Inbox/ })
         .click();
+    await page.keyboard.press("2");
     await page.keyboard.press("x");
     await all(page).click();
     await actions(page).getByRole("button", { name: "Mark as read" }).click();

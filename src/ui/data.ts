@@ -98,7 +98,7 @@ export function useList() {
     // Only which chats have one matters, and their order, or every key press would build the list again.
     const drafts = useUi((s) => (s.filter.what === "drafts" ? draftIds(s).join("\n") : undefined));
     return useMemo(() => {
-        const list = listFor(all, view, { network, label }, selected);
+        const list = listFor(all, view, { network, label });
         const ids = drafts?.split("\n") ?? [];
         const narrowed = narrow(list, filter, new Set(ids), selected);
         return drafts === undefined ? narrowed : inOrder(narrowed, ids);

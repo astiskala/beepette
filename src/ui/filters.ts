@@ -11,6 +11,7 @@ export const WHO = [
 /** What to choose about the state of a chat. An empty id leaves this part of the filter off. */
 export const WHAT = [
     { id: "", label: "All chats" },
+    { id: "unread", label: "Unread" },
     { id: "unanswered", label: "Unanswered" },
     { id: "drafts", label: "Drafts" },
 ] as const;
@@ -21,8 +22,18 @@ export function filterName({ who, what }: Filter): string {
     return names.map((n, i) => (i ? n.toLowerCase() : n)).join(", ");
 }
 
+/** The key that shows only unread chats, or all of them again. The lists have the numbers around it. */
+export const UNREAD_KEY = "2";
+
+/** The filter with only unread chats, or without that if it was on. The kind of chat stays. */
+export const toggleUnreadOnly = (filter: Filter): Filter => ({
+    ...filter,
+    what: filter.what === "unread" ? undefined : "unread",
+});
+
 /** The single filters, for the palette. */
-export const FILTERS: { label: string; filter: Filter }[] = [
+export const FILTERS: { label: string; filter: Filter; key?: string }[] = [
+    { label: "Show only unread chats", filter: { what: "unread" }, key: UNREAD_KEY },
     { label: "Show only unanswered chats", filter: { what: "unanswered" } },
     { label: "Show only chats with drafts", filter: { what: "drafts" } },
     { label: "Show only direct chats", filter: { who: "direct" } },

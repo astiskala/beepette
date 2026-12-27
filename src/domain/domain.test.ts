@@ -63,7 +63,6 @@ describe("reminders, snoozed chats and labels", () => {
             dir,
         );
         expect(ids(all, "inbox")).toEqual(["z"]);
-        expect(ids(all, "unread")).toEqual([]);
         expect(ids(all, "snoozed")).toEqual(["p", "a"]);
         expect(unreadTotals(all).all).toBe(0);
     });
@@ -207,9 +206,8 @@ describe("inbox", () => {
         );
         const names = (view: View, network?: string) =>
             listFor(all, view, network ? { network } : {}).rest.map((c) => c.id);
-        expect([names("inbox"), names("unread")]).toEqual([["a"], ["a"]]);
+        expect(names("inbox")).toEqual(["a"]);
         expect(names("inbox", "a")).toEqual(["a", "h"]);
-        expect(names("unread", "a")).toEqual(["a", "h"]);
         expect(names("requests", "a")).toEqual(["r"]);
         expect(listFor(all, "inbox").pinned.map((c) => c.id)).toEqual(["p"]);
         expect(unreadTotals(all)).toMatchObject({ all: 1, byNetwork: new Map([["a", 1]]) });
@@ -232,16 +230,6 @@ describe("inbox", () => {
             dir,
         );
         expect(unreadTotals(all)).toMatchObject({ all: 1, byNetwork: new Map([["a", 1]]) });
-    });
-    it("keeps the open chat in the unread list once it is read, but not once it is archived", () => {
-        const list = (archived: boolean) =>
-            listFor(
-                buildConversations([chat("a", { archived }), chat("b", { unread: 1 })], [], dir),
-                "unread",
-                {},
-                "a",
-            ).rest.map((c) => c.id);
-        expect([list(false), list(true)]).toEqual([["a", "b"], ["b"]]);
     });
     it("finds names without accents, start of name first, archived later", () => {
         const all = buildConversations(

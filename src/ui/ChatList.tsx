@@ -22,7 +22,6 @@ import { ViewSwitcher } from "./ViewSwitcher.tsx";
 /** What an empty list says: a title, and what would show there. */
 const EMPTY: Record<View, [string, string]> = {
     inbox: ["Inbox is clear", "New messages bring chats back here."],
-    unread: ["You're all caught up", "Unread chats show here."],
     low: ["No low priority chats", "Chats you move to low priority show here."],
     snoozed: ["Nothing snoozed", "Chats you snooze in Beeper wait here until their time is up."],
     requests: ["No requests", "People you haven't written with yet show here."],
@@ -41,7 +40,10 @@ function Nothing() {
     const requests = listFor(all, "requests", { network, label }).rest.length;
     // The filter is for chats.
     const name = view === "outbox" ? "" : filterName(filter);
-    const [title, text] = name ? ["No chats match", `The filter is on: ${name}.`] : EMPTY[view];
+    const caughtUp = view === "inbox" && filter.what === "unread" && !filter.who;
+    const [title, text] = name
+        ? [caughtUp ? "You're all caught up" : "No chats match", `The filter is on: ${name}.`]
+        : EMPTY[view];
     const way: [string, () => void] | false = name
         ? ["Clear the filter", () => set({ filter: {} })]
         : view === "inbox" &&

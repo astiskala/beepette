@@ -148,7 +148,7 @@ test("shows pinned names whole at the usual width, without pushing the chats bel
 test("the lists stand on the left, and the name of the open one never wraps", async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 740 });
     const lists = page.getByRole("group", { name: "Show" });
-    await expect(lists.getByRole("button")).toHaveCount(7);
+    await expect(lists.getByRole("button")).toHaveCount(6);
     await lists.getByRole("button", { name: "Low priority" }).click();
     const name = page.getByRole("button", { name: "Showing Low priority. Change" });
     await expect(name).toBeVisible();

@@ -55,6 +55,42 @@ test("combines unanswered with the kind of chat, and clears both from the list's
     await expect(row(page, "family")).toBeVisible();
 });
 
+test("shows unread chats in whichever list is open, from the menu, the 2 and the palette", async ({ page }) => {
+    const inbox = page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Inbox/ });
+    await expect(page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Unread/ })).toHaveCount(0);
+    const count = (await inbox.textContent()) ?? "";
+    await button(page).click();
+    const choice = page.getByRole("menuitemradio", { name: /^Unread/ });
+    // The same number as the inbox has.
+    await expect(choice).toContainText(`Unread${count}`);
+    await choice.click();
+    await expect(button(page)).toHaveAccessibleName("Filter chats: Unread");
+    await expect(row(page, "studio")).toBeVisible();
+    await expect(row(page, "kavya")).toHaveCount(0);
+
+    await pick(page, "Groups");
+    await expect(button(page)).toHaveAccessibleName("Filter chats: Unread, groups");
+    await expect(row(page, "daniela")).toHaveCount(0);
+    // The kind of chat stays when the key takes the other half away.
+    await page.keyboard.press("2");
+    await expect(button(page)).toHaveAccessibleName("Filter chats: Groups");
+
+    await page.keyboard.press("6");
+    await page.keyboard.press("2");
+    await expect(page.getByRole("button", { name: "Showing Archive. Change" })).toBeVisible();
+    await expect(button(page)).toHaveAccessibleName("Filter chats: Unread");
+    await page.keyboard.press("7");
+    await page.keyboard.press("2");
+    await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
+    await expect(row(page, "studio")).toBeVisible();
+
+    await page.keyboard.press("1");
+    await command(page, "k");
+    await page.getByRole("combobox").fill("unread");
+    await page.getByRole("option", { name: /^Show only unread chats/ }).click();
+    await expect(button(page)).toHaveAccessibleName("Filter chats: Unread");
+});
+
 test("shows chats with a draft, says when there are none, and is off after a reload", async ({ page }) => {
     await pick(page, "Drafts");
     await expect(page.getByText("No chats match", { exact: true })).toBeVisible();
@@ -68,7 +104,7 @@ test("shows chats with a draft, says when there are none, and is off after a rel
     await command(page, "k");
     await page.getByRole("combobox").fill("chats with drafts");
     await page.keyboard.press("Enter");
-    // The open chat stays, as in the unread list.
+    // The open chat stays, though it has none.
     await expect(page.locator("[data-chat]")).toHaveCount(2);
     await expect(row(page, "studio")).toContainText("Half a thought");
     await expect(row(page, "ingrid")).toBeVisible();

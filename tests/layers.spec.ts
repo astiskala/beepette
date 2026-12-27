@@ -5,7 +5,8 @@ const row = (page: Page, id: string) => page.locator(`[data-chat="${id}"]`);
 const box = (page: Page) => page.getByRole("textbox", { name: /^Message / });
 const bubbles = (page: Page) => page.getByRole("log").locator("[data-msg]");
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Details" });
-const unread = (page: Page) => page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Unread/ });
+/** The inbox's button, which shows how many chats are unread. */
+const unread = (page: Page) => page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Inbox/ });
 
 test.beforeEach(async ({ page }) => {
     await page.goto("/?demo");
@@ -75,6 +76,7 @@ test("a file dropped outside a chat doesn't replace Beepette", async ({ page }) 
 
 test("archiving a chat neither opens nor reads the next one", async ({ page }) => {
     await row(page, "family").click();
+    await expect(unread(page)).toHaveText(/^\d+$/);
     const count = await unread(page).textContent();
     await page.keyboard.press("e");
     await expect(row(page, "family")).toHaveCount(0);
