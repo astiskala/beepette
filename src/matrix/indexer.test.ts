@@ -517,6 +517,8 @@ describe("rebuilding and clearing", () => {
         await settle();
         expect(filling.unfinished).toBe(true);
         expect(saved[CHAT]).toMatchObject({ goal: { at: 0, begun: true }, from: "1" });
+        const activity = () => indexer.activity({ chatIds: [CHAT], part: "all", most: 0, unread: [] });
+        expect(await activity()).toMatchObject({ pending: 1, whole: false });
         asked = [];
         answer = whole;
         await restart();
@@ -526,6 +528,7 @@ describe("rebuilding and clearing", () => {
         expect(asked).toEqual(["1"]);
         expect(texts().sort()).toEqual(["now", "older", "oldest"]);
         expect(saved[CHAT]).not.toHaveProperty("goal");
+        expect(await activity()).toMatchObject({ pending: 0, whole: true });
     });
     it("keeps a chat as it was until its turn comes, and when it is stopped", async () => {
         await reachBack();

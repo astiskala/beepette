@@ -11,6 +11,7 @@ import { placeName, useInbox, useSource } from "./data.ts";
 import { dayName, exact, listTime } from "./format.ts";
 import { MessageKind } from "./SearchHit.tsx";
 import { useUi } from "./state.ts";
+import { ReadMore } from "./ReadMore.tsx";
 import { useTask } from "./useTask.ts";
 
 /** The parts, with what each says when it is empty. */
@@ -89,11 +90,12 @@ function ActivityRow({ item: { entry: e, mention, reply, fresh }, c }: { item: H
 
 /** Says how much was looked through, so that nobody takes what is missing for an answer. */
 function reachOf({ count, since, whole: all, locked, pending, cleared }: Found): string {
-    if (cleared) return "The search index of this browser was cleared, so there is nothing to look through.";
+    if (cleared)
+        return "The search index of this browser was cleared. Activity comes from it, so nothing shows here until you rebuild it.";
     const except = locked
         ? ` ${some(locked, "message", "messages")} can't be read yet and ${locked === 1 ? "isn't" : "aren't"} included.`
         : "";
-    const more = pending ? ` ${some(pending, "chat is", "chats are")} still being read again, so more may appear.` : "";
+    const more = pending ? ` ${some(pending, "chat is", "chats are")} still to be read again, so more may appear.` : "";
     if (all) return `Covers everything in these chats.${except}`;
     const back =
         since === undefined ? "" : `, the oldest from ${dayName(since).replace(/^[TY]/, (c) => c.toLowerCase())}`;
@@ -103,29 +105,14 @@ function reachOf({ count, since, whole: all, locked, pending, cleared }: Found):
 /** What the list covers, and the button to cover more. */
 function Coverage({ found, chatIds }: { found: Found; chatIds: string[] | undefined }) {
     const source = useSource();
-    const { busy, error, run } = useTask();
+    const task = useTask();
     const [finished, setFinished] = useState(false);
     const further = async () => setFinished(!(await source.searchFurther(chatIds)));
-    const offer = found.cleared ?? (!found.whole && !finished);
+    const offer = found.cleared ?? !finished;
     return (
         <div className="px-2.5 pt-3 pb-2 text-xs text-soft">
-            <p role="status">{error === "" ? reachOf(found) : error}</p>
-            {offer && (
-                <button
-                    type="button"
-                    className="side-btn mt-2 text-ink disabled:opacity-60"
-                    disabled={busy}
-                    onClick={() => run(found.cleared ? () => source.searchCare.rebuild() : further)}
-                >
-                    {found.cleared
-                        ? busy
-                            ? "Reading messages"
-                            : "Rebuild the index"
-                        : busy
-                          ? "Getting older messages"
-                          : "Look further back"}
-                </button>
-            )}
+            <p role="status">{task.error === "" ? reachOf(found) : task.error}</p>
+            {offer && <ReadMore found={found} task={task} further={further} className="side-btn mt-2 text-ink" />}
         </div>
     );
 }
