@@ -61,7 +61,7 @@ const STILL_CONNECTING = () => Promise.reject(notYet());
 
 /** Shows the saved chats at once, then hands over to the live source. Kept free of the Matrix library so it loads fast. */
 export class StartingSource implements Source {
-    private listeners = new Set<() => void>();
+    private readonly listeners = new Set<() => void>();
     private live: Source | undefined;
     private snap: Snapshot;
 

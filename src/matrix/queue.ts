@@ -56,9 +56,9 @@ export const NOWHERE: QueueStore = {
 
 /** Holds a file in memory until it has been saved. Its message can't leave before that. */
 export class QueuedFiles {
-    private fresh = new Map<string, Blob>();
-    private writing = new Map<string, Promise<void>>();
-    private failed = new Set<string>();
+    private readonly fresh = new Map<string, Blob>();
+    private readonly writing = new Map<string, Promise<void>>();
+    private readonly failed = new Set<string>();
 
     constructor(private readonly store: QueueStore) {}
 

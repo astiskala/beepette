@@ -153,9 +153,21 @@ describe("the index in a worker", () => {
         await expect(callDesk(broken.port2).open()).rejects.toThrow("Search isn't available");
         broken.port1.close();
     });
+    it("turns down searches, waiting and new, when the worker can't start", async () => {
+        const { port1, port2 } = new MessageChannel();
+        const broken = new AbortController();
+        const far = callDesk(port2, { broken: broken.signal });
+        const waiting = Promise.allSettled([far.open(), far.find("van")]);
+        broken.abort();
+        const unavailable = { status: "rejected", reason: new Error("Search isn't available right now.") };
+        expect(await waiting).toEqual([unavailable, unavailable]);
+        await expect(far.find("van")).rejects.toThrow("Search isn't available");
+        await expect(far.close()).rejects.toThrow("Search isn't available");
+        port1.close();
+    });
     it("doesn't hold up locking or signing out when the worker never answers", async () => {
         const { port1, port2 } = new MessageChannel();
-        const silent = callDesk(port2, 20);
+        const silent = callDesk(port2, { patience: 20 });
         await expect(silent.flush()).rejects.toThrow("Search isn't available");
         await expect(silent.close()).rejects.toThrow("Search isn't available");
         port1.close();

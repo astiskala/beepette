@@ -29,7 +29,7 @@ interface Host {
 
 /** Changes to a chat and its messages that go out at once, rather than through the outbox. */
 export class ChatChanges {
-    private changing = new Map<string, Promise<void>>();
+    private readonly changing = new Map<string, Promise<void>>();
 
     constructor(
         private readonly guard: GuardState,
@@ -90,7 +90,7 @@ export class ChatChanges {
     }
 
     /** What a change to a chat's settings needs to know and to reach. */
-    private at = (client: MatrixClient, room: Room): At => ({
+    private readonly at = (client: MatrixClient, room: Room): At => ({
         ...{ client, room, guard: this.guard, known: this.host.chat(room.roomId) },
         subscribe: (l) => this.host.subscribe(l),
     });

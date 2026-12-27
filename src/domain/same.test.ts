@@ -35,6 +35,9 @@ it("notices something that is gone", () => {
     expect(keepSame([now], [message("1")])[0]).not.toBe(now);
 });
 it("doesn't take a list for an object", () => {
-    const [a, b] = [{ v: [] }, { v: {} }].map((x) => ({ ...message("1"), ...x }));
-    if (a && b) expect(keepSame([a], [b])[0]).toBe(b);
+    const [a, b] = [
+        { ...message("1"), v: [] },
+        { ...message("1"), v: {} },
+    ];
+    expect(keepSame([a], [b])[0]).toBe(b);
 });

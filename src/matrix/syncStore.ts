@@ -18,7 +18,7 @@ interface Meta {
  * records with changes are rewritten, together with the sync position they belong to.
  */
 export class EncryptedSyncStore extends MemoryStore {
-    private sync = new SyncAccumulator();
+    private readonly sync = new SyncAccumulator();
     private changed = new Set<number>();
     private pending = false;
     private savedAt = Date.now();
@@ -29,7 +29,7 @@ export class EncryptedSyncStore extends MemoryStore {
     /** Told whether the latest save worked, each time that changes. */
     onSaved: (ok: boolean) => void = () => undefined;
 
-    constructor(private vault: Vault) {
+    constructor(private readonly vault: Vault) {
         super();
     }
 

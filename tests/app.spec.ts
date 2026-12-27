@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
     page.on("pageerror", (e) => problems.push(e.message));
     page.on(
         "request",
-        (r) => new URL(r.url()).hostname !== "127.0.0.1" && !/^(data|blob):/.test(r.url()) && problems.push(r.url()),
+        (r) => new URL(r.url()).hostname !== "127.0.0.1" && !/^(?:data|blob):/.test(r.url()) && problems.push(r.url()),
     );
     await page.goto("/?demo");
     await expect(row(page, "family")).toBeVisible();

@@ -30,6 +30,7 @@ import type {
     Network,
     Participant,
 } from "../domain/types.ts";
+import { raw } from "./rawClient.ts";
 
 /** Reads what the library holds about rooms. Nothing here keeps state. */
 export const stateOf = (room: Room, type: string): MatrixEvent[] =>
@@ -56,13 +57,13 @@ export function isConversationRoom(room: Room, me: string): boolean {
     );
 }
 
-/** The library adds an address to a name that two people share, which means nothing to a person. */
+/** The library adds an address to a name that two people share, which means nothing to a person. Other people choose these names. */
 export const nameOf = (room: Room): string =>
-    stateOf(room, "m.room.name")[0]?.getContent().name ? room.name : room.name.replace(/ \(@[^\s()]+:[^\s()]+\)/g, "");
+    stateOf(room, "m.room.name")[0]?.getContent().name ? room.name : room.name.replace(/ \(@[^\s():]+:[^\s()]+\)/g, "");
 
 /** What Beeper says is switched on for this account. */
 const flagsOf = (client: MatrixClient): Json | undefined =>
-    client.getAccountData("com.beeper.feature_flags" as never)?.getContent();
+    raw(client).getAccountData("com.beeper.feature_flags")?.getContent();
 /** How many merged chats the person's plan includes. The lowest number if that can't be read. */
 export const mergeLimitOf = (client: MatrixClient): number => mergeLimit(flagsOf(client));
 
@@ -181,7 +182,7 @@ export const participantsOf = (room: Room, me: string, bots: string[]): Particip
 export function asideOf(client: MatrixClient, record: BridgeRecord | undefined, group: boolean): Aside | undefined {
     if (!record) return undefined;
     if (record.request) return "request";
-    const rules = obj(client.getAccountData("com.beeper.chat_list_rules" as never)?.getContent());
+    const rules = obj(raw(client).getAccountData("com.beeper.chat_list_rules")?.getContent());
     return hiddenByRule(rules, record.places, group) ? "hidden" : undefined;
 }
 
@@ -193,7 +194,7 @@ export const startedAt = (room: Room, me: string): number =>
     stateOf(room, "m.room.create")[0]?.getSender() === me ? createdAt(room) : 0;
 
 /** Whether a notification rule keeps a chat quiet. */
-const isQuiet = (r: sdk.IPushRule) => r.enabled && !r.actions.includes("notify" as never);
+const isQuiet = (r: sdk.IPushRule) => r.enabled && !r.actions.includes(sdk.PushRuleActionName.Notify);
 
 /** The chat a general rule is about, if it is about just one. */
 function chatOf(r: sdk.IPushRule): string | undefined {

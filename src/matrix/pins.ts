@@ -1,13 +1,14 @@
 import type { MatrixClient } from "matrix-js-sdk";
 import { obj } from "../beeper/formats.ts";
 import { rearranged } from "../domain/pins.ts";
+import { raw } from "./rawClient.ts";
 import { isMerged, membersOf } from "./rooms.ts";
 import { refusal } from "./writer.ts";
 
-const ORDER = "com.beeper.favourites_order" as never;
+const ORDER = "com.beeper.favourites_order";
 
 /** The order that Beeper keeps for the pins of the inbox. */
-const savedOrder = (client: MatrixClient) => obj(client.getAccountData(ORDER)?.getContent());
+const savedOrder = (client: MatrixClient) => obj(raw(client).getAccountData(ORDER)?.getContent());
 
 /** The chats that a saved order lists. */
 const listed = ({ Inbox }: { Inbox?: unknown }): string[] =>
@@ -41,13 +42,13 @@ export class PinOrder {
             .then(() => {
                 const now = savedOrder(client);
                 // Another device may have pinned something meanwhile, and other lists in the record aren't ours.
-                return client.setAccountData(ORDER, { ...now, Inbox: rearranged(listed(now), shown) } as never);
+                return raw(client).setAccountData(ORDER, { ...now, Inbox: rearranged(listed(now), shown) });
             });
         this.last = run;
         try {
             await run;
         } catch (e) {
-            throw new Error(refusal(e));
+            throw new Error(refusal(e), { cause: e });
         } finally {
             if (this.wanted === wanted) {
                 this.wanted = undefined;

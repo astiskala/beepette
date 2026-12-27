@@ -1,3 +1,42 @@
+/** A report reduced to the words below. */
+export interface Report {
+    kind: string;
+    release: string;
+    browser: string;
+    os: string;
+}
+
+/** How often one kind of fault was reported from one build. */
+interface Group {
+    recent: number[];
+    /** When it last caused an alert. */
+    last: number | null;
+    total: number;
+    detail: string;
+    /** Reports since that alert, and the number that causes the next one. */
+    since?: number;
+    next?: number;
+}
+
+/** What the monitor keeps between requests. Records from an earlier version may lack the optional parts. */
+export interface Counters {
+    groups: Record<string, Group>;
+    pending: string[];
+    releases?: string[];
+    unknown?: number;
+    outages?: string[];
+    failures?: number;
+    down?: boolean;
+    day?: number;
+    checked?: number;
+    /** When the next message may be sent. */
+    next?: number;
+}
+
+type Json = Record<string, unknown>;
+const obj = (value: unknown): Json | undefined =>
+    typeof value === "object" && value !== null ? (value as Json) : undefined;
+
 // This is the entire vocabulary that can leave the request handler. Never copy a URL, error or sample.
 const app = new Set([
     "startup",
@@ -33,7 +72,7 @@ const directives = new Set([
 ]);
 export const origin = "https://beepette.app";
 
-function destination(value) {
+function destination(value: unknown): string | null {
     if (typeof value !== "string") return null;
     if (["inline", "eval", "wasm-eval", "data", "blob", "self"].includes(value)) return value;
     try {
@@ -52,21 +91,22 @@ function destination(value) {
     }
 }
 
-function csp(item) {
-    const body = item?.["csp-report"] ?? (item?.type === "csp-violation" ? item.body : null);
+function csp(value: unknown): string | null {
+    const item = obj(value);
+    const body = obj(item?.["csp-report"] ?? (item?.type === "csp-violation" ? item.body : null));
     if (!body || body.disposition === "report") return null;
-    const doc = body.documentURL ?? body["document-uri"] ?? item.url;
+    const doc = body.documentURL ?? body["document-uri"] ?? item?.url;
     try {
-        if (new URL(doc).origin !== origin) return null;
+        if (typeof doc !== "string" || new URL(doc).origin !== origin) return null;
     } catch {
         return null;
     }
     const directive = body.effectiveDirective ?? body["effective-directive"];
     const target = destination(body.blockedURL ?? body["blocked-uri"]);
-    return directives.has(directive) && target ? directive + "/" + target : null;
+    return typeof directive === "string" && directives.has(directive) && target ? directive + "/" + target : null;
 }
 
-function platform(ua) {
+function platform(ua: string): Pick<Report, "browser" | "os"> {
     const m = /(Edg|Firefox|Chrome|Version)\/(\d{1,3})\b/.exec(ua.replace(/^.*(?=Edg\/)/, ""));
     const browser = m ? (m[1] === "Version" ? "Safari" : m[1]) + " " + m[2] : "Other";
     const os = ["Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux"].find((x) => ua.includes(x)) ?? "Other";
@@ -74,19 +114,19 @@ function platform(ua) {
 }
 
 /** A burst of policy reports must leave room for application failures from the same address. */
-export function limitKey(request) {
+export function limitKey(request: Request): string {
     const path = new URL(request.url).pathname;
     const group = /^\/_reports\/app\/[a-f0-9]{8}$/.test(path) ? "app" : "csp";
     return group + ":" + (request.headers.get("cf-connecting-ip") ?? "unknown");
 }
 
 /** Limit both the bytes read and the number of distinct events a single request can generate. */
-export async function parse(request) {
+export async function parse(request: Request): Promise<Report[]> {
     const u = new URL(request.url);
-    const path = /^\/_reports\/(app|csp)\/([a-f0-9]{8})$/.exec(u.pathname);
-    if (!path || u.origin !== origin || u.search || request.method !== "POST") return [];
-    const type = request.headers.get("content-type")?.split(";")[0].trim();
-    const internal = path[1] === "app";
+    const [, group, release] = /^\/_reports\/(app|csp)\/([a-f0-9]{8})$/.exec(u.pathname) ?? [];
+    if (!release || u.origin !== origin || u.search || request.method !== "POST") return [];
+    const type = request.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+    const internal = group === "app";
     if (
         internal
             ? type !== "text/plain" || request.headers.get("origin") !== origin
@@ -97,56 +137,58 @@ export async function parse(request) {
     let data = "";
     const decoder = new TextDecoder();
     let bytes = 0;
-    for await (const chunk of request.body) {
+    for await (const chunk of request.body as ReadableStream<Uint8Array>) {
         bytes += chunk.byteLength;
         if (bytes > 16384) return [];
         data += decoder.decode(chunk, { stream: true });
     }
     data += decoder.decode();
-    let keys;
+    let keys: string[];
     if (internal) keys = app.has(data) ? [data] : [];
     else {
-        const value = JSON.parse(data);
-        keys = [...new Set((Array.isArray(value) ? value.slice(0, 8) : [value]).map(csp).filter(Boolean))];
+        const value: unknown = JSON.parse(data);
+        const items: unknown[] = Array.isArray(value) ? value.slice(0, 8) : [value];
+        keys = [...new Set(items.map(csp).filter((key) => key !== null))];
     }
     const info = platform(request.headers.get("user-agent") ?? "");
-    return keys.map((kind) => ({ kind, release: path[2], ...info }));
+    return keys.map((kind) => ({ kind, release, ...info }));
 }
 
 const minute = 60000;
 const day = 1440 * minute;
 
 /** The build that the site itself says it serves. Unlike a report, nobody else can write this. */
-export function releaseOf(headers) {
+export function releaseOf(headers: Headers): string | undefined {
     return /\/_reports\/csp\/([a-f0-9]{8})\b/.exec(headers.get("reporting-endpoints") ?? "")?.[1];
 }
 
 /** Browsers keep earlier builds for offline use, so the last few still count. */
-export function learn(state, release) {
+export function learn(state: Counters, release: string | undefined): void {
     state.releases ??= [];
     if (release && !state.releases.includes(release)) state.releases = [...state.releases, release].slice(-8);
 }
 
-export const isKnown = (state, release) => (state.releases ?? []).includes(release);
+export const isKnown = (state: Pick<Counters, "releases">, release: string): boolean =>
+    (state.releases ?? []).includes(release);
 
 /**
  * Counts by category and build, never by visitor. A public page can't hold a secret, so anyone can forge a report.
  * Forged ones may cause an alert, but must not hide a real fault: a new build starts afresh, and a growing count
  * alerts again before the six hours are over.
  */
-export function record(state, event, now) {
+export function record(state: Counters, event: Report, now: number): void {
     const { kind, release, browser, os } = event;
     if (!isKnown(state, release)) {
         state.unknown = (state.unknown ?? 0) + 1;
         return;
     }
-    const entry = (state.groups[release + " " + kind] ??= { recent: [], last: null, total: 0 });
+    const entry = (state.groups[release + " " + kind] ??= { recent: [], last: null, total: 0, detail: "" });
     entry.total++;
     entry.detail = [kind, release, browser, os].filter(Boolean).join(" | ");
     entry.recent = entry.recent.filter((t) => t > now - 10 * minute).slice(-4);
     entry.recent.push(now);
     // Browser extensions add styles to any page. The policy has already blocked them, so the daily summary will do.
-    if (/^style-src(-elem|-attr)?\/inline$/.test(kind)) return;
+    if (/^style-src(?:-elem|-attr)?\/inline$/.test(kind)) return;
     if (entry.last !== null && now - entry.last < 6 * 60 * minute) {
         entry.since = (entry.since ?? 0) + 1;
         if (entry.since < (entry.next ?? 10)) return;
@@ -172,7 +214,7 @@ export function record(state, event, now) {
  * Up to 20 of these for one message. Half the places are for blocked scripts and half for the rest, and either takes
  * what the other leaves, so a flood of one kind can't crowd out the other.
  */
-function share(items, text) {
+function share<T>(items: T[], text: (item: T) => string): T[] {
     const scripts = items.filter((x) => text(x).startsWith("script-src"));
     const rest = items.filter((x) => !text(x).startsWith("script-src"));
     const n = Math.max(10, 20 - rest.length);
@@ -181,7 +223,7 @@ function share(items, text) {
 }
 
 /** The next lines to send. The others stay queued, so a flood can delay an alert but not drop it. */
-export function take(state) {
+export function take(state: Counters): string[] {
     const batch = share(state.pending, (line) => line);
     const sent = new Set(batch);
     state.pending = state.pending.filter((line) => !sent.has(line));
@@ -189,7 +231,7 @@ export function take(state) {
 }
 
 /** A daily summary only when there was activity. The five-minute probe detects outages and recovery. */
-export function probe(state, healthy, now) {
+export function probe(state: Counters, healthy: boolean, now: number): void {
     state.checked = now;
     const today = Math.floor(now / day);
     state.day ??= today;
@@ -203,11 +245,11 @@ export function probe(state, healthy, now) {
         if (lines.length)
             state.pending.push("Daily summary (UTC), counts with last observed platform:\n" + lines.join("\n"));
         state.unknown = 0;
-        for (const [key, x] of Object.entries(state.groups)) {
-            if (!x.recent.some((t) => t > now - 10 * minute) && (x.last === null || now - x.last > 6 * 60 * minute))
-                delete state.groups[key];
-            else x.total = 0;
-        }
+        const current = ({ recent, last }: Group) =>
+            recent.some((t) => t > now - 10 * minute) || (last !== null && now - last <= 6 * 60 * minute);
+        state.groups = Object.fromEntries(
+            Object.entries(state.groups).flatMap(([key, x]) => (current(x) ? [[key, { ...x, total: 0 }]] : [])),
+        );
         state.day = today;
     }
     state.outages ??= [];
@@ -222,6 +264,6 @@ export function probe(state, healthy, now) {
 }
 
 /** Only the scheduled check can renew the heartbeat. A missing first check also fails closed. */
-export function fresh(state, now) {
+export function fresh(state: Counters | undefined, now: number): boolean {
     return state?.checked !== undefined && now - state.checked < 15 * minute && !state.down;
 }

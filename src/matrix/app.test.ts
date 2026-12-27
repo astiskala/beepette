@@ -132,6 +132,12 @@ describe("opening the app", () => {
         await expect(session.signIn("me", "wrong")).rejects.toThrow("isn't right");
         expect([session.stage().kind, await onDisk("session")]).toEqual(["signed out", undefined]);
     });
+    it("says so instead of staying blank when the browser blocks this site's data", async () => {
+        const request = () => Promise.reject(new DOMException("The request was denied.", "SecurityError"));
+        vi.stubGlobal("navigator", { locks: { request } });
+        const stage = (await opened()).stage();
+        expect(stage).toMatchObject({ kind: "broken", reason: expect.stringContaining("blocked site data") as string });
+    });
     it("waits while another tab has the account, then takes over", async () => {
         taken = true;
         const session = await opened();

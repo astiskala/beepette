@@ -27,15 +27,15 @@ export class Lookups {
     readonly newest = new Map<string, MatrixEvent>();
     /** Chats where no message was found, with the newest event they held then. Marked if the search stopped early. */
     readonly blank: Map<string, string>;
-    private queue: string[] = [];
+    private readonly queue: string[] = [];
     private running = 0;
-    private asked = new Set<string>();
+    private readonly asked = new Set<string>();
     /** Chats whose lookup was cut off. Not tried again by itself, or being offline would mean asking all the time. */
-    private failed = new Set<string>();
+    private readonly failed = new Set<string>();
 
     constructor(
         blank: Record<string, string>,
-        private host: Host,
+        private readonly host: Host,
     ) {
         this.blank = new Map(Object.entries(blank));
     }

@@ -3,7 +3,12 @@ import type { Spot } from "../domain/types.ts";
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const short = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
-const long = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const longDate = new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+});
 const full = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
 
 /** How many calendar days ago something was, in the person's time zone. */
@@ -30,7 +35,7 @@ export const reminderText = (at: number): string => `Reminder ${at <= Date.now()
 /** A day in words, for the line between two days. */
 export function dayName(at: number): string {
     const d = daysAgo(at);
-    return d === 0 ? "Today" : d === 1 ? "Yesterday" : long.format(at);
+    return d === 0 ? "Today" : d === 1 ? "Yesterday" : longDate.format(at);
 }
 /** The size of a file in words. */
 export const fileSize = (n: number) =>

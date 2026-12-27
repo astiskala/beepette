@@ -1,15 +1,15 @@
 import { chromium } from "@playwright/test";
-import { origin, releaseOf } from "./events.mjs";
+import { origin, releaseOf } from "./events.ts";
 
 /** Use a fresh, signed-out browser. Exercise only the invented inbox and never print browser data. */
-export async function smoke() {
+export async function smoke(): Promise<void> {
     const browser = await chromium.launch({ channel: "chrome" });
     let step = "loading the demo";
     try {
         const page = await browser.newPage({ serviceWorkers: "block" });
         page.setDefaultTimeout(15000);
-        let failed = false;
-        page.on("pageerror", () => (failed = true));
+        let failures = 0;
+        page.on("pageerror", () => failures++);
         // Keep synthetic activity out of analytics and reports, and prevent any contact with Beeper.
         await page.route("**/*", (route) => {
             const url = new URL(route.request().url());
@@ -26,7 +26,7 @@ export async function smoke() {
         await box.fill("Demo check");
         await box.press("Control+Enter");
         await page.getByRole("log").getByText("Demo check", { exact: true }).waitFor();
-        if (failed) throw new Error();
+        if (failures) throw new Error();
     } catch {
         throw new Error("Beepette failed while " + step);
     } finally {
@@ -35,7 +35,7 @@ export async function smoke() {
 }
 
 /** Check outside Cloudflare so a stopped schedule cannot silently disable outage detection. */
-export async function heartbeat(request = fetch) {
+export async function heartbeat(request: (url: string, init: RequestInit) => Promise<Response> = fetch): Promise<void> {
     const response = await request(origin + "/_reports/health", {
         redirect: "manual",
         signal: AbortSignal.timeout(15000),

@@ -10,6 +10,7 @@ import type { Organise } from "../source/source.ts";
 import type { Check, GuardState, Sending } from "./guard.ts";
 import { smallOf } from "./queue.ts";
 import { fileContent, STICKER, upload, type Upload } from "./media.ts";
+import { raw } from "./rawClient.ts";
 import { mutedByOverride, timerIn } from "./rooms.ts";
 
 const INBOX = "/_matrix/client/unstable/com.beeper.inbox";
@@ -142,8 +143,7 @@ export async function deliver(client: MatrixClient, guard: GuardState, item: Que
         const earlier = pending(room, item.id);
         // Resending repeats the same encrypted event, so even its contents match the first try.
         if (earlier) await client.resendEvent(earlier, room);
-        else if (kind) await client.sendEvent(item.chatId, kind as never, contentOf(item, room) as never, item.id);
-        else await client.sendMessage(item.chatId, null, contentOf(item, room) as never, item.id);
+        else await raw(client).sendEvent(item.chatId, kind ?? "m.room.message", contentOf(item, room), item.id);
         return { kind: "accepted" };
     } catch (e) {
         const stopped = entry.left ? undefined : stop();
@@ -285,7 +285,7 @@ export async function signal(
     const id = `beepette-${crypto.randomUUID()}`;
     guard.sending.set(id, { chatId, type: encrypted ? "m.room.encrypted" : type, left: false, stop });
     try {
-        return (await client.sendEvent(chatId, type as never, content as never, id)).event_id;
+        return (await raw(client).sendEvent(chatId, type, content, id)).event_id;
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
@@ -340,7 +340,7 @@ function muteSteps(client: MatrixClient, chatId: string, on: boolean): Step[] {
                 if (!(e instanceof sdk.MatrixError && e.httpStatus === 404)) throw e;
             });
     };
-    const record = () => client.setRoomAccountData(chatId, "com.beeper.mute" as never, mute(on) as never);
+    const record = () => raw(client).setRoomAccountData(chatId, "com.beeper.mute", mute(on));
     return [rule, record];
 }
 
@@ -372,7 +372,7 @@ export async function organise(
     if (markedUnread === false && newest) body.read_markers = { "m.fully_read": newest.id, "m.read": newest.id };
     const steps: Step[] = [];
     if (Object.keys(body).length) steps.push(() => inboxState(client, chatId, body));
-    if (archived === false) steps.push(() => client.setRoomAccountData(chatId, "com.beeper.inbox.done" as never, {}));
+    if (archived === false) steps.push(() => raw(client).setRoomAccountData(chatId, "com.beeper.inbox.done", {}));
     if (muted !== undefined) steps.push(...muteSteps(client, chatId, muted));
     if (pinned !== undefined)
         steps.push(() => tag(client, chatId, "m.favourite", pinned && { order: nextPin(client) }));

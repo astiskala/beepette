@@ -1,4 +1,6 @@
 /** Module boundaries. docs/architecture.md explains them. */
+const LAYERS = "domain|storage|source|beeper|demo|ui|matrix";
+const TESTS = "(\\.test\\.tsx?$|^src/.*/testing\\.ts$|^src/.*/fixtures/)";
 const layer = (name, allowed) => ({
     name: `${name}-boundary`,
     comment: `src/${name} may only use ${allowed.length ? allowed.join(", ") : "itself"}.`,
@@ -9,6 +11,13 @@ const layer = (name, allowed) => ({
 
 export default {
     forbidden: [
+        {
+            name: "every-file-has-a-layer",
+            comment: "A new folder in src needs a rule here and a row in docs/architecture.md.",
+            severity: "error",
+            from: { path: "^src/", pathNot: `^src/((${LAYERS})/|(main\\.tsx|sw\\.ts)$)` },
+            to: {},
+        },
         {
             name: "main-boundary",
             comment: "Only the composition root selects the live or demo source.",
@@ -40,8 +49,36 @@ export default {
         {
             name: "no-test-code-in-app",
             severity: "error",
-            from: { path: "^src/", pathNot: "(\\.test\\.tsx?$|/testing\\.ts$|/fixtures/)" },
-            to: { path: "(\\.test\\.tsx?$|^src/.*/testing\\.ts$|^src/.*/fixtures/)" },
+            from: { path: "^src/", pathNot: TESTS },
+            to: { path: TESTS },
+        },
+        {
+            name: "no-node-in-app",
+            comment: "The compiler knows Node's modules because the tests use them, but no browser has them.",
+            severity: "error",
+            from: { path: "^src/", pathNot: TESTS },
+            to: { dependencyTypes: ["core"] },
+        },
+        {
+            name: "app-stands-alone",
+            comment: "The app never depends on its browser tests, its monitoring or the release scripts.",
+            severity: "error",
+            from: { path: "^src/" },
+            to: { path: "^(tests|monitor|\\.github)/" },
+        },
+        {
+            name: "scripts-stand-alone",
+            comment: "Monitoring and releases have to work whatever state the app is in.",
+            severity: "error",
+            from: { path: "^(monitor|\\.github)/" },
+            to: { path: "^(src|tests)/" },
+        },
+        {
+            name: "monitor-worker-boundary",
+            comment: "Cloudflare runs these two. They can't load a browser or a package.",
+            severity: "error",
+            from: { path: "^monitor/(worker|events)\\.ts$" },
+            to: { pathNot: "^monitor/events\\.ts$|^cloudflare:workers$" },
         },
         layer("domain", []),
         layer("storage", []),
@@ -82,14 +119,14 @@ export default {
         {
             name: "no-orphans",
             severity: "error",
-            from: { orphan: true, pathNot: "\\.(test|d)\\.ts$|^src/sw\\.ts$" },
+            from: { orphan: true, pathNot: "\\.(test|d)\\.ts$|^src/sw\\.ts$|^tests/docs\\.ts$|\\.config\\.ts$" },
             to: {},
         },
         {
             name: "no-undeclared-packages",
             severity: "error",
             from: {},
-            to: { dependencyTypes: ["npm-no-pkg", "npm-unknown", "unknown"] },
+            to: { dependencyTypes: ["npm-no-pkg", "npm-unknown", "unknown"], pathNot: "^cloudflare:workers$" },
         },
         {
             name: "no-dev-packages-in-app",

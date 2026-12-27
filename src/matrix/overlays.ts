@@ -10,7 +10,7 @@ type Overlay = Partial<Pick<Chat, "archived" | "lowPriority" | "markedUnread" | 
 
 /** Shows changes to chats before the server confirms them. Each part ends once the server says the same. */
 export class Overlays {
-    private held = new Map<string, Overlay>();
+    private readonly held = new Map<string, Overlay>();
 
     /** Returns a way to end exactly this change, which says whether it still showed. */
     add(chatId: string, change: Organise, after: string | undefined): () => boolean {

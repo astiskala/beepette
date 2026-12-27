@@ -142,11 +142,11 @@ const changes = (method: string, rest: string, state: GuardState, body: unknown)
 /** A new room that invites the one person who was asked for, and does nothing else. */
 function starts(method: string, rest: string, state: GuardState, body: unknown): boolean {
     if (method !== "POST" || rest !== "/createRoom" || !state.starting.size || typeof body !== "string") return false;
-    const asked = JSON.parse(body) as { invite?: unknown[] };
-    const [personId] = asked.invite ?? [];
+    const room = JSON.parse(body) as { invite?: unknown[] };
+    const [personId] = room.invite ?? [];
     const stop = typeof personId === "string" ? state.starting.get(personId) : undefined;
-    const plain = Object.keys(asked).every((k) => ["preset", "is_direct", "invite", "initial_state"].includes(k));
-    return plain && asked.invite?.length === 1 && stop !== undefined && stop() === undefined;
+    const plain = Object.keys(room).every((k) => ["preset", "is_direct", "invite", "initial_state"].includes(k));
+    return plain && room.invite?.length === 1 && stop !== undefined && stop() === undefined;
 }
 
 /** Names a request that makes, changes or ends a merged chat, with the rooms it touches. */

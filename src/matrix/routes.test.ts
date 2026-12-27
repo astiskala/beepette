@@ -55,7 +55,8 @@ let guard: GuardState;
 let source: MatrixSource;
 const json = (body: unknown) => Response.json(body);
 const problem = () => source.page(CHAT).messages.at(-1)?.problem;
-const writes = () => left.filter((p) => /\/(send|redact|upload)/.test(p)).map((p) => /send|redact|upload/.exec(p)?.[0]);
+const writes = () =>
+    left.filter((p) => /\/(?:send|redact|upload)/.test(p)).map((p) => /send|redact|upload/.exec(p)?.[0]);
 const live = () => source.setStatus({ kind: "live", text: "Up to date" });
 const open = async (...events: Json[]): Promise<Room> => {
     const room = await testRoom(client, [...people(), ...events]);
@@ -141,8 +142,8 @@ describe("where a waiting message goes", () => {
     });
     it("is checked as the request leaves, after everything that can take time", async () => {
         const room = await open(bridged(), features(), text(FRIEND, "hi"));
-        const send = client.sendMessage.bind(client) as (...a: unknown[]) => Promise<never>;
-        vi.spyOn(client, "sendMessage").mockImplementation(async (...a: unknown[]) => {
+        const send = client.sendEvent.bind(client) as (...a: unknown[]) => Promise<never>;
+        vi.spyOn(client, "sendEvent").mockImplementation(async (...a: unknown[]) => {
             await receive(room, [other()]);
             return send(...a);
         });

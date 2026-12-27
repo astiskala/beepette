@@ -48,5 +48,5 @@ export const BIGGEST_CARD = 1e6;
 /** Whether a file is a contact card, small enough to read by itself. */
 export const isContact = ({ mime, name, bytes = 0 }: Media): boolean =>
     bytes <= BIGGEST_CARD &&
-    (/^text\/(x-)?vcard\b/i.test(mime) ||
-        (/^(text\/plain|application\/octet-stream)?$/i.test(mime) && /\.vcf$/i.test(name)));
+    (/^text\/(?:x-)?vcard\b/i.test(mime) ||
+        (/^(?:text\/plain|application\/octet-stream)?$/i.test(mime) && /\.vcf$/i.test(name)));

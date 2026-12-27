@@ -219,8 +219,8 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                 className="max-h-[52vh] overflow-y-auto p-1.5"
             >
                 {hits.map(({ hit, c }, n) => (
-                    // Focus stays in the text box, which names the active option.
-                    // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus
+                    /* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/interactive-supports-focus --
+                       Focus stays in the text box, which names the active option. */
                     <div
                         key={rowId(hit)}
                         id={`hit-${n}`}

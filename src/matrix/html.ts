@@ -52,7 +52,7 @@ function linkOf(el: Element, children: Rich[]): Rich[] {
     const href = el.getAttribute("href") ?? "";
     const person = /^https:\/\/matrix\.to\/#\/((?:%40|@)[^/?]+)/i.exec(href)?.[1];
     if (person) return [{ tag: "mention", ...personIn(person), children }];
-    return /^(https?:\/\/|mailto:)/i.test(href) && URL.canParse(href) ? [{ tag: "a", href, children }] : children;
+    return /^(?:https?:\/\/|mailto:)/i.test(href) && URL.canParse(href) ? [{ tag: "a", href, children }] : children;
 }
 
 /** Reads a node and everything in it, and leaves out whatever isn't known to be safe. */

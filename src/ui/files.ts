@@ -110,8 +110,7 @@ export function useFile(
             on = false;
             letGo(entry, file);
         };
-        // The key stands for the message and the part, which can be new objects each time.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- the key stands for the message and the part, which can be new objects
     }, [source, key, wanted, attempt]);
     const now = state.key === key ? state : {};
     return {
@@ -142,7 +141,7 @@ async function saveFile(source: Source, m: Message, name: string): Promise<void>
 
 /** The kind of a file by its type. Pictures that not every browser can show count as plain files. */
 const kindOf = (type: string): Media["kind"] =>
-    /^image\/(jpeg|png|gif|webp|avif|bmp)$/.test(type)
+    /^image\/(?:jpeg|png|gif|webp|avif|bmp)$/.test(type)
         ? "image"
         : type.startsWith("video/")
           ? "video"

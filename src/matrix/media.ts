@@ -12,7 +12,7 @@ import { unlockFloe } from "./floe.ts";
 const LIMIT = 15 * 60_000;
 
 /** Types the page may show. A file that claims to be a page or a script stays a plain download. */
-const SHOWN = /^(image\/(jpeg|png|gif|webp|avif|bmp)|(audio|video)\/[\w.+-]+)$/;
+const SHOWN = /^(?:image\/(?:jpeg|png|gif|webp|avif|bmp)|(?:audio|video)\/[\w.+-]+)$/;
 
 /** The library's own words name an address, which says nothing to a person. */
 function explain(e: unknown): Error {
@@ -149,7 +149,7 @@ export async function upload(
                 sdk.Method.Post,
                 "/upload",
                 undefined,
-                body as never,
+                body,
                 { prefix: "/_matrix/media/v3", headers: { "Content-Type": type }, localTimeoutMs: LIMIT },
             );
             return r.content_uri;

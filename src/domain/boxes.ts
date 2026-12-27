@@ -28,7 +28,7 @@ function* boxes(file: DataView, from: number, to: number, broken?: () => void): 
 /** Reads numbers one after another. */
 class Reader {
     constructor(
-        private file: DataView,
+        private readonly file: DataView,
         private at: number,
     ) {}
     /** Reads the next number, which takes up this many bytes. */
@@ -66,7 +66,7 @@ function places(file: DataView, index: Box, beside: Box | undefined): Map<number
     const read = new Reader(file, index.from);
     const version = read.next(4) >>> 24;
     const sizes = read.next(2);
-    const [offset, length, base, extra] = [sizes >> 12, (sizes >> 8) & 15, (sizes >> 4) & 15, sizes & 15];
+    const [offset, size, base, extra] = [sizes >> 12, (sizes >> 8) & 15, (sizes >> 4) & 15, sizes & 15];
     const count = read.next(version < 2 ? 2 : 4);
     const whole = { from: 0, to: file.byteLength };
     for (let i = 0; i < count; i++) {
@@ -79,10 +79,10 @@ function places(file: DataView, index: Box, beside: Box | undefined): Map<number
             if (version) read.next(extra);
             const from = start + read.next(offset);
             // No length means the rest.
-            parts.push({ from, length: read.next(length) || Math.max(0, (source?.to ?? 0) - from) });
+            parts.push({ from, length: read.next(size) || Math.max(0, (source?.to ?? 0) - from) });
         }
-        const inside = parts.length > 0 && parts.every((p) => p.from + p.length <= (source?.to ?? 0));
-        found.set(id, inside && !elsewhere ? parts : undefined);
+        const fits = parts.length > 0 && parts.every((p) => p.from + p.length <= (source?.to ?? 0));
+        found.set(id, fits && !elsewhere ? parts : undefined);
     }
     return found;
 }

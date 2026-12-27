@@ -23,8 +23,8 @@ export function Modal({
         return () => el?.close();
     }, []);
     return (
-        // A click outside closes it. Escape does the same through onClose.
-        // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions
+        /* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions --
+           A click outside closes it. Escape does the same through onClose. */
         <dialog
             ref={ref}
             aria-label={label}

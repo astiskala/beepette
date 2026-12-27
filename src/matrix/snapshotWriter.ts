@@ -7,7 +7,7 @@ export class SnapshotWriter {
     private pending = false;
     private stopped = false;
 
-    constructor(private write: () => Promise<void>) {}
+    constructor(private readonly write: () => Promise<void>) {}
 
     /** Plans a save, unless one is planned already. */
     changed = (): void => {

@@ -44,9 +44,9 @@ const same = (a: Entry, b: Entry) =>
 
 /** Every searchable message in memory. Reading through all of them is fast enough, and finds parts of words. */
 export class SearchIndex {
-    private chats = new Map<string, Map<string, Kept>>();
+    private readonly chats = new Map<string, Map<string, Kept>>();
     /** The newest edit by each person of a message that hasn't been read yet. */
-    private edits = new Map<string, Edit>();
+    private readonly edits = new Map<string, Edit>();
     private count = 0;
     /** Newest first. Made again when it is needed after a change. */
     private order: Kept[] | undefined;

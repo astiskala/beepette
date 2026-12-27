@@ -1,44 +1,81 @@
 import { DurableObject } from "cloudflare:workers";
-import { fresh, isKnown, learn, limitKey, origin, parse, probe, record, releaseOf, take } from "./events.mjs";
+import {
+    fresh,
+    isKnown,
+    learn,
+    limitKey,
+    origin,
+    parse,
+    probe,
+    record,
+    releaseOf,
+    take,
+    type Counters,
+    type Report,
+} from "./events.ts";
+
+interface Bindings {
+    INCIDENTS: DurableObjectNamespace<Incidents>;
+    LIMIT: RateLimit;
+}
 
 /** Aggregate only sanitized events. Alarms run without any visitor request attached. */
-export class Incidents extends DurableObject {
-    asked = 0;
+export class Incidents extends DurableObject<Bindings> {
+    private asked = 0;
+    private lookup?: Promise<string | undefined>;
+    private last: Promise<unknown> = Promise.resolve();
+
+    /**
+     * Changes the counters after any change that is still being saved. Reports that waited for the same answer from the
+     * site go on together, and would otherwise all count from the same number.
+     */
+    private change(run: () => Promise<void>): Promise<void> {
+        const done = this.last.then(run);
+        this.last = done.catch(() => undefined);
+        return done;
+    }
+
     /**
      * The build the site serves, asked at most every two seconds and shared by all who wait for it. Every report from
      * an unknown build gets an answer this fresh, so forged ones can't use up the check that a real one needs.
      */
-    current(now) {
+    private current(now: number): Promise<string | undefined> {
         if (!this.lookup || now - this.asked > 2000) {
             this.asked = now;
-            this.lookup = served().catch(() => undefined);
+            this.lookup = buildNow().catch(() => undefined);
         }
         return this.lookup;
     }
 
-    async update(events, healthy, release) {
+    async update(events: Report[], healthy?: boolean, served?: string): Promise<void> {
         const now = Date.now();
         const store = this.ctx.storage;
-        const before = await store.get("counters");
+        const before = await store.get<Counters>("counters");
         // A new build can report a fault before the next scheduled check has seen it.
-        if (events.some((e) => !isKnown(before ?? {}, e.release))) release = await this.current(now);
-        // Read again, because other reports may have been counted meanwhile.
-        const state = (await store.get("counters")) ?? { groups: {}, pending: [] };
-        learn(state, release);
-        for (const event of events) record(state, event, now);
-        if (healthy !== undefined) probe(state, healthy, now);
-        await store.put("counters", state);
-        if ((state.pending.length || state.outages?.length) && (await store.getAlarm()) === null)
-            await store.setAlarm(Math.max(now + 2000, state.next ?? 0));
+        const isNew = events.some((e) => !isKnown(before ?? {}, e.release));
+        const release = isNew ? await this.current(now) : served;
+        await this.change(async () => {
+            // Read again, because other reports may have been counted meanwhile.
+            const state: Counters = (await store.get<Counters>("counters")) ?? { groups: {}, pending: [] };
+            learn(state, release);
+            for (const event of events) record(state, event, now);
+            if (healthy !== undefined) probe(state, healthy, now);
+            await store.put("counters", state);
+            if ((state.pending.length || state.outages?.length) && (await store.getAlarm()) === null)
+                await store.setAlarm(Math.max(now + 2000, state.next ?? 0));
+        });
     }
     /** Expose only a yes/no answer to the external watchdog. */
-    async healthy() {
-        return fresh(await this.ctx.storage.get("counters"), Date.now());
+    async healthy(): Promise<boolean> {
+        return fresh(await this.ctx.storage.get<Counters>("counters"), Date.now());
     }
-    async alarm() {
+    override alarm(): Promise<void> {
+        return this.change(() => this.send());
+    }
+    private async send(): Promise<void> {
         const store = this.ctx.storage;
-        const state = await store.get("counters");
-        if (!state?.pending.length && !state?.outages?.length) return;
+        const state = await store.get<Counters>("counters");
+        if (!state || !(state.pending.length || state.outages?.length)) return;
         // Workers Issues groups console errors and sends them through Cloudflare Notifications.
         // Drain bursts in one notification. No raw request or exception reaches the issue.
         // The site check is our own, so its result never shares a message with reports that anyone can send.
@@ -52,7 +89,7 @@ export class Incidents extends DurableObject {
     }
 }
 
-function counter(env) {
+function counter(env: Bindings) {
     return env.INCIDENTS.getByName("production");
 }
 
@@ -60,14 +97,14 @@ function counter(env) {
 const home = () => fetch(origin + "/", { redirect: "manual", signal: AbortSignal.timeout(15000) });
 
 /** The build that the site serves now. */
-async function served() {
+async function buildNow(): Promise<string | undefined> {
     const page = await home();
     await page.body?.cancel();
     return page.ok ? releaseOf(page.headers) : undefined;
 }
 
 /** Whether the page can be used. */
-async function check(page) {
+async function check(page: Response): Promise<boolean> {
     if (
         !releaseOf(page.headers) ||
         !page.ok ||
@@ -86,7 +123,7 @@ async function check(page) {
 }
 
 export default {
-    async fetch(request, env) {
+    async fetch(request: Request, env: Bindings): Promise<Response> {
         if (request.method === "GET" && request.url === origin + "/_reports/health") {
             return new Response(null, {
                 status: (await counter(env).healthy()) ? 204 : 503,
@@ -102,11 +139,11 @@ export default {
         await counter(env).update(events);
         return new Response(null, { status: 204 });
     },
-    async scheduled(_, env) {
+    async scheduled(_: ScheduledController, env: Bindings): Promise<void> {
         const page = await home().catch(() => undefined);
         const release = page?.ok ? releaseOf(page.headers) : undefined;
         const healthy = !!page && (await check(page).catch(() => false));
         console.info({ probe: healthy ? "healthy" : "failed" });
         await counter(env).update([], healthy, release);
     },
-};
+} satisfies ExportedHandler<Bindings>;

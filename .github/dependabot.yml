@@ -4,6 +4,9 @@ updates:
       directory: /
       schedule:
           interval: monthly
+      # Bad releases are mostly found within days. Security updates don't wait.
+      cooldown:
+          default-days: 7
       groups:
           # The two have to match, because matrix-js-sdk names one exact version of its encryption.
           matrix:
@@ -14,10 +17,19 @@ updates:
           tools:
               dependency-type: development
               update-types: [minor, patch]
+    - package-ecosystem: npm
+      directory: /.github/deploy
+      schedule:
+          interval: monthly
+      cooldown:
+          default-days: 7
     - package-ecosystem: github-actions
       directory: /
       schedule:
           interval: monthly
+      # Bad releases are mostly found within days. Security updates don't wait.
+      cooldown:
+          default-days: 7
       groups:
           actions:
               patterns: ["*"]

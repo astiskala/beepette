@@ -9,14 +9,14 @@ import { say, withReason } from "./notice.ts";
 type Part = [id: string, change: Organise];
 
 /** Changes to a merged chat apply to each of its members. Beeper also keeps a pin on the merged chat itself. */
-const partsOf = (c: Conversation, change: Organise, also?: (chat: Chat) => Organise): Part[] => [
-    ...c.chats.map((chat): Part => [chat.id, { ...change, ...also?.(chat) }]),
-    ...(c.merged && change.pinned !== undefined ? [[c.id, { pinned: change.pinned }] as Part] : []),
+const partsOf = (c: Conversation, what: Organise, also?: (chat: Chat) => Organise): Part[] => [
+    ...c.chats.map((chat): Part => [chat.id, { ...what, ...also?.(chat) }]),
+    ...(c.merged && what.pinned !== undefined ? [[c.id, { pinned: what.pinned }] as Part] : []),
 ];
 
 /** Says which parts couldn't be saved, and why the first of them couldn't. */
 async function apply(source: Source, parts: Part[]): Promise<{ failed: Part[]; why: unknown }> {
-    const results = await Promise.allSettled(parts.map(([id, change]) => source.organise(id, change)));
+    const results = await Promise.allSettled(parts.map(([id, what]) => source.organise(id, what)));
     const failed = parts.filter((_, i) => results[i]?.status === "rejected");
     return { failed, why: results.find((r) => r.status === "rejected")?.reason };
 }

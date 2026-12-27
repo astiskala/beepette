@@ -29,7 +29,7 @@ const INSECURE =
 
 /** Owns the page's one account. The Matrix library loads only after the saved chats are on screen. */
 export class MatrixSession implements Session {
-    private listeners = new Set<() => void>();
+    private readonly listeners = new Set<() => void>();
     private now: Stage = { kind: "opening" };
     private vault: Vault | undefined;
     private connection: Connection | undefined;
@@ -43,7 +43,7 @@ export class MatrixSession implements Session {
     /** Gives the account to the next tab that waits for it, or stops waiting for it. */
     private readonly left = new AbortController();
 
-    constructor(private homeserver: string) {
+    constructor(private readonly homeserver: string) {
         this.tabs.addEventListener("message", (e) => e.data === ASK && this.holds && void this.stepAside());
         void this.open().catch(() => {
             fault("storage");
@@ -149,7 +149,7 @@ export class MatrixSession implements Session {
 
     /** Two tabs sharing one set of encryption keys could damage them, so only one may run. */
     private claimTab(): Promise<void> {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const { signal } = this.left;
             const hold = () => {
                 if (signal.aborted) return undefined;
@@ -157,12 +157,14 @@ export class MatrixSession implements Session {
                 resolve();
                 return new Promise<void>((release) => signal.addEventListener("abort", () => release()));
             };
-            void navigator.locks.request("beepette", { ifAvailable: true }, (lock) => {
+            const asked = navigator.locks.request("beepette", { ifAvailable: true }, (lock) => {
                 if (lock) return hold();
                 this.set({ kind: "other tab" });
                 navigator.locks.request("beepette", { signal }, hold).catch(() => undefined);
                 return undefined;
             });
+            // A browser that blocks this site's data turns locks down too.
+            asked.catch(reject);
         });
     }
 
@@ -206,7 +208,7 @@ export class MatrixSession implements Session {
     }
 
     /** Whether something the person wrote isn't safely stored yet. */
-    private isUnsaved = (): boolean => !!this.connection?.source.unsaved || !!this.draftStore?.trouble;
+    private readonly isUnsaved = (): boolean => !!this.connection?.source.unsaved || !!this.draftStore?.trouble;
 
     /** Asks the tab that has Beepette open to save and let go, then opens it here. */
     async takeOver(): Promise<void> {

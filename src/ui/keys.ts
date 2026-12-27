@@ -34,7 +34,7 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
 
 /** Whether someone is typing there, so that letters aren't taken for shortcuts. */
 const typing = (t: EventTarget | null) =>
-    t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    t instanceof HTMLElement && (t.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /** Returns true when the key was used. */
 function onCommand(key: string, shift: boolean): boolean {

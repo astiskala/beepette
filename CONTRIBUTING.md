@@ -23,7 +23,7 @@ npm run test:browser    # the built demo in Chrome, with accessibility checks
 npm run test:matrix     # sending, sync and encryption against a local Matrix server
 ```
 
-Run the first two for every change, and the third for anything that sends, writes, stores or syncs. CI runs all of them, and the browser and Matrix tests in Firefox and WebKit too.
+Run the first two for every change, and the third for anything that sends, writes, stores or syncs. CI runs all of them, and the browser and Matrix tests in Firefox and WebKit too. It also checks the workflows, new packages and the monitoring Worker's bundle.
 
 | Command                        | Use                                                                          |
 | ------------------------------ | ---------------------------------------------------------------------------- |
@@ -40,7 +40,8 @@ Chrome tests use your installed Chrome; set `CHROME_PATH` for another copy. For 
 ## Code
 
 - Add a test for each rule you add or fix.
-- Fix the design rather than disabling a boundary or lint rule. If an exception is right, say why in a comment.
+- Files that Node runs itself, in `monitor`, `.github` and two in `tests`, are TypeScript without a build step, so they can't use syntax that needs compiling, such as enums.
+- Fix the design rather than disabling a boundary or lint rule. If an exception is right, give the reason after `--` in the comment that makes it; lint asks for one.
 - Keep functions small and types strict. Interface text uses plain words and sentence case.
 - Prefer a maintained library over new code when it does the whole job.
 - Lint asks for a `/** */` comment on functions, classes and shared types. Use it for purpose, contract and constraints, not for what the name or code already says. Inside a function, comment only on reasons the code can't show.
