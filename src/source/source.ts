@@ -223,7 +223,26 @@ export type Stage =
     | { kind: "locked" }
     | { kind: "signed out"; notice?: string }
     | { kind: "open"; source: Source; userId: string; verification: Verification }
+    /** Beeper ended the session, and only what wasn't sent is left. */
+    | { kind: "ended"; left: Leftover[] }
     | { kind: "broken"; reason: string };
+
+/** Something the person wrote and didn't send, kept after Beeper ended the session. */
+export interface Leftover {
+    /** The name of the chat it was for. */
+    chat: string;
+    text: string;
+    file?: { id: string; name: string; mime: string };
+    /** It was on its way, so it may have arrived. */
+    maybeSent?: boolean;
+}
+
+/** Something unsent that only the page holds: a file that was attached, or a change to a sent message. */
+export interface Unfinished {
+    chatId: string;
+    text: string;
+    file?: { name: string; data: Blob };
+}
 
 /** Signing in and out. The demo has none. */
 export interface Session {
@@ -251,4 +270,8 @@ export interface Session {
     drafts(): Promise<Drafts>;
     /** Saves soon, or right away when a draft is gone. */
     saveDrafts(drafts: Drafts): void;
+    /** Asks `unfinished` for what only the page holds, should Beeper end the session. Returns a way to stop. */
+    atEnd(unfinished: () => Unfinished[]): () => void;
+    /** Opens a file that was left when Beeper ended the session. */
+    leftFile(file: NonNullable<Leftover["file"]>): Promise<Blob>;
 }

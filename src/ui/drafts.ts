@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { isEqual } from "es-toolkit";
 import type { Message } from "../domain/types.ts";
-import type { Drafts, Session } from "../source/source.ts";
+import { bodyText } from "../domain/preview.ts";
+import type { Drafts, Session, Unfinished } from "../source/source.ts";
 import { useUi, type UiState } from "./state.ts";
 
 /** Which message is answered, without its words. It may be deleted while nobody here looks at its chat. */
@@ -45,6 +46,18 @@ export function kept({ drafts, draftedAt, people, replies, routes, held, preferr
             ];
         }),
     );
+}
+
+/** What isn't kept: files that were attached, and edits that weren't saved. */
+export function unfinished({ attached, edits }: Pick<UiState, "attached" | "edits">): Unfinished[] {
+    return [
+        ...Object.entries(attached).flatMap(([chatId, files]) =>
+            files.map(({ info, data }) => ({ chatId, text: "", file: { name: info.name, data } })),
+        ),
+        ...Object.entries(edits)
+            .filter(([, { message, text }]) => text.trim() && text !== bodyText(message.body))
+            .map(([chatId, { text }]) => ({ chatId, text })),
+    ];
 }
 
 /** Puts saved drafts back. What the person has started since then wins. */

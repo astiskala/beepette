@@ -107,10 +107,10 @@ export default {
             comment:
                 "The saved chats must show before the Matrix library loads, so the start-up path only imports it on demand.",
             severity: "error",
-            from: { path: "^src/(main\\.tsx|matrix/(app|saved)\\.ts)$" },
+            from: { path: "^src/(main\\.tsx|matrix/(app|saved|leftovers)\\.ts)$" },
             to: {
                 path: "matrix-js-sdk|matrix-sdk-crypto|^src/matrix/",
-                pathNot: "^src/matrix/(saved|draftStore|snapshotWriter)\\.ts$",
+                pathNot: "^src/matrix/(saved|leftovers|draftStore|snapshotWriter)\\.ts$",
                 dynamic: false,
                 dependencyTypesNot: ["type-only"],
             },

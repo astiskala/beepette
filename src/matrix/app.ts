@@ -1,5 +1,6 @@
+import { clearRest, leftFile, leftIn, setAside } from "./leftovers.ts";
 import { fault } from "../source/health.ts";
-import type { Drafts, Session, Stage, Verification } from "../source/source.ts";
+import type { Drafts, Leftover, Session, Stage, Unfinished, Verification } from "../source/source.ts";
 import { eraseAll, Vault } from "../storage/vault.ts";
 import type { Connection, Credentials } from "./session.ts";
 import { DraftStore } from "./draftStore.ts";
@@ -22,6 +23,9 @@ const CANT = "unsaved";
 /** How long to wait for the other tab to save and let go, in milliseconds. */
 const STEP_ASIDE = 15_000;
 
+/** How long until deleting the chats of an ended session is tried again, in milliseconds. */
+const FINISH_AGAIN = 1_000;
+
 /** Locking the page waits no longer than this for what is still being saved. */
 const LOCK_WAIT = 5_000;
 
@@ -42,6 +46,8 @@ export class MatrixSession implements Session {
 
     private readonly tabs = new BroadcastChannel("beepette");
     private holds = false;
+    /** Tells what only the page holds of what the person is writing. */
+    private unfinished: () => Unfinished[] = () => [];
     /** Gives the account to the next tab that waits for it, or stops waiting for it. */
     private readonly left = new AbortController();
 
@@ -95,6 +101,13 @@ export class MatrixSession implements Session {
     /** Goes on with the saved session, or to the sign-in page if there is none. */
     private async enter(vault: Vault): Promise<void> {
         this.keep(vault);
+        const left = await leftIn(vault);
+        if (left) {
+            // The page may have closed before this was done.
+            await clearRest(vault, left);
+            this.set({ kind: "ended", left });
+            return;
+        }
         const [who, saved] = await Promise.all([vault.get<Credentials>("session"), vault.get<Saved>("snapshot")]);
         if (who && !(await this.belongs(vault, who))) this.set({ kind: "broken", reason: ELSEWHERE });
         else if (who) await this.start(vault, who, saved);
@@ -256,6 +269,7 @@ export class MatrixSession implements Session {
                 verification: (v) =>
                     this.snapshots === snapshots && this.now.kind === "open" && this.now.verification !== v && open(v),
                 changed: snapshots.changed,
+                ended: () => void this.finish(vault),
             });
             source.connect(this.connection.source);
             await this.connection.start();
@@ -279,6 +293,43 @@ export class MatrixSession implements Session {
         }
         sessionStorage.setItem(RESTARTED, String(Date.now()));
         void this.save().finally(() => location.reload());
+    }
+
+    /**
+     * Deletes the chats after Beeper ended the session, and keeps what the person hasn't sent. That has to be saved
+     * first, so this waits as long as something can't be.
+     */
+    private async finish(vault: Vault): Promise<void> {
+        const saved = await this.saveBeforeReload();
+        const { connection, source } = this;
+        if (this.vault !== vault || !connection || !source) return;
+        try {
+            if (!saved || this.isUnsaved() || this.draftStore?.unsaved) throw new Error("Not saved yet.");
+            const { chats, merged } = source.snapshot();
+            const names = new Map([...chats, ...merged].map((c) => [c.id, c.name]));
+            const left = await setAside(vault, (id) => names.get(id), this.unfinished());
+            this.draftStore?.stop();
+            this.snapshots?.stop();
+            await connection.close();
+            await clearRest(vault, left);
+        } catch {
+            setTimeout(() => void this.finish(vault), FINISH_AGAIN);
+            return;
+        }
+        // Only a fresh page is sure to hold no messages in memory.
+        location.reload();
+    }
+
+    /** Asks for what only the page holds, should Beeper end the session. */
+    atEnd(unfinished: () => Unfinished[]): () => void {
+        this.unfinished = unfinished;
+        return () => (this.unfinished = () => []);
+    }
+
+    /** Opens a file that was left when Beeper ended the session. */
+    leftFile(file: NonNullable<Leftover["file"]>): Promise<Blob> {
+        if (!this.vault) return Promise.reject(new Error("Beepette is still opening. Try again in a moment."));
+        return leftFile(this.vault, file);
     }
 
     /** The drafts from last time. */
@@ -320,13 +371,14 @@ export class MatrixSession implements Session {
     /** Signs out and erases everything that was stored in this browser. */
     async signOut(): Promise<void> {
         const { connection, vault } = this;
+        const over = this.now.kind === "ended";
         // Dropped first, so a late save can't bring chats back.
         this.draftStore?.stop();
         this.draftStore = undefined;
         this.connection = this.vault = undefined;
         this.snapshots?.stop();
         this.snapshots = undefined;
-        const told = (await connection?.signOut()) ?? false;
+        const told = over || ((await connection?.signOut()) ?? false);
         vault?.close();
         await eraseAll();
         localStorage.removeItem("beepette-ui");
