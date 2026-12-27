@@ -326,6 +326,7 @@ test("follows what happens to the messages it shows, without being asked again",
 const care = () => page.getByRole("region", { name: "Search", exact: true });
 const openCare = async () => {
     await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByText("Troubleshooting", { exact: true }).click();
     await expect(care()).toContainText("Space usedAbout");
 };
 const closeSettings = () =>

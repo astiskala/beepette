@@ -13,7 +13,7 @@ const connection = (more: Partial<Known["connection"]>) =>
     check("connection", { connection: { ...fine.connection, ...more } });
 
 describe("connection health", () => {
-    it("finds nothing wrong when all is well, but never vouches for the networks", () => {
+    it("finds nothing wrong when all is well", () => {
         const checks = healthOf(fine);
         expect(checks.map((c) => [c.area, c.condition])).toEqual([
             ["connection", "healthy"],
@@ -21,7 +21,6 @@ describe("connection health", () => {
             ["storage", "healthy"],
             ["search", "healthy"],
             ["outbox", "healthy"],
-            ["networks", "unknown"],
         ]);
         expect(overall(checks)).toBe("healthy");
     });
@@ -82,9 +81,8 @@ describe("connection health", () => {
         });
         const held = { unsent: ["held" as const] };
         expect(check("outbox", held)).toMatchObject({ condition: "healthy", says: "1 message on the way" });
-        expect(check("networks", held)).toEqual(check("networks", {}));
     });
-    it("goes by the worst of all, except for what is never known", () => {
+    it("goes by the worst of all", () => {
         const worst = (more: Partial<Known>) => overall(healthOf({ ...fine, ...more }));
         expect(worst({ unsent: ["failed"], index: undefined })).toBe("attention");
         expect(worst({ connection: { kind: "offline", ended: false, online: true } })).toBe("disconnected");

@@ -1,5 +1,4 @@
 import { About } from "./About.tsx";
-import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { QUICK, TONES, toned } from "../domain/emoji.ts";
 import { DisplaySetting } from "./DisplaySetting.tsx";
@@ -9,10 +8,10 @@ import { LockSetting } from "./LockSetting.tsx";
 import { Modal } from "./Modal.tsx";
 import { Notifications } from "./NotificationSetting.tsx";
 import { Report } from "./Report.tsx";
-import { SearchSetting } from "./SearchSetting.tsx";
 import { SignOut } from "./SignOut.tsx";
 import { Group, Line, Toggle } from "./SettingParts.tsx";
 import { useUi } from "./state.ts";
+import { Troubleshooting } from "./Troubleshooting.tsx";
 import { usePhone, useTouch } from "./touch.ts";
 
 /** The widths offered for the chat list, in pixels. */
@@ -164,18 +163,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
                         <SkinTone />
                         <DoubleClick />
                     </Group>
-                    <SearchSetting />
-                    <Group title="Problems">
-                        <button
-                            type="button"
-                            onClick={() => useUi.getState().set({ dialog: "health" })}
-                            className="flex min-h-11 w-full items-center justify-between gap-4 rounded-xl px-3 text-left text-sm font-medium hover:bg-hover"
-                        >
-                            Connection health
-                            <ChevronRight size={16} className="shrink-0 text-soft" />
-                        </button>
-                    </Group>
                     <LockSetting />
+                    <Troubleshooting />
                     <Report />
                     <About />
                 </div>
