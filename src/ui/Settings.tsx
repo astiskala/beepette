@@ -1,115 +1,17 @@
 import { About } from "./About.tsx";
-import { useId, useState, type ReactNode } from "react";
+import { useId } from "react";
 import { QUICK, TONES, toned } from "../domain/emoji.ts";
 import { MOD } from "./keys.ts";
 import { LIST } from "./layout.ts";
 import { LockSetting } from "./LockSetting.tsx";
 import { Modal } from "./Modal.tsx";
+import { Notifications } from "./NotificationSetting.tsx";
 import { Report } from "./Report.tsx";
 import { SearchSetting } from "./SearchSetting.tsx";
 import { SignOut } from "./SignOut.tsx";
-import { useUi, type Alerts, type UiState } from "./state.ts";
+import { Group, Line, Toggle } from "./SettingParts.tsx";
+import { useUi } from "./state.ts";
 import { usePhone, useTouch } from "./touch.ts";
-
-/** The choices for notifications, in the order they are offered. */
-const ALERTS: [Alerts, string][] = [
-    ["off", "Off"],
-    ["name", "Who wrote"],
-    ["text", "Who wrote and what"],
-];
-
-/** Settings that belong together, one to a line. */
-const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-    <section className="mt-5">
-        <h3 className="mb-1.5 px-1 text-xs font-semibold text-soft">{title}</h3>
-        <div className="divide-y divide-line rounded-xl border border-line">{children}</div>
-    </section>
-);
-
-/** One setting: its name and what it means on the left, and the control on the right. */
-function Line({ label, note, children }: { label: string; note?: string; children: (noteId?: string) => ReactNode }) {
-    const id = useId();
-    return (
-        <div className="px-3 py-2.5 text-sm">
-            <label className="flex min-h-6 items-center justify-between gap-4 font-medium">
-                <span className="min-w-0">{label}</span>
-                {children(note && id)}
-            </label>
-            {note && (
-                <p id={id} className="mt-0.5 pr-14 text-soft">
-                    {note}
-                </p>
-            )}
-        </div>
-    );
-}
-
-/** The settings that are only on or off. */
-type Switch = { [K in keyof UiState]: UiState[K] extends boolean ? K : never }[keyof UiState];
-
-/** A setting that is on or off. */
-function Toggle({ of, label, note }: { of: Switch; label: string; note?: string }) {
-    const on = useUi((s) => s[of]);
-    const set = useUi((s) => s.set);
-    return (
-        <Line label={label} {...(note ? { note } : {})}>
-            {(noteId) => (
-                <input
-                    type="checkbox"
-                    checked={on}
-                    aria-describedby={noteId}
-                    onChange={(e) => set({ [of]: e.target.checked })}
-                    className="switch"
-                />
-            )}
-        </Line>
-    );
-}
-
-const select = "h-8 touch:h-10 min-w-0 max-w-[60%] shrink-0 rounded-lg border border-edge bg-page px-2 font-normal";
-
-/** The choice of what notifications show, which also asks the browser for permission. */
-function Notifications() {
-    const alerts = useUi((s) => s.alerts);
-    const set = useUi((s) => s.set);
-    const [blocked, setBlocked] = useState(false);
-    const choose = async (value: Alerts) => {
-        const allowed =
-            value === "off" || ("Notification" in window && (await Notification.requestPermission()) === "granted");
-        setBlocked(!allowed);
-        if (allowed) set({ alerts: value });
-    };
-    return (
-        <Group title="Notifications">
-            <Line label="Notifications" note="Only while Beepette is open in this browser.">
-                {(noteId) => (
-                    <select
-                        data-first
-                        value={alerts}
-                        aria-describedby={noteId}
-                        onChange={(e) => {
-                            const value = ALERTS.find(([v]) => v === e.target.value)?.[0];
-                            if (value) void choose(value);
-                        }}
-                        className={select}
-                    >
-                        {ALERTS.map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                )}
-            </Line>
-            {blocked && (
-                <p role="alert" className="px-3 py-2.5 text-sm text-danger">
-                    Your browser blocks notifications from this page. Allow them in its site settings, then try again.
-                </p>
-            )}
-            {alerts !== "off" && <Toggle of="requestAlerts" label="Include message requests" />}
-        </Group>
-    );
-}
 
 /** The widths offered for the chat list, in pixels. */
 const WIDTHS: [number, string][] = [
@@ -125,7 +27,7 @@ function ListWidth() {
     return (
         <Line label="Chat list width">
             {() => (
-                <select value={wanted} onChange={(e) => set({ listWidth: Number(e.target.value) })} className={select}>
+                <select value={wanted} onChange={(e) => set({ listWidth: Number(e.target.value) })} className="choice">
                     {!WIDTHS.some(([w]) => w === wanted) && <option value={wanted}>As dragged</option>}
                     {WIDTHS.map(([width, label]) => (
                         <option key={width} value={width}>
@@ -188,7 +90,7 @@ function DoubleClick() {
                     value={chosen}
                     aria-describedby={noteId}
                     onChange={(e) => set({ doubleClick: e.target.value })}
-                    className={select}
+                    className="choice"
                 >
                     <option value="">Off</option>
                     {QUICK.map((k) => (

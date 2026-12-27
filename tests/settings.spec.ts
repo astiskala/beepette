@@ -60,6 +60,43 @@ for (const colorScheme of ["light", "dark"] as const)
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
 
+test("notifications can keep to some networks and messages, also after a reload", async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(Notification, "permission", { get: () => "granted" });
+        Notification.requestPermission = () => Promise.resolve("granted");
+    });
+    await page.reload();
+    const open = () => page.getByRole("button", { name: "Settings", exact: true }).click();
+    await open();
+    await expect(settings(page).getByLabel("Notify about")).toHaveCount(0);
+    await settings(page).getByLabel("Notifications").selectOption("text");
+    await expect(settings(page).getByRole("alert")).toHaveCount(0);
+    await settings(page).getByLabel("Notify about").selectOption("Mentions only");
+    await settings(page).getByLabel("Sound").selectOption("Soft chime");
+    await settings(page).getByText("Networks (all)").focus();
+    await page.keyboard.press("Enter");
+    await settings(page).getByRole("checkbox", { name: "Discord" }).press("Space");
+    await expect(settings(page).getByText("Networks (7 of 8)")).toBeVisible();
+
+    await page.reload();
+    await open();
+    await expect(settings(page).getByLabel("Notify about")).toHaveValue("mentions");
+    await expect(settings(page).getByLabel("Sound")).toHaveValue("chime");
+    await settings(page).getByText("Networks (7 of 8)").click();
+    await expect(settings(page).getByRole("checkbox", { name: "Discord" })).not.toBeChecked();
+    await expect(settings(page).getByRole("checkbox", { name: "Signal" })).toBeChecked();
+});
+
+test("says when the browser has withdrawn its permission to notify", async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem("beepette-ui", JSON.stringify({ alerts: "text" }));
+        Object.defineProperty(Notification, "permission", { get: () => "denied" });
+    });
+    await page.reload();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(settings(page).getByRole("alert")).toContainText("Your browser blocks notifications");
+});
+
 test("Enter starts a new line until the person lets it send, also after a reload", async ({ page }) => {
     await open(page, "studio");
     await box(page).fill("One");

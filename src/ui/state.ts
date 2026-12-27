@@ -5,6 +5,7 @@
 
 import { create } from "zustand";
 import type { Part } from "../domain/activity.ts";
+import type { Wanted } from "../domain/alerts.ts";
 import type { Tone } from "../domain/emoji.ts";
 import type { Filter } from "../domain/filter.ts";
 import type { View } from "../domain/inbox.ts";
@@ -16,6 +17,8 @@ import type { Media, Message, Person, Small } from "../domain/types.ts";
 export type Theme = "system" | "light" | "dark";
 /** What a notification may show: nothing, only who wrote, or the message too. */
 export type Alerts = "off" | "name" | "text";
+/** What a notification sounds like: whatever the device does, notes made by the page, or nothing. */
+export type AlertSound = "device" | "chime" | "none";
 
 /** A file waiting in the composer. */
 export interface Attached {
@@ -113,6 +116,10 @@ export interface UiState {
     autoplay: boolean;
     /** Notifies about message requests too. */
     requestAlerts: boolean;
+    alertsFor: Wanted;
+    /** The networks that never notify in this browser. */
+    silentNetworks: string[];
+    alertSound: AlertSound;
     skinTone: Tone;
     /** The reaction that a double click adds, in plain yellow. Empty if it does nothing. */
     doubleClick: string;
@@ -165,6 +172,9 @@ const kept = [
     "theme",
     "alerts",
     "requestAlerts",
+    "alertsFor",
+    "silentNetworks",
+    "alertSound",
     "listWidth",
     "letterKeys",
     "enterSends",
@@ -225,6 +235,9 @@ export const useUi = create<UiState>()((set) => ({
     autoLoad: true,
     autoplay: true,
     requestAlerts: false,
+    alertsFor: "all",
+    silentNetworks: [],
+    alertSound: "device",
     skinTone: "",
     doubleClick: "",
     replied: {},

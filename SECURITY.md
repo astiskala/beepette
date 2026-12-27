@@ -41,7 +41,7 @@ Matrix does not encrypt reactions, chat names or membership, so Beeper's server 
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Session, chats, search index, drafts, unsent messages and their files, pictures | Encrypted with AES-GCM under a random data key                                 |
 | Encryption library's database                                                   | Encrypted with a key derived from the same data key. Ids of known users aren't |
-| Interface settings, such as theme and list width                                | Not encrypted                                                                  |
+| Interface settings, such as theme, list width and which networks notify         | Not encrypted                                                                  |
 | Received files                                                                  | Kept in memory only, unless you save them                                      |
 
 **Signing out** deletes all of it. **If Beeper ends the session**, for example because you removed the device named Beepette from your account, Beepette deletes the chats, pictures and search index as soon as it learns of it. It keeps what you wrote and hadn't sent, with the names of those chats, and the encryption library's database, until you sign in again. A browser that is closed or offline can't learn of it, so its data stays until Beepette next connects there.
