@@ -11,10 +11,12 @@ import { MessageItems } from "./MessageActions.tsx";
 import { hasItems, reactFast, startReply } from "./messageTools.ts";
 import { Row } from "./Row.tsx";
 import { focusRow, nearest } from "./rowFocus.ts";
+import { Seeking } from "./Seeking.tsx";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
 import { noteSpot } from "./trail.ts";
 import { useMessageTouch } from "./useMessageTouch.ts";
+import { useJump } from "./useJump.ts";
 import { useNow } from "./useNow.ts";
 import { rowId, useTarget } from "./useTarget.ts";
 import { MenuPanel } from "./Panel.tsx";
@@ -109,6 +111,10 @@ export function Timeline({ c }: { c: Convo }) {
     }, [toEnd]);
     useForgetQuote(c, all, gone);
     const target = useTarget(c, { ...timeline, messages }, box, leaveEnd, goToEnd);
+    useJump(
+        c,
+        useMemo(() => ({ ...timeline, messages }), [timeline, messages]),
+    );
     // A search result far back widens the window, with some messages above it.
     const size = Math.max(WINDOW + extra, target.index < 0 ? 0 : messages.length - target.index + 20);
     const shown = useMemo(() => layoutTimeline(messages).slice(-size), [messages, size]);
@@ -282,23 +288,7 @@ export function Timeline({ c }: { c: Convo }) {
                 aria-label={`Messages with ${c.name}`}
                 className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [overflow-anchor:none] [scrollbar-width:thin] sm:px-6"
             >
-                {target.searching && (
-                    <div className="sticky top-3 z-20 flex h-0 justify-center">
-                        <p
-                            role="status"
-                            className="flex h-9 items-center gap-2 rounded-lg border border-line bg-page pr-1 pl-3 text-sm shadow-lg"
-                        >
-                            Going back to that message
-                            <button
-                                type="button"
-                                className="rounded-md px-2 py-1 font-medium hover:bg-hover"
-                                onClick={() => useUi.setState({ target: undefined })}
-                            >
-                                Stop
-                            </button>
-                        </p>
-                    </div>
-                )}
+                <Seeking c={c} message={target.searching} oldest={messages[0]} />
                 <ContextMenu.Root onOpenChange={(open) => open && setMenuFor(pressed.current)}>
                     <ContextMenu.Trigger
                         ref={content}

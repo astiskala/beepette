@@ -46,6 +46,48 @@ export function joinPages(pages: { messages: Message[]; hasOlder: boolean }[]): 
     };
 }
 
+/** A calendar day in the person's time zone, from its first moment until the next day's. */
+export interface Day {
+    from: number;
+    to: number;
+}
+
+/** The day that a date field names, such as "2026-03-01". Nothing if there is no such day. */
+export function dayFrom(field: string): Day | undefined {
+    const start = new Date(`${field}T00:00`);
+    const from = start.getTime();
+    // Counted in days, since some are an hour longer or shorter.
+    const to = start.setDate(start.getDate() + 1);
+    return Number.isNaN(from) ? undefined : { from, to };
+}
+
+/** How a date field names the day of a moment. */
+export function fieldOf(at: number): string {
+    const d = new Date(at);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${String(d.getFullYear()).padStart(4, "0")}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/**
+ * The first message of a day, or else the nearest one: the next after it, or the last there is. Nothing while older
+ * messages could still belong to that day, or if there are no messages at all.
+ */
+export function messageOn(
+    day: Day,
+    messages: Message[],
+    more: boolean,
+): { message: Message; fits: "day" | "after" | "before" | "start" } | undefined {
+    // One that still waits to be sent stands at the end, however old it is.
+    const sent = messages.filter((m) => !m.queuedId);
+    const [first] = sent;
+    if (!first || (more && first.at >= day.from)) return undefined;
+    const that = sent.find((m) => m.at >= day.from && m.at < day.to);
+    if (that) return { message: that, fits: "day" };
+    const next = sent.find((m) => m.at >= day.to);
+    if (next) return { message: next, fits: next === first ? "start" : "after" };
+    return { message: sent.at(-1) ?? first, fits: "before" };
+}
+
 /** A message with what its place in the chat says about how to draw it. */
 export interface TimelineRow {
     message: Message;

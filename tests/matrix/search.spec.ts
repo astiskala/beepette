@@ -98,6 +98,45 @@ test("looks further back when asked, and goes to what it finds", async () => {
     await expect(log().locator("[data-found]")).toBeInViewport();
 });
 
+test("goes to a day, says what stops it, and can be stopped", async () => {
+    await closeSearch();
+    // A page that starts afresh has only the newest messages.
+    await page.reload();
+    await live();
+    await row(world.chats.merged).click();
+    await expect(log().getByText("The otter is back")).toBeVisible();
+    const first = log().getByText("Hello there");
+    await expect(first).toHaveCount(0);
+    const go = async () => {
+        await page.getByRole("button", { name: "More for this chat" }).click();
+        await page.getByRole("menuitem", { name: "Go to a date" }).click();
+        await page.getByRole("button", { name: "Go", exact: true }).click();
+    };
+    const busy = log().getByRole("status").filter({ hasText: "Going back to" });
+
+    proxy.history = "wait";
+    await go();
+    await expect(busy).toBeVisible();
+    await log().getByRole("button", { name: "Stop" }).click();
+    await expect(busy).toHaveCount(0);
+    await expect(log()).toBeFocused();
+    proxy.history = undefined;
+    await expect(log().getByText("The otter is back")).toBeInViewport();
+    await expect(log().locator("[data-found]")).toHaveCount(0);
+
+    proxy.history = "refuse";
+    await go();
+    await expect(page.getByText(/^Couldn't load the messages back to/)).toBeVisible();
+    await expect(log().getByText("The otter is back")).toBeInViewport();
+    proxy.history = undefined;
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+
+    // Everything here was said today, so today starts with the first message of either chat.
+    await expect(log().locator("[data-found]")).toContainText("Hello there");
+    await expect(log().locator("[data-found]")).toBeInViewport();
+    await expect(log().getByText(/^Filler \d+$/)).toHaveText(Array.from({ length: 70 }, (_, i) => `Filler ${i}`));
+});
+
 test("shows people's pictures, and keeps them for the next start", async () => {
     await closeSearch();
     const face = row(world.chats.basic).locator("img[src^='blob:']");

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { Source } from "../source/source.ts";
 import { canChange, open } from "./actions.ts";
 import { bulkActions } from "./bulk.ts";
-import { chatActions } from "./chatActions.ts";
+import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import type { Inbox } from "./data.ts";
 import { pickedOf, startPicking, stopPicking, toggle, usePicking } from "./picking.ts";
 import { useUi } from "./state.ts";
@@ -37,6 +37,7 @@ export const SHORTCUTS: { keys: string[]; label: string; changes?: true }[] = [
     { keys: ["Mod", "B"], label: "Bold. I is italic and E is code", changes: true },
     { keys: ["Mod", "Shift", "N"], label: "Change where a merged chat sends", changes: true },
     { keys: ["Mod", ","], label: "Settings" },
+    { keys: ["G"], label: "Go to a date in the open chat" },
     { keys: ["D"], label: "Show or hide details" },
     { keys: ["?"], label: "Show shortcuts" },
 ];
@@ -96,6 +97,7 @@ function onLetter(key: string, source: Source, inbox: Inbox, order: Conversation
         j: () => go(order[row && i >= 0 ? i : i + 1]),
         k: () => go(order[i < 0 ? 0 : i - 1]),
         d: c && (() => ui.set({ details: !ui.details })),
+        g: c && DATE_ACTION.run,
         r: focusComposer,
         x: canChange(source) && order.length ? () => (focused ? toggle(focused) : startPicking()) : undefined,
         ...(c && canChange(source)

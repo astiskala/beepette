@@ -25,6 +25,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.
 - **Several at once:** select chats to archive, mute or mark them as read together, or to move them to low priority.
 - **Search:** full-text search of the messages this browser has read.
+- **Go to a date:** press `G` in a chat, or use its menu, to read the messages of any day that Beeper still has.
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
 - **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
 - **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.

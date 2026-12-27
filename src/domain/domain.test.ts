@@ -12,7 +12,7 @@ import {
     type View,
 } from "./inbox.ts";
 import { resolveRoute, type RouteInput } from "./route.ts";
-import { firstNew, joinPages, layoutTimeline, withoutDeleted } from "./timeline.ts";
+import { dayFrom, fieldOf, firstNew, joinPages, layoutTimeline, messageOn, withoutDeleted } from "./timeline.ts";
 import type { Chat, Message } from "./types.ts";
 
 const dir: Directory = {
@@ -394,6 +394,39 @@ describe("timeline", () => {
         const only = { hasOlder: true, messages: [msg("q", "x", 500, { queuedId: "q" })] };
         expect(joinPages([only, y])).toMatchObject({ next: [0], blank: true });
         expect(joinPages([only, y]).messages.map((m) => m.id)).toEqual(["0", "3", "q"]);
+    });
+    it("knows the day a date field names", () => {
+        const day = dayFrom("2026-02-28");
+        expect(new Date(day?.from ?? 0)).toEqual(new Date(2026, 1, 28));
+        expect(new Date(day?.to ?? 0)).toEqual(new Date(2026, 2, 1));
+        expect(fieldOf(day?.from ?? 0)).toBe("2026-02-28");
+        for (const field of ["", "soon", "2026-13-01"]) expect(dayFrom(field)).toBeUndefined();
+    });
+    it("finds the first message of a day, or the nearest one", () => {
+        const day = { from: 100, to: 200 };
+        const on = (ats: number[], more = false) => {
+            const found = messageOn(
+                day,
+                ats.map((at) => msg(String(at), "x", at)),
+                more,
+            );
+            return found && [found.message.at, found.fits];
+        };
+        expect(on([50, 100, 199, 250])).toEqual([100, "day"]);
+        expect(on([50, 99, 200, 250])).toEqual([200, "after"]);
+        expect(on([200, 250])).toEqual([200, "start"]);
+        expect(on([50, 60])).toEqual([60, "before"]);
+        expect(on([])).toBeUndefined();
+        // Older ones could still be from that day, until one from before it is there.
+        expect(on([120, 250], true)).toBeUndefined();
+        expect(on([250], true)).toBeUndefined();
+        expect(on([99, 120], true)).toEqual([120, "day"]);
+    });
+    it("doesn't take a message that never left for the start of the past", () => {
+        const waiting = msg("q", "x", 10, { queuedId: "q" });
+        const day = { from: 100, to: 200 };
+        expect(messageOn(day, [waiting, msg("1", "x", 150)], true)).toBeUndefined();
+        expect(messageOn(day, [msg("1", "x", 50), waiting], false)?.message.id).toBe("1");
     });
     it("breaks a run when the network changes", () => {
         const rows = layoutTimeline([msg("1", "x", 1), msg("2", "x", 2), msg("3", "y", 3)]);

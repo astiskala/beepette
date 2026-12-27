@@ -30,6 +30,8 @@ export interface Proxy {
     held: Set<string>;
     /** Chats that can't be archived or marked as read until they are taken off. */
     refused: Set<string>;
+    /** What becomes of requests for older messages while it is set. Those that wait go on once it is taken off. */
+    history: "wait" | "refuse" | undefined;
     /** How many of the next uploads get cut off. */
     failUploads: number;
     /** Every message request the app made, in order. */
@@ -45,6 +47,8 @@ export interface Proxy {
 const INBOX = /^\/_matrix\/client\/unstable\/com\.beeper\.inbox\/user\/([^/]+)\/rooms\/([^/]+)\/inbox_state$/;
 /** A request that sends a message: its chat, its type and its id. */
 const SEND = /\/rooms\/([^/]+)\/send\/([^/]+)\/([^/?]+)/;
+/** A request for older messages. */
+const HISTORY = /\/rooms\/[^/]+\/messages\?/;
 const CORS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, DELETE, OPTIONS",
@@ -67,6 +71,7 @@ export function startProxy(target: string, port: number): Proxy {
         faults: [],
         failUploads: 0,
         deaf: false,
+        history: undefined,
         held: new Set(),
         refused: new Set(),
         lost: new Set(),
@@ -128,7 +133,7 @@ export function startProxy(target: string, port: number): Proxy {
             const what = `${method} ${url.replace(/\?.*/, "").replace(/%[24][^/]*|[!@$][^/]+/g, "…")}`;
             proxy.writes.set(what, (proxy.writes.get(what) ?? 0) + 1);
         }
-        return undefined;
+        return proxy.history === "refuse" && HISTORY.test(url) ? "refuse" : undefined;
     }
 
     /** Answers one request of the app, or does to it what the test asked for. */
@@ -168,7 +173,11 @@ export function startProxy(target: string, port: number): Proxy {
     /** Waits while this request is held back. */
     async function release(url: string): Promise<void> {
         const target = decodeURIComponent(SEND.exec(url)?.[1] ?? "");
-        while (proxy.held.has(target) || (proxy.deaf && url.includes("/sync?")))
+        while (
+            proxy.held.has(target) ||
+            (proxy.deaf && url.includes("/sync?")) ||
+            (proxy.history === "wait" && HISTORY.test(url))
+        )
             await new Promise((r) => setTimeout(r, 50));
     }
 
