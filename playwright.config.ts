@@ -61,6 +61,8 @@ export default defineConfig({
     use: {
         baseURL: DEMO,
         timezoneId,
+        // What every open tab showed when a test failed on GitHub, where nobody can look.
+        screenshot: process.env.CI ? "only-on-failure" : "off",
         viewport: { width: 1280, height: 800 },
     },
     projects,
