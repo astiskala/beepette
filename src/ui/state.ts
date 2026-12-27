@@ -93,6 +93,8 @@ export interface UiState {
     /** Chats to archive once a reply has arrived, with the messages that were there before it. */
     replied: Record<string, string[]>;
     drafts: Record<string, string>;
+    /** When each draft was last changed. Missing for one that an earlier version saved. */
+    draftedAt: Record<string, number>;
     /** People picked while writing each draft. */
     people: Record<string, Person[]>;
     replies: Record<string, Message>;
@@ -198,6 +200,7 @@ export const useUi = create<UiState>()((set) => ({
     doubleClick: "",
     replied: {},
     drafts: {},
+    draftedAt: {},
     people: {},
     replies: {},
     edits: {},

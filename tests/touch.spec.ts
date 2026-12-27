@@ -149,6 +149,23 @@ test("the installed app fills the screen of a phone", async ({ page }) => {
     expect({ ...other, display: "standalone" }).toEqual(manifest);
 });
 
+test("a draft in the list of drafts is discarded with a tap, and a swipe does nothing there", async ({ page }) => {
+    await chat(page, "Studio move").tap();
+    await page.getByRole("textbox", { name: /^Message / }).fill("Half a thought");
+    await back(page);
+    await page.getByRole("button", { name: /^Filter chats/ }).tap();
+    await page.getByRole("menuitemradio", { name: "Drafts", exact: true }).tap();
+    await expect(menu(page)).toHaveCount(0);
+    await pull(chat(page, "Studio move"), { x: -120 });
+    await expect(chat(page, "Studio move")).toContainText("Half a thought");
+    await hold(chat(page, "Studio move"), menu(page));
+    await back(page);
+    await expect(menu(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Discard the draft to Studio move" }).tap();
+    await expect(chat(page, "Studio move")).toHaveCount(0);
+    await expect(conversation(page)).toHaveCount(0);
+});
+
 test("a reload with a chat open leaves no dead step Back", async ({ page }) => {
     await chat(page, "Studio move").tap();
     await expect.poll(() => steps(page)).toBe(1);

@@ -7,12 +7,15 @@ import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { chatActions } from "./chatActions.ts";
 import { useInbox, useList, useSnapshot, useSource } from "./data.ts";
+import { Divider } from "./Divider.tsx";
+import { useDraftText } from "./draftList.ts";
+import { DiscardDraft, DraftRow, DraftsHead } from "./DraftRows.tsx";
 import { dueTime, listTime, reminderText } from "./format.ts";
 import { MOD } from "./keys.ts";
 import { FilterMenu } from "./FilterMenu.tsx";
 import { filterName } from "./filters.ts";
 import { ComingRows, FirstLoad } from "./FirstLoad.tsx";
-import { LIST, useLayout } from "./layout.ts";
+import { useLayout } from "./layout.ts";
 import { Outbox } from "./Outbox.tsx";
 import { useUi } from "./state.ts";
 import { SwipeWays } from "./ChatSwipe.tsx";
@@ -33,6 +36,8 @@ const EMPTY: Record<View, [string, string]> = {
 };
 /** The height of a row in pixels. */
 const ROW = 60;
+/** The height of a row that also says where its draft goes. */
+const DRAFT_ROW = 78;
 
 /** The menu that opens on a chat in the list with a right click or a long press. */
 function RowMenu({ c, order, children }: { c: Conversation; order: Conversation[]; children: ReactElement }) {
@@ -95,7 +100,7 @@ function Marks({ c }: { c: Conversation }) {
 function Row({ c, order }: { c: Conversation; order: Conversation[] }) {
     const source = useSource();
     const active = useUi((s) => s.selected === c.id);
-    const draft = useUi((s) => s.drafts[c.id]?.trim());
+    const draft = useDraftText(c.id);
     const blocked = c.chats.every((x) => x.route.state !== "clear");
     return (
         <RowMenu c={c} order={order}>
@@ -205,30 +210,6 @@ function Nothing() {
     );
 }
 
-/** The line between the list and the chat, which can be dragged or moved with the arrow keys. */
-function Divider() {
-    const set = useUi((s) => s.set);
-    const { list, most } = useLayout();
-    const clamp = (w: number) => set({ listWidth: Math.min(most, Math.max(LIST.min, w)) });
-    return (
-        <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Chat list width"
-            aria-valuenow={list}
-            aria-valuemin={LIST.min}
-            aria-valuemax={most}
-            tabIndex={0}
-            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-            onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && clamp(e.clientX - 56)}
-            onKeyDown={(e) =>
-                e.key === "ArrowLeft" ? clamp(list - LIST.step) : e.key === "ArrowRight" && clamp(list + LIST.step)
-            }
-            className="absolute inset-y-0 right-0 z-10 hidden w-px cursor-col-resize bg-line after:absolute after:inset-y-0 after:-inset-x-1 hover:bg-accent md:block"
-        />
-    );
-}
-
 /** The list of chats, with the pinned ones first. */
 export function ChatList() {
     const { pinned, rest } = useList();
@@ -240,20 +221,30 @@ export function ChatList() {
     const switcher = useRef<HTMLButtonElement>(null);
     const [margin, setMargin] = useState(0);
     const order = [...pinned, ...rest];
+    const drafts = filter.what === "drafts";
+    const height = drafts ? DRAFT_ROW : ROW;
     const { swipes, handlers } = useChatSwipe(order);
     // eslint-disable-next-line react-hooks/incompatible-library -- this component is not memoised by the compiler
     const rows = useVirtualizer({
         count: rest.length,
         getScrollElement: () => scroller.current,
-        estimateSize: () => ROW,
+        estimateSize: () => height,
         overscan: 8,
         scrollMargin: margin,
         getItemKey: (i) => rest[i]?.id ?? i,
     });
 
-    // A longer name can take a second line.
-    const pinNames = pinned.map((c) => c.name).join("\n");
-    useLayoutEffect(() => setMargin(pins.current?.offsetHeight ?? 0), [pinNames, list]);
+    // What is above the rows can grow, as a longer name takes a second line.
+    useLayoutEffect(() => {
+        const el = pins.current;
+        if (!el) return;
+        const measure = () => setMargin(el.offsetHeight);
+        measure();
+        const watch = new ResizeObserver(measure);
+        watch.observe(el);
+        return () => watch.disconnect();
+    }, [view]);
+    useLayoutEffect(() => rows.measure(), [height, rows]);
     // Braces matter: newer browsers return a promise here, which React would treat as a clean-up function.
     useEffect(() => {
         scroller.current?.scrollTo(0, 0);
@@ -319,6 +310,7 @@ export function ChatList() {
                     className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 [scrollbar-width:thin]"
                 >
                     <div ref={pins}>
+                        {drafts && <DraftsHead order={order} />}
                         {pinned.length > 0 && (
                             <div
                                 role="group"
@@ -353,12 +345,21 @@ export function ChatList() {
                                         aria-setsize={rest.length}
                                         aria-posinset={v.index + 1}
                                         className="absolute inset-x-0 top-0"
-                                        style={{ height: ROW, transform: `translateY(${v.start - margin}px)` }}
+                                        style={{ height, transform: `translateY(${v.start - margin}px)` }}
                                     >
-                                        <div className="swipes [--moving:var(--panel)]" data-swipes={c.id}>
-                                            {swipes && <SwipeWays c={c} />}
-                                            <Row c={c} order={order} />
-                                        </div>
+                                        {drafts ? (
+                                            <>
+                                                <RowMenu c={c} order={order}>
+                                                    <DraftRow c={c} pressed={pressed} />
+                                                </RowMenu>
+                                                <DiscardDraft c={c} order={order} />
+                                            </>
+                                        ) : (
+                                            <div className="swipes [--moving:var(--panel)]" data-swipes={c.id}>
+                                                {swipes && <SwipeWays c={c} />}
+                                                <Row c={c} order={order} />
+                                            </div>
+                                        )}
                                     </li>
                                 )
                             );

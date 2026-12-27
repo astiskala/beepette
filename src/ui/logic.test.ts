@@ -161,7 +161,7 @@ describe("changing a chat", () => {
     });
 });
 
-const none = { drafts: {}, people: {}, replies: {}, routes: {}, held: {}, preferred: {} };
+const none = { drafts: {}, draftedAt: {}, people: {}, replies: {}, routes: {}, held: {}, preferred: {} };
 
 describe("what stays on this device in plain text", () => {
     it("is only harmless preferences, never which chats someone writes to", async () => {
@@ -491,7 +491,7 @@ describe("keeping drafts", () => {
         expect(saveDrafts).not.toHaveBeenCalled();
         expect(ui().toast).toBeDefined();
         await vi.advanceTimersByTimeAsync(2000);
-        expect(saveDrafts).toHaveBeenCalledWith({ a: { text: "old" }, b: { text: "new" } });
+        expect(saveDrafts).toHaveBeenCalledWith({ a: { text: "old" }, b: { text: "new", at: ui().draftedAt.b } });
         expect(ui().toast).toBeUndefined();
         stop();
     });

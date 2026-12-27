@@ -106,7 +106,7 @@ Beeper's server can't search encrypted messages, so a worker keeps an encrypted 
 - Signing out first stops everything that could still write, then tells the server and erases the databases.
 - A saved account is bound to the homeserver it signed in to, so its token never goes to another one.
 
-Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github.com/matrix-org/matrix-spec-proposals/pull/4483)) with a key that only the recovery key opens, and Beepette doesn't keep that.
+Discarding a draft never changes which network the person picked for a merged chat. Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github.com/matrix-org/matrix-spec-proposals/pull/4483)) with a key that only the recovery key opens, and Beepette doesn't keep that.
 
 ## Files
 
