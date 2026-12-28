@@ -1,25 +1,21 @@
 import { useState } from "react";
-import { SearchSetting } from "./SearchSetting.tsx";
-import { Fold, Way } from "./SettingParts.tsx";
+import { Health } from "./Health.tsx";
+import { Fold } from "./SettingParts.tsx";
 import { useUi } from "./state.ts";
 
 /**
  * The part of the settings that helps when something is wrong. It starts closed, because nothing in it is a choice, and
- * open for someone who was sent to the search index. What the index holds is only counted while it is open.
+ * open for someone who was sent here. How everything is doing is only looked up while it is open.
  */
 export function Troubleshooting() {
-    const [open, setOpen] = useState(useUi.getState().settingsAt === "search");
+    const wanted = useUi((s) => s.settingsAt === "troubleshooting");
+    const [open, setOpen] = useState(wanted);
     return (
-        <details className="mt-5" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <Fold>Troubleshooting</Fold>
-            {open && (
-                <>
-                    <div className="mt-1 rounded-xl border border-line">
-                        <Way label="Connection health" onClick={() => useUi.getState().set({ dialog: "health" })} />
-                    </div>
-                    <SearchSetting />
-                </>
-            )}
-        </details>
+        <section data-section="Troubleshooting" tabIndex={-1} aria-label="Troubleshooting" className="mt-5">
+            <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+                <Fold first={wanted}>Troubleshooting</Fold>
+                {open && <Health />}
+            </details>
+        </section>
     );
 }

@@ -103,7 +103,7 @@ test("a chat's own menu does what the row's menu does, and letters show only whi
     await expect(row(page, "studio").getByLabel("Muted")).toBeVisible();
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Show shortcuts" }).click();
-    await expect(page.getByText("Next chat")).toHaveCount(0);
+    await expect(page.getByText("Next chat", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Single-letter shortcuts are off in the settings.")).toBeVisible();
     // Nor is there a title above nothing.
     const help = page.getByRole("dialog", { name: "Shortcuts" });

@@ -70,7 +70,6 @@ test("the theme and the width of the chat list are display settings too", async 
     const width = page.getByRole("separator", { name: "Chat list width" });
     await choose(page, { Theme: "Dark", "Chat list width": "Wide" });
     expect(await theme()).toBe("dark");
-    await expect(page.getByRole("button", { name: "Theme: dark" })).toBeVisible();
     await expect(width).toHaveAttribute("aria-valuenow", "400");
     await openSettings(page);
     await settings(page).getByRole("button", { name: "Reset display settings" }).click();
@@ -81,8 +80,7 @@ test("the theme and the width of the chat list are display settings too", async 
 });
 
 test("settings are on the page before anything is drawn", async ({ page }) => {
-    await choose(page, { "Message text size": "Large", Contrast: "Higher", Motion: "Reduced" });
-    await page.getByRole("button", { name: /theme/i }).click();
+    await choose(page, { "Message text size": "Large", Contrast: "Higher", Motion: "Reduced", Theme: "Light" });
     const now = await page.evaluate(() => JSON.stringify(document.documentElement.dataset));
     const wanted = JSON.parse(now) as Record<string, string>;
     expect(wanted).toMatchObject({ size: "large", contrast: "more", motion: "less" });

@@ -178,6 +178,7 @@ export function bulkActions(source: Source, picked: Conversation[]): BulkAction[
             id: "low",
             icon: ArrowDownToLine,
             label: low.on ? "Low priority" : "Not low priority",
+            key: "L",
             run: low.run,
         },
     ];

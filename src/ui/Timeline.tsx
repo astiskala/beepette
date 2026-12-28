@@ -8,6 +8,7 @@ import { markRead } from "./actions.ts";
 import { useSnapshot, useSource, useTimeline } from "./data.ts";
 import { startReply } from "./messageTools.ts";
 import { Rows } from "./Rows.tsx";
+import { canForward } from "./forwarding.ts";
 import { focusRow, messageAt, moveFocus, nearest } from "./rowFocus.ts";
 import { Seeking } from "./Seeking.tsx";
 import { useUi } from "./state.ts";
@@ -209,15 +210,33 @@ export function Timeline({ c }: { c: Convo }) {
     const at = (el: EventTarget | null) => messageAt(shown, el);
     const can = useAllowed(c);
 
-    /** Up and down move between messages. R replies to the one with the focus, and T opens its thread or starts one. */
+    /** What the keys do to the message that has the focus. */
+    const keysOf = (row: HTMLElement, m: Message): Record<string, (() => void) | false> => {
+        const { reply, react, remove, thread } = can(m);
+        const forward = changes === "on" && canForward(m);
+        const leads = m.thread !== undefined || threads.has(rowId(m));
+        const ask = remove && (() => useUi.setState({ removing: m }));
+        const letters = useUi.getState().letterKeys && {
+            // Not F alone, which shows the unread chats: a message also has the focus after going to it from a list.
+            "shift+f": () => forward && useUi.setState({ forwarding: m }),
+            r: reply && (() => startReply(c.id, m)),
+            t: leads ? () => openThread(m) : thread && (() => replyInThread(m)),
+            "+": react && (() => row.querySelector<HTMLElement>("[data-react]")?.click()),
+        };
+        // A Mac's Delete key is what others call Backspace.
+        return { Delete: ask, Backspace: ask, ...letters };
+    };
+
+    /** Up and down move between messages. The other keys are for the one with the focus. */
     const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
         const row = e.target instanceof HTMLElement && e.target.matches("[data-msg]") ? e.target : undefined;
         if (!box.current || (e.target !== box.current && !row)) return;
         const m = at(row ?? null);
-        const letter = !e.metaKey && !e.ctrlKey && !e.altKey && useUi.getState().letterKeys;
-        if (letter && e.key === "r" && m && can(m).reply) startReply(c.id, m);
-        else if (letter && e.key === "t" && m && (m.thread !== undefined || threads.has(rowId(m)))) openThread(m);
-        else if (letter && e.key === "t" && m && can(m).thread) replyInThread(m);
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const isLetter = /^[a-z]$/i.test(e.key);
+        const key = isLetter ? (e.shiftKey ? "shift+" : "") + e.key.toLowerCase() : e.key;
+        const run = row && m && keysOf(row, m)[key];
+        if (run) run();
         else if (!moveFocus(box.current, row ?? box.current, e.key)) return;
         e.preventDefault();
     };

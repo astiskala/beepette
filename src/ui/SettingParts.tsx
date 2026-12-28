@@ -6,15 +6,24 @@ import { useUi, type UiState } from "./state.ts";
 
 /** Settings that belong together, one to a line. */
 export const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-    <section className="mt-5">
+    <section data-section={title} tabIndex={-1} className="mt-5">
         <h3 className="mb-1.5 px-1 text-xs font-semibold text-soft">{title}</h3>
         <div className="divide-y divide-line rounded-xl border border-line">{children}</div>
     </section>
 );
 
 /** The line that opens and closes what is folded away, with an arrow that says whether it is open. */
-export const Fold = ({ className = "", children }: { className?: string; children: ReactNode }) => (
-    <summary className={`fold ${className}`}>
+export const Fold = ({
+    className = "",
+    first = false,
+    children,
+}: {
+    className?: string;
+    /** It gets the focus when the settings open. */
+    first?: boolean;
+    children: ReactNode;
+}) => (
+    <summary data-first={first || undefined} className={`fold ${className}`}>
         <ChevronRight size={15} aria-hidden />
         {children}
     </summary>

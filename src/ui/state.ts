@@ -97,9 +97,9 @@ export interface UiState {
     /** Lists all threads there, and not only those the person has something to do with. */
     everyThread: boolean;
     details: boolean;
-    dialog: "palette" | "help" | "settings" | "search" | "date" | "health" | "verify" | undefined;
+    dialog: "palette" | "help" | "settings" | "search" | "date" | "verify" | undefined;
     /** The part of the settings to open them at. */
-    settingsAt: "search" | undefined;
+    settingsAt: "troubleshooting" | undefined;
     /** What the message search opens with. */
     search: Search;
     /** The search that led to the open chat, to go back to. Kept in memory only. */

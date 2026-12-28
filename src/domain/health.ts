@@ -21,7 +21,7 @@ export type Condition = "healthy" | "connecting" | "syncing" | "degraded" | "dis
 export type Area = "connection" | "encryption" | "storage" | "search" | "outbox";
 
 /** What the person can do about it. None of these sends, deletes or resets anything by itself. */
-export type Remedy = "reload" | "verify" | "outbox" | "index";
+export type Remedy = "reload" | "verify" | "outbox";
 
 /** How one area is doing, and what there is to know or do about it. */
 export interface Check {
@@ -138,14 +138,12 @@ function searchOf(index: Known["index"]): Omit<Check, "area"> {
             condition: "degraded",
             says: "A rebuild was interrupted",
             note: "Until it is done, search and Activity may miss messages.",
-            remedy: "index",
         };
     if (index.cleared)
         return {
             condition: "degraded",
             says: "The index was cleared",
             note: "Search and Activity stay empty until you rebuild it.",
-            remedy: "index",
         };
     return { condition: "healthy", says: "Ready" };
 }

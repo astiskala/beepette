@@ -20,10 +20,10 @@ import { ConversationFace } from "./bits.tsx";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import { placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { MOD } from "./keys.ts";
+import { showTroubleshooting, undoLast } from "./notice.ts";
 import { useLayout } from "./layout.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
 import { GroupDialogs } from "./GroupDialogs.tsx";
-import { Health } from "./Health.tsx";
 import { Help } from "./Help.tsx";
 import { VerifyDialog } from "./VerifyDialog.tsx";
 import { MergeDialog } from "./MergeDialog.tsx";
@@ -141,7 +141,7 @@ function Palette() {
                 keys: [MOD, ","],
                 run: () => set({ dialog: "settings" }),
             },
-            { id: "health", icon: icon(HeartPulse), label: "Connection health", run: () => set({ dialog: "health" }) },
+            { id: "troubleshooting", icon: icon(HeartPulse), label: "Troubleshooting", run: showTroubleshooting },
             {
                 id: "help",
                 icon: icon(Keyboard),
@@ -155,7 +155,7 @@ function Palette() {
             id: "search",
             icon: icon(MessagesSquare),
             label: words ? `Search messages for “${words}”` : "Search messages",
-            keys: [MOD, "Shift", "F"],
+            keys: letterKeys ? ["/"] : [],
             run: searchAll,
         };
         const q = words.toLocaleLowerCase();
@@ -285,7 +285,7 @@ function Palette() {
 
 /** A short message at the bottom, often with a way to undo. It stays while someone points at it. */
 function Toast() {
-    const { toast, selected, set } = useUi();
+    const { toast, selected, letterKeys, set } = useUi();
     const { list } = useLayout();
     const picks = usePicking((s) => !!s.ids || !!s.busy);
     const [held, setHeld] = useState(false);
@@ -323,8 +323,10 @@ function Toast() {
                         <button
                             type="button"
                             className="shrink-0 rounded-md px-2 py-1 font-semibold underline underline-offset-2"
+                            title={toast.undo && letterKeys ? "Undo (Z)" : undefined}
                             onClick={() => {
-                                // Before the action, which may have something to say itself.
+                                setHeld(false);
+                                if (undoLast()) return;
                                 dismiss();
                                 act();
                             }}
@@ -357,7 +359,6 @@ export function Overlays() {
             {dialog === "help" && <Help onClose={close} />}
             {dialog === "search" && <SearchMessages onClose={close} />}
             {dialog === "settings" && <Settings onClose={close} />}
-            {dialog === "health" && <Health onClose={close} />}
             {dialog === "verify" && <VerifyDialog onClose={close} />}
             <MergeDialog />
             <ForwardDialog />

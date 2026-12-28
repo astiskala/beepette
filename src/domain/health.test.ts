@@ -65,9 +65,8 @@ describe("connection health", () => {
         expect(check("search", { index: undefined })).toMatchObject({ condition: "unknown" });
         expect(check("search", { index: { ...index, cleared: true } })).toMatchObject({
             condition: "degraded",
-            remedy: "index",
         });
-        expect(check("search", { index: { ...index, unfinished: true } })).toMatchObject({ remedy: "index" });
+        expect(check("search", { index: { ...index, unfinished: true } })).toMatchObject({ condition: "degraded" });
         expect(check("search", { index: { ...index, progress: { done: 1, total: 3 } } })).toMatchObject({
             condition: "syncing",
             says: "Reading messages: 1 of 3 chats",

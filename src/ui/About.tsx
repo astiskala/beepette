@@ -1,7 +1,5 @@
 /** @file Links to the project and its contact addresses, and what this build is. */
 
-import { Fold } from "./SettingParts.tsx";
-
 declare const __PROJECT__: { version: string; repository: string; sha: string | null };
 const { version, repository, sha } = __PROJECT__;
 
@@ -61,18 +59,15 @@ export function ProjectLinks() {
 /** The version of this build, with its exact revision if it has one, and where the source and licence are. */
 export function About() {
     return (
-        <details className="mt-1 text-sm">
-            <Fold>About</Fold>
-            <p className="text-soft">
-                Beepette is an independent, unofficial client. It is not made or endorsed by Beeper.
-            </p>
-            <div className="text-soft">
+        <footer className="mt-5 border-t border-line px-1 pt-3 text-sm text-soft">
+            <p>Beepette is an independent, unofficial client. It is not made or endorsed by Beeper.</p>
+            <div>
                 Beepette {version} {sha && <ProjectLink path={"/commit/" + sha} label={"Commit " + sha.slice(0, 8)} />}
             </div>
             <div className="flex flex-wrap gap-x-4 text-accent">
                 <ProjectLink label="View source on GitHub" mark />
                 <ProjectLink path="/blob/main/LICENSE" label="Licence" />
             </div>
-        </details>
+        </footer>
     );
 }

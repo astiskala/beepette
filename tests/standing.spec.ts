@@ -95,8 +95,8 @@ test("explains a message that can't be read, and one that arrived only when aske
     await page.locator('[data-chat="ingrid"]').click();
     await about(page, "Can't be read yet");
     await expect(info(page)).toContainText("The key for this message hasn't reached this browser yet.");
-    await info(page).getByRole("button", { name: "Connection health" }).click();
-    await expect(page.getByRole("dialog", { name: "Connection health" })).toBeVisible();
+    await info(page).getByRole("button", { name: "Troubleshooting" }).click();
+    await expect(page.getByRole("region", { name: "Troubleshooting" })).toBeVisible();
     await page.keyboard.press("Escape");
 
     const arrived = "Not yet, I'll chase on Monday";

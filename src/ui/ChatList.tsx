@@ -9,6 +9,7 @@ import { useInbox, useList, useSnapshot } from "./data.ts";
 import { DraftsHead } from "./DraftRows.tsx";
 import { Divider } from "./Divider.tsx";
 import { MOD } from "./keys.ts";
+import { showTroubleshooting } from "./notice.ts";
 import { FilterMenu } from "./FilterMenu.tsx";
 import { filterName } from "./filters.ts";
 import { ComingRows, FirstLoad } from "./FirstLoad.tsx";
@@ -182,7 +183,7 @@ export function ChatList() {
             if (picked.size < order.length) toggleAll(order);
             return;
         }
-        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        if (e.altKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
         const id = (e.target as HTMLElement).closest<HTMLElement>("[data-chat]")?.dataset.chat;
         const next = order[order.findIndex((c) => c.id === id) + (e.key === "ArrowDown" ? 1 : -1)];
         if (!next) return;
@@ -300,9 +301,9 @@ export function ChatList() {
                 />{" "}
                 <button
                     type="button"
-                    title="Connection health"
+                    title="Troubleshooting"
                     className="min-w-0 rounded text-left hover:underline touch:-my-1.5 touch:min-h-9 touch:flex-1"
-                    onClick={() => set({ dialog: "health" })}
+                    onClick={showTroubleshooting}
                 >
                     {status.text}
                 </button>

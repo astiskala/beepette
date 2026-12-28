@@ -67,6 +67,9 @@ function useDraft(c: Convo, id: string, thread: Draft["thread"], recording: bool
     };
 }
 
+/** What goes around the chosen words for each key that formats, together with Ctrl or Cmd. */
+const MARKS: Record<string, string> = { b: "**", i: "*", e: "`", "shift+x": "~~" };
+
 /** Whether a key press sends. Shift always starts a new line, and Ctrl or Cmd always sends. */
 const isSend = (e: KeyboardEvent, enterSends: boolean): boolean =>
     e.key === "Enter" && !e.shiftKey && (enterSends || e.metaKey || e.ctrlKey);
@@ -128,7 +131,7 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
     const isEmpty = !recording && !text && !attached.length;
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.nativeEvent.isComposing) return;
-        const mark = (e.metaKey || e.ctrlKey) && !e.shiftKey && { b: "**", i: "*", e: "`" }[e.key];
+        const mark = (e.metaKey || e.ctrlKey) && MARKS[(e.shiftKey ? "shift+" : "") + e.key.toLowerCase()];
         if (isSend(e, enterSends)) {
             e.preventDefault();
             send();
@@ -139,7 +142,7 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
             else if (reply) clearReply();
             else e.currentTarget.blur();
             e.stopPropagation();
-        } else if (e.key === "ArrowUp" && !thread && isEmpty) {
+        } else if (e.key === "ArrowUp" && !e.altKey && !thread && isEmpty) {
             const last = lastEditable(source, c);
             if (!last) return;
             e.preventDefault();

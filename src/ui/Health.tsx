@@ -1,12 +1,11 @@
 import { CircleCheck, CircleHelp, CloudOff, Ellipsis, RefreshCw, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useContext } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { overall, type Area, type Check, type Condition, type Remedy } from "../domain/health.ts";
 import { STANDINGS } from "../domain/standing.ts";
 import type { Stage } from "../domain/unsent.ts";
 import { useSnapshot } from "./data.ts";
-import { dateName, exact, fileSize } from "./format.ts";
-import { DialogHead, Modal } from "./Modal.tsx";
-import { Report } from "./Report.tsx";
+import { exact, fileSize } from "./format.ts";
+import { SearchSetting } from "./SearchSetting.tsx";
 import { Fold } from "./SettingParts.tsx";
 import { SessionContext } from "./session.ts";
 import { useUi } from "./state.ts";
@@ -60,10 +59,7 @@ function factsOf(area: Area, { status, online, space, index }: Known, stages: St
                     : [["Most this browser allows", `About ${fileSize(space.quota)}`] as [string, string]]),
             ];
         case "search":
-            return [
-                ...(index ? [["Messages search can find", whole.format(index.count)] as [string, string]] : []),
-                ...(index?.since === undefined ? [] : [["Oldest one", dateName(index.since)] as [string, string]]),
-            ];
+            return [];
         case "outbox":
             return STAGES.flatMap((s): [string, string][] => {
                 const n = stages.filter((x) => x === s).length;
@@ -87,9 +83,32 @@ function useRemedies(): Partial<Record<Remedy, { label: string; run: () => void 
                     ...{ network: undefined, label: undefined, selected: undefined },
                 }),
         },
-        index: { label: "Manage the search index", run: () => set({ dialog: "settings", settingsAt: "search" }) },
     };
 }
+
+/** What can be unfolded below an area. It is only there while it is open, because counting takes work. */
+function Details({ needed, children }: { needed: boolean; children: ReactNode }) {
+    const [chosen, setChosen] = useState<boolean>();
+    const open = chosen ?? needed;
+    return (
+        <details className="mt-1" open={open} onToggle={(e) => setChosen(e.currentTarget.open)}>
+            <Fold className="min-h-7! font-normal! text-soft touch:min-h-10!">Details</Fold>
+            {open && <div className="mt-1">{children}</div>}
+        </details>
+    );
+}
+
+/** The numbers behind an area. */
+const Facts = ({ of }: { of: [string, string][] }) => (
+    <dl className="space-y-1">
+        {of.map(([name, value]) => (
+            <div key={name} className="flex justify-between gap-4">
+                <dt className="text-soft">{name}</dt>
+                <dd className="text-right font-medium">{value}</dd>
+            </div>
+        ))}
+    </dl>
+);
 
 /** One area: how it is doing, what that means, and what the person can do. */
 function Line({
@@ -115,47 +134,39 @@ function Line({
                         {act.label}
                     </button>
                 )}
-                {facts.length > 0 && (
-                    <details className="mt-1">
-                        <Fold className="min-h-7! font-normal! text-soft touch:min-h-10!">Details</Fold>
-                        <dl className="mt-1 space-y-1">
-                            {facts.map(([name, value]) => (
-                                <div key={name} className="flex justify-between gap-4">
-                                    <dt className="text-soft">{name}</dt>
-                                    <dd className="text-right font-medium">{value}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    </details>
+                {area === "search" ? (
+                    // What puts the index right is in there.
+                    <Details needed={condition === "degraded" || condition === "syncing"}>
+                        <SearchSetting />
+                    </Details>
+                ) : (
+                    facts.length > 0 && (
+                        <Details needed={false}>
+                            <Facts of={facts} />
+                        </Details>
+                    )
                 )}
             </div>
         </li>
     );
 }
 
-/** The dialog that shows where a problem is, and what can be done about it. */
-export function Health({ onClose }: { onClose: () => void }) {
+/** Shows where a problem is, and what can be done about it. */
+export function Health() {
     const health = useHealth();
     const { outbox } = useSnapshot();
     const remedies = useRemedies();
     const stages = outbox?.map((u) => u.stage) ?? [];
     return (
-        <Modal label="Connection health" onClose={onClose} className="my-auto w-[min(30rem,calc(100vw-2rem))]">
-            <div className="flex max-h-[calc(100dvh-2rem)] flex-col text-sm">
-                <DialogHead title="Connection health" onClose={onClose}>
-                    <p role="status" className="mt-0.5 text-soft">
-                        {CONDITIONS[overall(health.checks)].sum}
-                    </p>
-                </DialogHead>
-                <div className="dialog-body">
-                    <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
-                        {health.checks.map((c) => (
-                            <Line key={c.area} check={c} facts={factsOf(c.area, health, stages)} remedies={remedies} />
-                        ))}
-                    </ul>
-                    <Report />
-                </div>
-            </div>
-        </Modal>
+        <div className="text-sm">
+            <p role="status" className="mt-1 px-1 text-soft">
+                {CONDITIONS[overall(health.checks)].sum}
+            </p>
+            <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+                {health.checks.map((c) => (
+                    <Line key={c.area} check={c} facts={factsOf(c.area, health, stages)} remedies={remedies} />
+                ))}
+            </ul>
+        </div>
     );
 }

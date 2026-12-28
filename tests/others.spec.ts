@@ -59,7 +59,7 @@ test("says what a chat is for, and when its messages go", async ({ page }) => {
 test("shows browser details and counts before saving a report", async ({ page }) => {
     await page.getByRole("button", { name: "Settings" }).click();
     const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByText("Report a problem").click();
+    await settings.locator("summary", { hasText: "Feedback" }).click();
     await expect(settings.getByText(/Review your browser details/)).toBeVisible();
     await expect(settings.getByRole("textbox", { name: "Report" })).toHaveValue(/Browser: .+/);
     await expect(settings.getByRole("textbox", { name: "Report" })).toHaveValue(/Chats: \d+/);

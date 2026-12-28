@@ -1,6 +1,6 @@
 /**
  * @file What is known about one message: how it stands, what that means, and what the person can safely do. The chat,
- * its message window, the outbox and Connection health all take their words from here, so they can't disagree.
+ * its message window, the outbox and Troubleshooting all take their words from here, so they can't disagree.
  */
 
 import type { Message } from "./types.ts";

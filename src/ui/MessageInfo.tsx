@@ -8,6 +8,7 @@ import { NetworkBadge } from "./bits.tsx";
 import { accountName, useInbox, useSource } from "./data.ts";
 import { DialogHead, Modal } from "./Modal.tsx";
 import { SessionContext } from "./session.ts";
+import { showTroubleshooting } from "./notice.ts";
 import { useUi } from "./state.ts";
 import { UnsentButtons } from "./UnsentButtons.tsx";
 import { STANDING_ICONS, shownAs, useCurrent, useExplained } from "./useStanding.ts";
@@ -46,10 +47,6 @@ function Standing({ m, close }: { m: Message; close: () => void }) {
     const { label, says, note, steps } = explained;
     const network = dir.networks.get(dir.accounts.get(accountId)?.networkId ?? "");
     const Icon = standing ? STANDING_ICONS[standing] : m.body.kind === "locked" ? KeyRound : undefined;
-    const goTo = (dialog: "verify" | "health") => {
-        close();
-        useUi.getState().set({ dialog });
-    };
     return (
         <div className="mt-4 text-sm">
             {/* Read out again when it changes while this is open. */}
@@ -79,13 +76,27 @@ function Standing({ m, close }: { m: Message; close: () => void }) {
                     </button>
                 )}
                 {session && steps.includes("verify") && (
-                    <button type="button" className="side-btn" onClick={() => goTo("verify")}>
+                    <button
+                        type="button"
+                        className="side-btn"
+                        onClick={() => {
+                            close();
+                            useUi.getState().set({ dialog: "verify" });
+                        }}
+                    >
                         Verify this browser
                     </button>
                 )}
                 {steps.includes("health") && (
-                    <button type="button" className="side-btn" onClick={() => goTo("health")}>
-                        Connection health
+                    <button
+                        type="button"
+                        className="side-btn"
+                        onClick={() => {
+                            close();
+                            showTroubleshooting();
+                        }}
+                    >
+                        Troubleshooting
                     </button>
                 )}
                 {m.queuedId !== undefined && <UnsentButtons m={m} id={m.queuedId} onDrop={close} />}

@@ -150,6 +150,7 @@ export function Toolbar({
 }) {
     const source = useSource();
     const [picking, setPicking] = useState(false);
+    const letterKeys = useUi((s) => s.letterKeys);
     const about = `${m.senderName}: ${bodyText(m.body).slice(0, 60)}`;
     return (
         <>
@@ -161,7 +162,12 @@ export function Toolbar({
                         onHold(open);
                     }}
                 >
-                    <Popover.Trigger className="icon-btn" aria-label={`React to ${about}`} title="React">
+                    <Popover.Trigger
+                        data-react
+                        className="icon-btn"
+                        aria-label={`React to ${about}`}
+                        title={letterKeys ? "React (+)" : "React"}
+                    >
                         <SmilePlus size={16} />
                     </Popover.Trigger>
                     <PopoverPanel label="Choose a reaction" side="top" sideOffset={6}>
@@ -180,7 +186,7 @@ export function Toolbar({
                 <button
                     type="button"
                     aria-label={`Reply to ${about}`}
-                    title="Reply"
+                    title={letterKeys ? "Reply (R)" : "Reply"}
                     onClick={() => startReply(convo, m)}
                     className="icon-btn"
                 >
