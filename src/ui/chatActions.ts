@@ -108,6 +108,7 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
             id: "low",
             icon: ArrowDownToLine,
             label: c.lowPriority ? "Remove from low priority" : "Move to low priority",
+            key: "L",
             run: () => toggleLow(source, c),
         },
         ...mergeActions(source, c),

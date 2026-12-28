@@ -9,7 +9,7 @@ const line = (page: Page) =>
     page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Search and Activity" }) });
 const openSettings = async (page: Page) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByText("Troubleshooting", { exact: true }).click();
+    await page.locator("summary", { hasText: "Troubleshooting" }).click();
     await expect(line(page).getByRole("img", { name: /Working|Limited|Under way/ })).toBeVisible();
     if (!(await care(page).isVisible())) await line(page).getByText("Details").click();
     await expect(care(page)).toContainText("Space used");

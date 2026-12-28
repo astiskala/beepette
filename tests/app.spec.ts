@@ -261,7 +261,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await check();
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Settings" }).click();
-        await page.getByText("Troubleshooting", { exact: true }).click();
+        await page.locator("summary", { hasText: "Troubleshooting" }).click();
         await check();
         await page.goto("/");
         await expect(page.getByRole("link", { name: "Beepette on GitHub" })).toBeVisible();
@@ -352,7 +352,7 @@ test("project links use the build revision and open safely from the keyboard", a
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://beepette.app/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });
-    await dialog.getByText("Feedback", { exact: true }).focus();
+    await dialog.locator("summary", { hasText: "Feedback" }).focus();
     await expect(dialog).toContainText("Beepette " + version);
     await expect(dialog).toContainText("It is not made or endorsed by Beeper");
     const check = async (name: string, path: string) => {
@@ -373,7 +373,7 @@ test("project links use the build revision and open safely from the keyboard", a
         await check(label, path);
     }
     await expect(dialog.locator('a[href$="/issues/new"]')).toHaveCount(0);
-    await dialog.getByText("Feedback", { exact: true }).focus();
+    await dialog.locator("summary", { hasText: "Feedback" }).focus();
     await page.keyboard.press("Enter");
     await expect(dialog.locator('a[href$="/issues/new"]')).toHaveCount(1);
     await page.keyboard.press("Tab");

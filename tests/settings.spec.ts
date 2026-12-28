@@ -200,3 +200,32 @@ test("a double click reacts only once the person picked a reaction, and takes it
     await sent.getByText("Double click here").dblclick();
     await expect(reaction).toHaveCount(0);
 });
+
+test("a list beside the settings leads to every part, and follows along", async ({ page }) => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const list = settings(page).getByRole("navigation", { name: "Settings" });
+    const parts = settings(page).locator("[data-section]");
+    const names = await parts.evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.section ?? ""));
+    await expect(list.getByRole("button")).toHaveText(names);
+    const current = list.locator("[aria-current]");
+    await expect(current).toHaveText("Notifications");
+    // Also the last ones, which can't reach the top, and those that are folded.
+    for (const name of names) {
+        await list.getByRole("button", { name, exact: true }).click();
+        await expect(current).toHaveText(name);
+        await expect(settings(page).locator(`[data-section="${name}"]`)).toBeFocused();
+        await expect(settings(page).locator(`[data-section="${name}"]`)).toBeInViewport();
+    }
+    expect(await settings(page).evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(settings(page).getByRole("textbox", { name: "Report" })).toBeVisible();
+    await list.getByRole("button", { name: "Keyboard" }).press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(settings(page).getByRole("checkbox", { name: "Use single-letter shortcuts" })).toBeFocused();
+    await parts
+        .first()
+        .locator("..")
+        .evaluate((el) => el.scrollTo(0, 0));
+    await expect(current).toHaveText("Notifications");
+    await page.setViewportSize({ width: 600, height: 700 });
+    await expect(list).toBeHidden();
+});

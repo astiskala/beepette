@@ -495,6 +495,8 @@ test("archive, pin, low priority, read and unread reach the account", async () =
 
     await page.keyboard.press("u");
     await until("unread", () => roomData(world, id, "m.marked_unread").unread === true);
+    // The server can know before the page has drawn it, and the key turns around what the page shows.
+    await expect(row(id).getByLabel("Marked unread")).toBeVisible();
     await page.keyboard.press("u");
     await until("read", () => roomData(world, id, "m.marked_unread").unread === false);
 

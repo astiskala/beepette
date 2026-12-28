@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Health } from "./Health.tsx";
 import { Fold } from "./SettingParts.tsx";
 import { useUi } from "./state.ts";
@@ -10,16 +10,9 @@ import { useUi } from "./state.ts";
 export function Troubleshooting() {
     const wanted = useUi((s) => s.settingsAt === "troubleshooting");
     const [open, setOpen] = useState(wanted);
-    const box = useRef<HTMLDetailsElement>(null);
-    useEffect(() => {
-        if (!wanted) return;
-        // Once the dialog is open and has given out the focus, which only brings the first line into view.
-        const frame = requestAnimationFrame(() => box.current?.scrollIntoView({ block: "start" }));
-        return () => cancelAnimationFrame(frame);
-    }, [wanted]);
     return (
-        <section aria-label="Troubleshooting" className="mt-5">
-            <details ref={box} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <section data-section="Troubleshooting" tabIndex={-1} aria-label="Troubleshooting" className="mt-5">
+            <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
                 <Fold first={wanted}>Troubleshooting</Fold>
                 {open && <Health />}
             </details>

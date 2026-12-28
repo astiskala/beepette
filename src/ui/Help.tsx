@@ -4,7 +4,7 @@ import { DialogHead, Modal } from "./Modal.tsx";
 import { useUi } from "./state.ts";
 
 /** Whether a shortcut is a letter, a number or a sign by itself, which can be turned off. */
-const isLetter = (keys: string[]) => /^[A-Z?/+1]$/.test(keys[0] ?? "");
+const isLetter = (keys: string[]) => /^[A-Z?/+1]$/.test(keys.find((k) => k !== "Shift") ?? "");
 
 /** The list of keyboard shortcuts that work now, in two columns where there is room. */
 export function Help({ onClose }: { onClose: () => void }) {

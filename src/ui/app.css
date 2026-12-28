@@ -368,6 +368,10 @@
     .dialog-body {
         @apply min-h-0 overflow-y-auto px-5 pb-5 [scrollbar-width:thin] max-[490px]:px-4;
     }
+    /* A part that a list beside it leads to. It only takes the focus so that Tab goes on from there. */
+    [data-section] {
+        @apply scroll-mt-4 outline-none;
+    }
     /* What can be typed in or chosen from. */
     .field {
         @apply h-9 w-full min-w-0 rounded-lg border border-edge bg-page px-2.5 text-sm font-normal text-ink placeholder:text-soft touch:h-10;

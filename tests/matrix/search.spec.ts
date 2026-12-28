@@ -334,7 +334,7 @@ const line = () =>
     page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Search and Activity" }) });
 const openCare = async () => {
     await page.getByRole("button", { name: "Settings" }).click();
-    await page.getByText("Troubleshooting", { exact: true }).click();
+    await page.locator("summary", { hasText: "Troubleshooting" }).click();
     await expect(line().getByRole("img", { name: /Working|Limited|Under way/ })).toBeVisible();
     if (!(await care().isVisible())) await line().getByText("Details").click();
     await expect(care()).toContainText("Space usedAbout");

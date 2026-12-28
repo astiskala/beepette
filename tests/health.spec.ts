@@ -85,7 +85,7 @@ test("is found by name and from a chat's warning, and follows the search index b
     const settings = page.getByRole("dialog", { name: "Settings" });
     // Only for when something is wrong, so it stays out of the way.
     await expect(health(page).getByRole("listitem")).toHaveCount(0);
-    await settings.getByText("Troubleshooting", { exact: true }).click();
+    await settings.locator("summary", { hasText: "Troubleshooting" }).click();
     const search = area(page, "Search and Activity");
     await search.getByText("Details").click();
     await settings.getByRole("button", { name: "Clear index" }).click();
@@ -94,7 +94,7 @@ test("is found by name and from a chat's warning, and follows the search index b
     // What puts it right is open for whoever comes back.
     await settings.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await settings.getByText("Troubleshooting", { exact: true }).click();
+    await settings.locator("summary", { hasText: "Troubleshooting" }).click();
     await search.getByRole("button", { name: "Rebuild index" }).click();
     await expect(condition(page, "Search and Activity")).toHaveAccessibleName("Under way");
     await expect(area(page, "Search and Activity")).toContainText(/Reading messages: \d+ of \d+ chats/);
@@ -109,7 +109,7 @@ test("is found by name and from a chat's warning, and follows the search index b
 test("the report holds no names, ids or messages", async ({ page }) => {
     await open(page);
     const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByText("Feedback", { exact: true }).click();
+    await settings.locator("summary", { hasText: "Feedback" }).click();
     const report = await settings.getByRole("textbox", { name: "Report" }).inputValue();
     expect(report).toContain("Not sent");
     expect(report).not.toMatch(/Nadia|Sunday lunch|merged-|@|WhatsApp/);

@@ -100,3 +100,24 @@ test("the network of a merged chat and struck words have keys that no browser ke
     await command(page, "Shift+s");
     await expect(page.getByRole("menuitemradio").first()).toBeVisible();
 });
+
+test("Shift+F forwards the message in focus, and F alone shows only unread chats", async ({ page }) => {
+    await row(page, "chidi").click();
+    await log(page).locator("[data-msg]").filter({ hasText: "Save me a seat" }).focus();
+    await page.keyboard.press("Shift+f");
+    await expect(dialog(page, "Forward a message")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page, "Forward a message")).toHaveCount(0);
+    await expect(row(page, "chidi")).toBeVisible();
+    await page.keyboard.press("f");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(row(page, "jonah")).toHaveCount(0);
+});
+
+test("L moves the open chat to low priority and back", async ({ page }) => {
+    await row(page, "studio").click();
+    await page.keyboard.press("l");
+    await expect(row(page, "studio")).toHaveCount(0);
+    await page.keyboard.press("l");
+    await expect(row(page, "studio")).toBeVisible();
+});

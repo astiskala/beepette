@@ -62,9 +62,11 @@ function ReportText() {
 export function Report() {
     const [open, setOpen] = useState(false);
     return (
-        <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <Fold>Feedback</Fold>
-            {open && <ReportText />}
-        </details>
+        <section data-section="Feedback" tabIndex={-1} aria-label="Feedback" className="mt-1">
+            <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+                <Fold>Feedback</Fold>
+                {open && <ReportText />}
+            </details>
+        </section>
     );
 }

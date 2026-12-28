@@ -6,7 +6,7 @@ import { useUi, type UiState } from "./state.ts";
 
 /** Settings that belong together, one to a line. */
 export const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-    <section className="mt-5">
+    <section data-section={title} tabIndex={-1} className="mt-5">
         <h3 className="mb-1.5 px-1 text-xs font-semibold text-soft">{title}</h3>
         <div className="divide-y divide-line rounded-xl border border-line">{children}</div>
     </section>
