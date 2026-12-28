@@ -1,8 +1,10 @@
-import { ArrowUp, Check, CornerUpLeft, Pencil, TriangleAlert, X } from "lucide-react";
+import { ArrowUp, Check, CornerUpLeft, MessagesSquare, Pencil, TriangleAlert, X } from "lucide-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
+import { threadId } from "../domain/threads.ts";
 import type { Message } from "../domain/types.ts";
+import type { Draft } from "../source/source.ts";
 import { keepOpen } from "./archiveOnReply.ts";
 import { Tray } from "./Attachments.tsx";
 import { AttachButton, NewKinds } from "./ComposerButtons.tsx";
@@ -24,7 +26,7 @@ const Notice = ({ children }: { children: ReactNode }) => (
     <p className="border-t border-line px-6 py-2.5 text-center text-sm text-soft">{children}</p>
 );
 
-/** What is being replied to or edited, with a way out. */
+/** What is being replied to or edited, with a way out unless the composer is only for that. */
 const Banner = ({
     icon,
     title,
@@ -35,30 +37,35 @@ const Banner = ({
     icon: ReactNode;
     title: string;
     text: string;
-    stop: string;
-    onStop: () => void;
+    stop?: string;
+    onStop?: () => void;
 }) => (
     <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-sm">
         <span className="shrink-0 text-soft">{icon}</span>
         <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
             <span className="font-medium">{title}</span> <span className="text-soft">{text}</span>
         </span>
-        <button type="button" className="icon-btn size-6! touch:size-9!" aria-label={stop} onClick={onStop}>
-            <X size={14} />
-        </button>
+        {onStop && (
+            <button type="button" className="icon-btn size-6! touch:size-9!" aria-label={stop} onClick={onStop}>
+                <X size={14} />
+            </button>
+        )}
     </div>
 );
 
-/** Shows which message is being edited or answered, with a way to stop that. */
+/** Shows which message is being edited or answered, with a way to stop that, or which one started the thread. */
 function Bound({
     edit,
     reply,
+    first,
     via,
     clearEdit,
     clearReply,
 }: {
     edit: Message | undefined;
     reply: Message | undefined;
+    /** The message that started the thread. */
+    first: Message | undefined;
     /** Where a merged chat's reply goes, which may not be what the person chose for other messages. */
     via: string | undefined;
     clearEdit: () => void;
@@ -74,6 +81,14 @@ function Bound({
                 onStop={clearEdit}
             />
         );
+    if (first)
+        return (
+            <Banner
+                icon={<MessagesSquare size={14} />}
+                title={first.senderName}
+                text={bodyText(first.body) || "An earlier message"}
+            />
+        );
     return reply ? (
         <Banner
             icon={<CornerUpLeft size={14} />}
@@ -86,12 +101,12 @@ function Bound({
 }
 
 /** What the person should know before sending. The text box is described by it. */
-function Notes({ draft, via }: { draft: ReturnType<typeof useComposer>; via: string | undefined }) {
+function Notes({ id, draft, via }: { id: string; draft: ReturnType<typeof useComposer>; via: string | undefined }) {
     const { text, files, target, label, reply, edit } = draft;
     const markers = useUi((s) => s.markers);
     const notes = target ? hints(text.trim(), files, target, label, markers) : [];
     return (
-        <div id="composer-notes" className="px-3 text-xs text-soft">
+        <div id={id} className="px-3 text-xs text-soft">
             {reply && !edit && via && <span className="sr-only">Replies through {via}. </span>}
             {notes.map((n) => (
                 <p key={n} className="pb-1">
@@ -121,17 +136,33 @@ function SendButton({ draft: { edit, why, ready, send } }: { draft: ReturnType<t
     );
 }
 
-/** Where messages are written, with everything that belongs to them. */
-export function Composer({ c }: { c: Convo }) {
+/** Where a composer stands. What is written in a thread is kept apart from what is written in its chat. */
+const placeOf = (c: Convo, thread: Draft["thread"]) =>
+    thread
+        ? {
+              id: threadId(thread.first.chatId, thread.first.id),
+              box: "thread-composer",
+              first: thread.first,
+              sides: "px-3",
+          }
+        : { id: c.id, box: "composer", first: undefined, sides: "px-4 sm:px-6" };
+
+/** What a screen reader calls the message box, with where a message goes. */
+const nameOf = (c: Convo, inThread: boolean, place: string | undefined): string =>
+    inThread ? `Reply in this thread${place ? ` on ${place}` : ""}` : `Message ${c.name}${place ? ` on ${place}` : ""}`;
+
+/** Where messages are written, with everything that belongs to them. In a thread they can only go there. */
+export function Composer({ c, thread }: { c: Convo; thread?: Draft["thread"] }) {
+    const { id, box, first, sides } = placeOf(c, thread);
     const source = useSource();
     const [capturing, setRecording] = useState(false);
-    const preparing = useUi((s) => !!s.preparingVoice[c.id]);
+    const preparing = useUi((s) => !!s.preparingVoice[id]);
     const recording = capturing || preparing;
     const enterSends = useUi((s) => s.enterSends);
     useEffect(() => {
         if (capturing) keepOpen(c);
     }, [capturing, c]);
-    const draft = useComposer(c, recording);
+    const draft = useComposer(c, id, thread, recording);
     const { text, edit, reply, bound, route, target, changes, label, files, excess, clearEdit, clearReply } = draft;
     const via = c.merged && target ? label : undefined;
     const textSize = useUi((s) => s.textSize);
@@ -171,21 +202,28 @@ export function Composer({ c }: { c: Convo }) {
     }
 
     return (
-        <div className="px-4 pb-4 sm:px-6 phone:px-2 phone:pb-2">
+        <div className={`pb-4 phone:px-2 phone:pb-2 ${sides}`}>
             <div className="mx-auto max-w-3xl rounded-xl border border-edge bg-panel focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
-                <Bound edit={edit?.message} reply={reply} via={via} clearEdit={clearEdit} clearReply={clearReply} />
-                {files.length > 0 && <Tray convo={c.id} files={files} />}
+                <Bound
+                    edit={edit?.message}
+                    reply={reply}
+                    first={first}
+                    via={via}
+                    clearEdit={clearEdit}
+                    clearReply={clearReply}
+                />
+                {files.length > 0 && <Tray convo={id} files={files} />}
                 <MentionList mentions={mentions} />
                 <textarea
                     ref={input}
                     {...mentions.box}
-                    id="composer"
+                    id={box}
                     rows={1}
                     value={text}
-                    aria-label={target ? `Message ${c.name} on ${label}` : `Message ${c.name}`}
-                    aria-describedby="composer-notes"
+                    aria-label={nameOf(c, !!thread, target && label)}
+                    aria-describedby={`${box}-notes`}
                     enterKeyHint={enterSends ? "send" : "enter"}
-                    placeholder={invitation(files)}
+                    placeholder={invitation(files, !!thread)}
                     onChange={(e) => {
                         draft.setText(e.target.value);
                         if (target) source.typing(target.id, !!e.target.value.trim());
@@ -196,14 +234,14 @@ export function Composer({ c }: { c: Convo }) {
                         const pasted = [...e.clipboardData.files];
                         if (!pasted.length || edit) return;
                         e.preventDefault();
-                        void addFiles(c.id, pasted);
+                        void addFiles(id, pasted);
                     }}
                     onKeyDown={(e) => mentions.onKeyDown(e) || draft.onKeyDown(e)}
                     className="message-text block max-h-[min(12.5rem,max(2.5rem,22dvh))] w-full resize-none bg-transparent px-3 pt-2.5 pb-1 outline-none placeholder:text-soft"
                 />
-                <Notes draft={draft} via={via} />
+                <Notes id={`${box}-notes`} draft={draft} via={via} />
                 <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
-                    <AttachButton c={c} disabled={!!edit || !target?.capabilities.files} />
+                    <AttachButton convo={id} disabled={!!edit || !target?.capabilities.files} />
                     <EmojiButton box={input} />
                     {!bound && !recording && <NewKinds c={c} chat={target} place={label} />}
                     <div className="flex min-w-0 flex-auto flex-wrap items-center gap-1">
@@ -224,7 +262,7 @@ export function Composer({ c }: { c: Convo }) {
                             {!edit && target && (
                                 <VoiceButton
                                     key={target.id}
-                                    convo={c.id}
+                                    convo={id}
                                     chat={target}
                                     place={label}
                                     onRecording={setRecording}

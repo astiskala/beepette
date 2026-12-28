@@ -11,7 +11,7 @@ import { inShort, inWords } from "../domain/text.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type { Chat, Label, Message, Network, Reminder } from "../domain/types.ts";
 import type { MessagePage, Source } from "../source/source.ts";
-import { draftIds } from "./draftList.ts";
+import { draftIds, draftsOf } from "./draftList.ts";
 import { listTime } from "./format.ts";
 import { useUi } from "./state.ts";
 
@@ -99,7 +99,8 @@ export function useList() {
     const drafts = useUi((s) => (s.filter.what === "drafts" ? draftIds(s).join("\n") : undefined));
     return useMemo(() => {
         const list = listFor(all, view, { network, label });
-        const ids = drafts?.split("\n") ?? [];
+        const written = drafts?.split("\n") ?? [];
+        const ids = written.flatMap((id) => all.find((c) => draftsOf(c, [id]).length)?.id ?? []);
         const narrowed = narrow(list, filter, new Set(ids), selected);
         return drafts === undefined ? narrowed : inOrder(narrowed, ids);
     }, [all, view, network, label, selected, filter, drafts]);

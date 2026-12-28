@@ -2,7 +2,7 @@ import { useEffect, type KeyboardEvent } from "react";
 import { allowedFor, fitFile } from "../domain/allowed.ts";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import type { Message, Person } from "../domain/types.ts";
-import type { Source } from "../source/source.ts";
+import type { Draft, Source } from "../source/source.ts";
 import { memberName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { startEdit } from "./messageTools.ts";
 import { sendAll } from "./sending.ts";
@@ -33,27 +33,26 @@ function lastEditable(source: Source, c: Convo): Message | undefined {
 }
 
 /** Keeps what is being written on one network, whatever arrives meanwhile. */
-function useHeld(c: Convo, writing: boolean, target: string | undefined) {
+function useHeld(c: Convo, id: string, writing: boolean, target: string | undefined) {
     useEffect(() => {
         const { held, routes } = useUi.getState();
-        const now = held[c.id];
-        if (!writing && now) useUi.setState({ held: omit(held, c.id) });
-        if (writing && !now && c.merged && target && !routes[c.id])
-            useUi.setState({ held: { ...held, [c.id]: target } });
-    }, [c.id, c.merged, writing, target]);
+        const now = held[id];
+        if (!writing && now) useUi.setState({ held: omit(held, id) });
+        if (writing && !now && c.merged && target && !routes[id]) useUi.setState({ held: { ...held, [id]: target } });
+    }, [id, c.merged, writing, target]);
 }
 
-/** The words, reply, edit and route this conversation holds, and where a message would go. */
-function useDraft(c: Convo, recording: boolean) {
-    const draft = useUi((s) => s.drafts[c.id] ?? "");
-    const edit = useUi((s) => s.edits[c.id]);
-    const reply = useUi((s) => s.replies[c.id]);
-    const picked = useUi((s) => s.people[c.id]) ?? NOBODY;
-    const attached = useUi((s) => s.attached[c.id]) ?? NO_FILES;
-    const reading = useUi((s) => (s.reading[c.id] ?? 0) > 0);
-    const bound = edit?.message ?? reply;
+/** The words, reply, edit and route held under this name, and where a message would go. */
+function useDraft(c: Convo, id: string, thread: Draft["thread"], recording: boolean) {
+    const draft = useUi((s) => s.drafts[id] ?? "");
+    const edit = useUi((s) => s.edits[id]);
+    const reply = useUi((s) => s.replies[id]);
+    const picked = useUi((s) => s.people[id]) ?? NOBODY;
+    const attached = useUi((s) => s.attached[id]) ?? NO_FILES;
+    const reading = useUi((s) => (s.reading[id] ?? 0) > 0);
+    const bound = edit?.message ?? reply ?? thread?.first;
     const { route, target } = useRoute(c, bound);
-    useHeld(c, !!draft.trim() || attached.length > 0 || reading || recording, bound ? undefined : target?.id);
+    useHeld(c, id, !!draft.trim() || attached.length > 0 || reading || recording, bound ? undefined : target?.id);
     return {
         text: edit?.text ?? draft,
         // On another network the same person has another address, so those picked elsewhere don't count.
@@ -75,27 +74,25 @@ const MARKS: Record<string, string> = { b: "**", i: "*", e: "`", "shift+x": "~~"
 const isSend = (e: KeyboardEvent, enterSends: boolean): boolean =>
     e.key === "Enter" && !e.shiftKey && (enterSends || e.metaKey || e.ctrlKey);
 
-/** Everything the composer can do, apart from how it looks. */
-export function useComposer(c: Convo, recording: boolean) {
+/** Everything the composer of a conversation, or of a thread in it, can do, apart from how it looks. */
+export function useComposer(c: Convo, id: string, thread: Draft["thread"], recording: boolean) {
     const source = useSource();
     const { dir } = useInbox();
     const { changes } = useSnapshot();
     const enterSends = useUi((s) => s.enterSends);
-    const draft = useDraft(c, recording);
+    const draft = useDraft(c, id, thread, recording);
     const { text, people, edit, reply, attached, reading, route, target } = draft;
-    const clearReply = () => useUi.setState((s) => ({ replies: omit(s.replies, c.id) }));
-    const clearEdit = () => useUi.setState((s) => ({ edits: omit(s.edits, c.id) }));
+    const clearReply = () => useUi.setState((s) => ({ replies: omit(s.replies, id) }));
+    const clearEdit = () => useUi.setState((s) => ({ edits: omit(s.edits, id) }));
     const setText = (value: string) =>
         useUi.setState((s) =>
-            edit
-                ? { edits: { ...s.edits, [c.id]: { ...edit, text: value } } }
-                : { drafts: { ...s.drafts, [c.id]: value } },
+            edit ? { edits: { ...s.edits, [id]: { ...edit, text: value } } } : { drafts: { ...s.drafts, [id]: value } },
         );
     const addPerson = (p: Person) =>
         useUi.setState((s) =>
             edit
-                ? { edits: { ...s.edits, [c.id]: { ...edit, people: [...edit.people, p] } } }
-                : { people: { ...s.people, [c.id]: [...(s.people[c.id] ?? []), p] } },
+                ? { edits: { ...s.edits, [id]: { ...edit, people: [...edit.people, p] } } }
+                : { people: { ...s.people, [id]: [...(s.people[id] ?? []), p] } },
         );
     const label = target ? memberName(target, c, dir) : "Choose a network";
     const files = attached.map((file) => ({
@@ -119,10 +116,11 @@ export function useComposer(c: Convo, recording: boolean) {
     const send = () => {
         if (!target || !ready) return;
         source.typing(target.id, false);
-        sendAll(source, c, {
+        sendAll(source, c, id, {
             chat: target,
             text: words,
             reply: edit ? undefined : reply,
+            thread,
             edits: edit?.message,
             files,
             people,
@@ -130,6 +128,7 @@ export function useComposer(c: Convo, recording: boolean) {
     };
     const why = !route.ok ? route.reason : changes === "on" ? `Send on ${label}` : "Connecting";
 
+    const isEmpty = !recording && !text && !attached.length;
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.nativeEvent.isComposing) return;
         const mark = (e.metaKey || e.ctrlKey) && MARKS[(e.shiftKey ? "shift+" : "") + e.key.toLowerCase()];
@@ -137,11 +136,13 @@ export function useComposer(c: Convo, recording: boolean) {
             e.preventDefault();
             send();
         } else if (e.key === "Escape") {
+            // In a thread it closes that.
+            if (thread) return;
             if (edit) clearEdit();
             else if (reply) clearReply();
             else e.currentTarget.blur();
             e.stopPropagation();
-        } else if (e.key === "ArrowUp" && !e.altKey && !recording && !text && !attached.length) {
+        } else if (e.key === "ArrowUp" && !e.altKey && !thread && isEmpty) {
             const last = lastEditable(source, c);
             if (!last) return;
             e.preventDefault();

@@ -12,7 +12,7 @@ import { canForward } from "./forwarding.ts";
 import { focusRow, messageAt, moveFocus, nearest } from "./rowFocus.ts";
 import { Seeking } from "./Seeking.tsx";
 import { useUi } from "./state.ts";
-import { openThread } from "./threads.ts";
+import { openThread, replyInThread } from "./threads.ts";
 import { noteSpot } from "./trail.ts";
 import { useAllowed } from "./useAllowed.ts";
 import { useJump } from "./useJump.ts";
@@ -212,14 +212,15 @@ export function Timeline({ c }: { c: Convo }) {
 
     /** What the keys do to the message that has the focus. */
     const keysOf = (row: HTMLElement, m: Message): Record<string, (() => void) | false> => {
-        const { reply, react, remove } = can(m);
+        const { reply, react, remove, thread } = can(m);
         const forward = changes === "on" && canForward(m);
+        const leads = m.thread !== undefined || threads.has(rowId(m));
         const ask = remove && (() => useUi.setState({ removing: m }));
         const letters = useUi.getState().letterKeys && {
             // Not F alone, which shows the unread chats: a message also has the focus after going to it from a list.
             "shift+f": () => forward && useUi.setState({ forwarding: m }),
             r: reply && (() => startReply(c.id, m)),
-            t: (m.thread !== undefined || threads.has(rowId(m))) && (() => openThread(m)),
+            t: leads ? () => openThread(m) : thread && (() => replyInThread(m)),
             "+": react && (() => row.querySelector<HTMLElement>("[data-react]")?.click()),
         };
         // A Mac's Delete key is what others call Backspace.

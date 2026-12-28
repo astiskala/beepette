@@ -211,7 +211,7 @@ test("a long press on a message offers reactions and what else can be done", asy
     await chat(page, "Studio move").tap();
     const message = bubble(page, "Do we need boxes");
     await hold(message, menu(page));
-    await expect(menu(page).getByRole("menuitem", { name: "Reply" })).toBeVisible();
+    await expect(menu(page).getByRole("menuitem", { name: "Reply", exact: true })).toBeVisible();
     const found = await new AxeBuilder({ page }).include(".menu").disableRules(["region"]).analyze();
     expect(found.violations).toEqual([]);
     await menu(page).getByRole("menuitem", { name: "React with 👍" }).tap();
@@ -372,10 +372,13 @@ test("a thread covers the screen, its messages have their menu, and Back closes 
     await hold(reply, menu(page));
     await menu(page).getByRole("menuitem", { name: "React with 👍" }).click();
     await expect(thread.getByRole("button", { name: /^👍, 1/ })).toBeVisible();
+    await thread.getByRole("textbox", { name: "Reply in this thread on Discord" }).fill("I'll bring crisps");
+    await thread.getByRole("button", { name: "Send" }).tap();
+    await expect(thread.locator("[data-msg]").last()).toContainText("I'll bring crisps");
     await back(page);
     await expect(thread).toHaveCount(0);
     await expect(conversation(page)).toBeVisible();
-    await page.getByRole("button", { name: /^Open the thread with 3 replies/ }).click();
+    await page.getByRole("button", { name: /^Open the thread with 4 replies/ }).click();
     await hold(reply, menu(page));
     await menu(page).getByRole("menuitem", { name: "Show in chat" }).click();
     await expect(thread).toHaveCount(0);

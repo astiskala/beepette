@@ -42,6 +42,8 @@ export interface Draft {
     /** The same text with its formatting, if it has any. */
     rich?: Rich[];
     replyTo?: Message;
+    /** Puts it in the thread that the first message started. `last` is the id of the newest one there. */
+    thread?: { first: Message; last: string };
     /** Replaces this message instead of sending a new one. */
     edits?: Message;
     /** Makes it a poll that asks the text. */

@@ -70,3 +70,10 @@ export function PopoverPanel({
         </Popover.Portal>
     );
 }
+
+/** Lies over the place that files are dragged to. */
+export const DropHint = () => (
+    <p className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-page/90 text-center text-base font-medium">
+        Drop files to attach them
+    </p>
+);

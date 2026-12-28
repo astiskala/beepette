@@ -1,5 +1,6 @@
 /** @file Finds the threads among the messages that are loaded, and what belongs to each. */
 
+import type { Conversation } from "./inbox.ts";
 import type { Message } from "./types.ts";
 
 /** How many faces stand beside the number of replies. */
@@ -18,6 +19,16 @@ const isReplyIn = (m: Message) => m.thread !== undefined && m.body.kind !== "del
 
 /** Names a thread by the chat it is in and the message it started with. */
 export const threadId = (chatId: string, root: string): string => `${chatId}/${root}`;
+
+/** The chat and the first message in a thread's name. Undefined for the id of a chat. */
+export function partsOf(id: string): { chatId: string; root: string } | undefined {
+    const at = id.indexOf("/");
+    return at < 0 ? undefined : { chatId: id.slice(0, at), root: id.slice(at + 1) };
+}
+
+/** Whether what is written under this name belongs to a conversation: in its chat, or in one of its threads. */
+export const isOf = (c: Conversation, id: string): boolean =>
+    id === c.id || c.chats.some((x) => id.startsWith(threadId(x.id, "")));
 
 /** The threads that these messages belong to, by `threadId`. */
 export function threadsIn(messages: Message[]): Map<string, Thread> {

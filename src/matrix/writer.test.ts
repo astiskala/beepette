@@ -207,6 +207,19 @@ describe("sending words", () => {
             "m.mentions": {},
             "m.relates_to": { "m.in_reply_to": { event_id: "$q" } },
         });
+        const thread = { id: "$q", last: "$latest" };
+        expect(await body({ thread, replyTo: { id: "$q", senderName: "Dana", text: "?" } })).toEqual({
+            msgtype: "m.text",
+            body: "**hi**",
+            ...html,
+            "m.mentions": {},
+            "m.relates_to": {
+                rel_type: "m.thread",
+                event_id: "$q",
+                is_falling_back: true,
+                "m.in_reply_to": { event_id: "$latest" },
+            },
+        });
         expect(await body({ edits: "$old" })).toEqual({
             msgtype: "m.text",
             body: "* **hi**",

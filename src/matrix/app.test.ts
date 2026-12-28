@@ -527,7 +527,11 @@ describe("when Beeper ends the session", () => {
         const vault = await Vault.open();
         await vault.put({
             outbox: [queued, { ...queued, id: "q2", text: "", file, state: "waiting" }],
-            drafts: { "!a:s": { text: "Half a tho", reply: { senderName: "Dana" } }, "!b:s": { text: " " } },
+            drafts: {
+                "!a:s": { text: "Half a tho", reply: { senderName: "Dana" } },
+                "!b:s": { text: " " },
+                "!q:s/$root": { text: "In a thread" },
+            },
             "sync 0": { "!a:s": "chats" },
             "search !a:s": ["words of others"],
         });
@@ -551,6 +555,7 @@ describe("when Beeper ends the session", () => {
             { chat: "Unknown chat", text: "On my way", maybeSent: true },
             { chat: "Unknown chat", text: "", file: { id: "q2", name: "list.txt", mime: "text/plain" } },
             { chat: "Unknown chat", text: "Half a tho" },
+            { chat: "Unknown chat", text: "In a thread" },
             { chat: "Unknown chat", text: "", file: expect.objectContaining({ name: "photo.png" }) as unknown },
         ]);
         expect(JSON.stringify(stage.left)).not.toContain("Dana");

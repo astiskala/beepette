@@ -72,7 +72,7 @@ export const SHORTCUTS: { title: string; of: Shortcut[] }[] = [
             { keys: ["R"], label: "Write a message, or reply to the one in focus", changes: true },
             { keys: ["+"], label: "React to the message in focus", changes: true },
             { keys: ["Shift", "F"], label: "Forward the message in focus", changes: true },
-            { keys: ["T"], label: "Open the thread of the message in focus" },
+            { keys: ["T"], label: "Open or start the thread of the message in focus" },
             { keys: ["Delete"], label: "Delete the message in focus, after asking", changes: true },
         ],
     },
@@ -145,7 +145,7 @@ function onAlt(e: KeyboardEvent, source: Source, order: Conversation[]): boolean
     if (!by || e.target instanceof HTMLSelectElement || isOnTop() || usePicking.getState().ids) return false;
     const writes = document.activeElement?.id === "composer";
     step(source, order, by, e.shiftKey ? (c) => isUnread(c) && !c.muted : any);
-    if (writes) requestAnimationFrame(focusComposer);
+    if (writes) requestAnimationFrame(() => focusComposer());
     return true;
 }
 

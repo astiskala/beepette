@@ -11,7 +11,7 @@ import { noteSent } from "./sending.ts";
 import { addFiles } from "./tray.ts";
 
 /** The button that picks files to attach. */
-export function AttachButton({ c, disabled }: { c: Convo; disabled: boolean }) {
+export function AttachButton({ convo, disabled }: { convo: string; disabled: boolean }) {
     const input = useRef<HTMLInputElement>(null);
     return (
         <>
@@ -22,7 +22,7 @@ export function AttachButton({ c, disabled }: { c: Convo; disabled: boolean }) {
                 hidden
                 aria-label="Files to attach"
                 onChange={(e) => {
-                    void addFiles(c.id, [...(e.target.files ?? [])]);
+                    void addFiles(convo, [...(e.target.files ?? [])]);
                     e.target.value = "";
                 }}
             />

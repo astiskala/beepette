@@ -95,7 +95,9 @@ Within one chat, the server's order holds, whatever the clocks say. A merged tim
 
 `src/matrix/history.ts` loads older messages instead of the SDK's `scrollback`. When a long gap restarts a chat's timeline, `scrollback` can add a page that belonged to the old one, and the messages in the gap are then never requested. Going to a message or a date loads the same pages, one after another, so what is loaded never has holes. For a date it pauses after 50 of them and asks whether to go on.
 
-A thread is a view of messages that also stay in the chat, so nothing depends on finding its start. It is made from what is loaded of its chat, without a request of its own. That never has holes, so a thread is complete once its first message is there, and until then the view says that replies may be missing. It has no composer, because a second one would hide where a message goes.
+A thread is a view of messages that also stay in the chat, so nothing depends on finding its start. It is made from what is loaded of its chat, without a request of its own. That never has holes, so a thread is complete once its first message is there, and until then the view says that replies may be missing. Its composer names the network it sends to, which is always that of the chat the thread is in, and its draft is kept apart from the chat's.
+
+A bridge that doesn't know the first message of a thread puts the reply in the chat itself, where more people may see it. So a reply leaves only while that message is loaded, not deleted, and confirmed by the network if it was sent from here. `src/matrix/policy.ts` checks this when the reply is written and again as it leaves.
 
 Activity lists threads from the search index, which also keeps the id of the thread a message is in (`src/domain/threadList.ts`). A thread is named by its chat and its first message together. The number of replies counts as complete only if everything since the first message was read and can be decrypted. Chats that were indexed before the index kept threads aren't read again by themselves, because that would take requests only for this. Activity says so, and a rebuild adds their threads.
 

@@ -98,7 +98,7 @@ A merged chat is a room of type `com.beeper.union`, with `com.beeper.union: true
 
 Activity reads `m.mentions` as [Matrix][mx-mentions] defines it. `room`, which mentions everyone, isn't used.
 
-Only a message with an `m.thread` relation ([Matrix][mx-threads], written by bridges in [`applyRelationMeta`][go-portal]) belongs to a thread. In the chat it is shown as a reply. Clients also point `m.in_reply_to` at the previous message, for apps that don't know threads, so Beepette quotes the start of the thread instead. Beepette sends ordinary replies only. One that answers a message in a thread joins it on the network, because [the bridge puts it there][go-portal], but the thread view doesn't count it.
+Only a message with an `m.thread` relation ([Matrix][mx-threads], written by bridges in [`applyRelationMeta`][go-portal]) belongs to a thread. In the chat it is shown as a reply. Clients also point `m.in_reply_to` at the previous message, for apps that don't know threads, so Beepette quotes the start of the thread instead. It sends the same form, with `is_falling_back`, where `com.beeper.room_features` offers `thread` at level 1 or 2, which is when [the bridge reads it][go-portal]. The [Slack][slack-caps], [WhatsApp][wa-caps] (announcement groups) and [Telegram][tg-caps] (some bots) bridges declare it. Sending in a thread was checked on the test server only. An ordinary reply to a message in a thread also joins it on the network, but the thread view doesn't count it.
 
 ## Files
 
@@ -212,6 +212,9 @@ Beyond the rows marked "No":
 [mx-threads]: https://spec.matrix.org/v1.13/client-server-api/#threading
 [mx-types]: https://spec.matrix.org/v1.13/client-server-api/#types
 [rs]: https://github.com/pythoncrazy/beeper-rs/blob/7e86677d4c/crates/beeper-core/src/matrix.rs
+[slack-caps]: https://github.com/mautrix/slack/blob/a45ed0ac65fcde8566f03e7c2d259c18dffb405e/pkg/connector/capabilities.go
+[wa-caps]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/connector/capabilities.go
+[tg-caps]: https://github.com/mautrix/telegram/blob/f146444f23545ea710c4313edae94b1ab95dad1b/pkg/connector/capabilities.go
 [si-html]: https://github.com/mautrix/signal/blob/1787a9fd7377b4da8efe6735de24fe520258584b/pkg/msgconv/matrixfmt/html.go
 [synapse]: https://github.com/beeper/synapse/blob/8706c0d909/synapse/rest/client/account_data.py
 [unisend]: https://github.com/unisic/unisend/blob/579e1a6024/docs/parity.md

@@ -1,7 +1,8 @@
 /** @file Changes to the invented chats. Each takes what is shown and gives what to show next. */
 
 import { rearranged } from "../domain/pins.ts";
-import type { Chat, Poll } from "../domain/types.ts";
+import { previewOf } from "../domain/preview.ts";
+import type { Chat, Message, Poll } from "../domain/types.ts";
 import type { Draft, Snapshot } from "../source/source.ts";
 import { people } from "./invented.ts";
 
@@ -55,4 +56,13 @@ export function voted(poll: Poll, answers: string[]): Poll {
     });
     const before = poll.options.some((o) => o.mine);
     return { ...poll, options, voters: poll.voters + Number(answers.length > 0) - Number(before) };
+}
+
+/** What a new message answers: the message it quotes, or the one that started its thread. */
+export function related({ replyTo, thread }: Draft): Partial<Message> {
+    const of = thread?.first ?? replyTo;
+    return {
+        ...(of ? { replyTo: { id: of.id, senderName: of.senderName, text: previewOf(of, false) } } : {}),
+        ...(thread ? { thread: thread.first.id } : {}),
+    };
 }

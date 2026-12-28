@@ -42,13 +42,17 @@ test("offers only what the network allows, for as long as it allows it", () => {
         at: 0,
         body: { kind: "text", text: "hi" },
     };
-    const all = { reply: true, react: true, edit: true, remove: true, vote: false };
-    const none = { reply: false, react: false, edit: false, remove: false, vote: false };
+    const all = { reply: true, thread: false, react: true, edit: true, remove: true, vote: false };
+    const none = { reply: false, thread: false, react: false, edit: false, remove: false, vote: false };
     expect(allowedFor(m, chat, true, 1000)).toEqual(all);
     expect(allowedFor(m, { ...chat, route: { state: "unknown" } }, true, 1000)).toEqual(none);
     expect(allowedFor(m, chat, true, 900_000)).toEqual({ ...all, edit: false });
     expect(allowedFor({ ...m, mine: false }, chat, true, 0)).toEqual({ ...all, edit: false, remove: false });
     expect(allowedFor(m, chat, false, 0)).toEqual(none);
+    const threads = { ...chat, capabilities: { ...can, thread: true as const } };
+    expect(allowedFor(m, threads, true, 1000)).toEqual({ ...all, thread: true });
+    expect(allowedFor({ ...m, delivery: "failed" }, threads, true, 1000).thread).toBe(false);
+    expect(allowedFor({ ...m, body: { kind: "deleted" } }, threads, true, 0)).toEqual(none);
     expect(allowedFor({ ...m, queuedId: "q" }, chat, true, 0)).toEqual(none);
     expect(allowedFor({ ...m, body: { kind: "deleted" } }, chat, true, 0)).toEqual(none);
 });

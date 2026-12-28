@@ -226,6 +226,20 @@ function timerOf(room: Room): Json {
     return timer ? { [TIMER]: timer } : {};
 }
 
+/** What a queued message answers. In a thread it also points at the message before, for apps that don't know threads. */
+function relationOf({ thread, replyTo }: Queued): Json {
+    if (thread)
+        return {
+            "m.relates_to": {
+                rel_type: "m.thread",
+                event_id: thread.id,
+                is_falling_back: true,
+                "m.in_reply_to": { event_id: thread.last },
+            },
+        };
+    return replyTo ? { "m.relates_to": { "m.in_reply_to": { event_id: replyTo.id } } } : {};
+}
+
 /** The content of the event that carries a queued message. */
 function contentOf(item: Queued, room: Room): Json {
     const ids = [...new Set(peopleIn(item.rich ?? []).map((p) => p.id))];
@@ -247,8 +261,7 @@ function contentOf(item: Queued, room: Room): Json {
             "m.new_content": { ...words, ...mentions },
             "m.relates_to": { rel_type: "m.replace", event_id: item.edits },
         };
-    const reply = item.replyTo && { "m.relates_to": { "m.in_reply_to": { event_id: item.replyTo.id } } };
-    return { ...words, ...mentions, ...reply, ...timerOf(room) };
+    return { ...words, ...mentions, ...relationOf(item), ...timerOf(room) };
 }
 
 /** Sends a reaction and returns its id. If it fails, the copy shown meanwhile goes away again. */

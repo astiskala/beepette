@@ -27,7 +27,7 @@ import { canForward } from "./forwarding.ts";
 import { copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
 import { QuickReactions } from "./QuickReactions.tsx";
 import { useUi } from "./state.ts";
-import { openThread } from "./threads.ts";
+import { openThread, replyInThread } from "./threads.ts";
 import { useTouch } from "./touch.ts";
 import { MenuPanel, PopoverPanel } from "./Panel.tsx";
 
@@ -69,6 +69,11 @@ export function MessageItems({
             {can.reply && (
                 <Menu.Item className="pick menu-item" onClick={() => startReply(convo, m)}>
                     <CornerUpLeft size={15} /> Reply
+                </Menu.Item>
+            )}
+            {!thread && can.thread && (
+                <Menu.Item className="pick menu-item" onClick={() => replyInThread(m)}>
+                    <MessagesSquare size={15} /> Reply in thread
                 </Menu.Item>
             )}
             {thread === "leads to one" && (

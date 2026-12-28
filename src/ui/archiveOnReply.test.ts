@@ -144,6 +144,11 @@ it("doesn't take an edit for a reply", () => {
     sent(ARRIVED);
     expect(asked).toEqual([]);
 });
+it("doesn't archive for a reply in a thread, which is open beside the chat", () => {
+    sendIn(source, "a", [{ text: "new", thread: { first: message("old"), last: "old" } }]);
+    sent(ARRIVED);
+    expect(asked).toEqual([]);
+});
 it("archives every member of a merged chat", () => {
     show([chat("a"), chat("b")], [{ id: "m", name: "M", chatIds: ["a", "b"] }]);
     sendIn(source, "a", [{ text: "new" }]);
@@ -156,6 +161,8 @@ it.each<[string, () => void]>([
     ["has something unread", () => show([chat("a", { unread: 1 })])],
     ["was answered meanwhile", () => (messages = [...messages, message("theirs", { mine: false })])],
     ["has more being written", () => useUi.setState({ drafts: { a: "And" } })],
+    ["has a draft in a thread", () => useUi.setState({ drafts: { "a/root": "And" } })],
+    ["is reading a file for a thread", () => useUi.setState({ reading: { "a/root": 1 } })],
     ["has a reply started", () => useUi.setState({ replies: { a: message("old") } })],
     ["has an edit started", () => useUi.setState({ edits: { a: { message: message("old"), text: "", people: [] } } })],
     ["has a file attached", () => useUi.setState({ attached: { a: [{}] as never } })],

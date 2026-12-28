@@ -2,7 +2,7 @@
  * @file What the outbox keeps of a message, where its files wait, and how it shows in the chat until it has been sent.
  */
 
-import type { Room } from "matrix-js-sdk";
+import type { MatrixEvent, Room } from "matrix-js-sdk";
 import type { Outbox, Queued } from "../domain/outbox.ts";
 import type { Draft } from "../source/source.ts";
 import { peopleIn } from "../domain/mentions.ts";
@@ -13,6 +13,9 @@ import type { Place } from "./rooms.ts";
 
 /** Begins the id of every message sent from here. */
 export const OURS = "beepette-";
+/** Whether a message was sent by this browser. Beeper adds those written in a network's own app without a report. */
+export const isFromHere = (e: MatrixEvent): boolean =>
+    (e.getTxnId() ?? e.getUnsigned().transaction_id)?.startsWith(OURS) === true;
 
 /** The ids of the people a message mentions. */
 const told = ({ body }: Message): string[] => peopleIn(body.kind === "text" ? (body.rich ?? []) : []).map((p) => p.id);
@@ -21,7 +24,8 @@ const sizeOf = ({ width, height, bytes }: Small): Small => ({ width, height, byt
 
 /** What the outbox keeps of a message. Its place is fixed here. */
 export function queue(id: string, chatId: string, place: Place, at: number, draft: Draft): Omit<Queued, "state"> {
-    const { text, rich, edits, file, replyTo, poll, spot } = draft;
+    const { text, rich, edits, file, replyTo, poll, spot, thread } = draft;
+    const quoted = thread?.first ?? replyTo;
     return {
         id,
         chatId,
@@ -37,9 +41,10 @@ export function queue(id: string, chatId: string, place: Place, at: number, draf
         ...(spot ? { spot } : {}),
         ...(file ? { file: file.info } : {}),
         ...(file?.small ? { small: sizeOf(file.small) } : {}),
-        ...(replyTo
-            ? { replyTo: { id: replyTo.id, senderName: replyTo.senderName, text: bodyText(lastingCopy(replyTo).body) } }
+        ...(quoted
+            ? { replyTo: { id: quoted.id, senderName: quoted.senderName, text: bodyText(lastingCopy(quoted).body) } }
             : {}),
+        ...(thread ? { thread: { id: thread.first.id, last: thread.last } } : {}),
     };
 }
 
@@ -170,6 +175,7 @@ export const queuedMessage = (q: Queued, me: string): Message => ({
     ...state(q),
     ...(q.edits ? { edited: true } : {}),
     ...(q.replyTo ? { replyTo: q.replyTo } : {}),
+    ...(q.thread ? { thread: q.thread.id } : {}),
 });
 
 /** What the chat list says about a message that is stuck. */

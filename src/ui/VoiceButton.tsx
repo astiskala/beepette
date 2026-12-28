@@ -7,6 +7,7 @@ import { canRecord, record, VOICE_TYPE, type Recording } from "./record.ts";
 import { omit, useUi } from "./state.ts";
 import { keepFiles } from "./tray.ts";
 import { say } from "./notice.ts";
+import { writingIn } from "./threads.ts";
 
 /** The longest recording in seconds. An hour, so that one left running can't fill the memory. */
 const LONGEST = 3600;
@@ -79,9 +80,9 @@ export function VoiceButton({
         try {
             const voice = await recording.stop();
             if (voice) keepFiles(convo, [voice]);
-            else if (useUi.getState().selected === convo) say("The recording was empty. Try recording again.");
+            else if (writingIn(convo)) say("The recording was empty. Try recording again.");
         } catch {
-            if (useUi.getState().selected === convo) say("This browser couldn't prepare the recording.");
+            if (writingIn(convo)) say("This browser couldn't prepare the recording.");
         } finally {
             useUi.setState((s) => ({ preparingVoice: omit(s.preparingVoice, convo) }));
             if (!signal?.aborted) onRecording(false);
