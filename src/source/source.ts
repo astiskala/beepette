@@ -284,8 +284,11 @@ export type Drafts = Record<
     }
 >;
 
-/** Whether the person has verified this browser. Nothing can be sent before that. */
-export type Verification = "checking" | "needed" | "done";
+/** Whether this browser is verified, and whether it has a key for older messages. */
+export type Verification = "checking" | "needed" | "backup needed" | "done";
+
+/** Shows the symbols in order and asks whether they match those on the other device. */
+export type CompareEmoji = (emoji: readonly [symbol: string, name: string][], answer: (same: boolean) => void) => void;
 
 /** What the app is showing before and around the inbox. */
 export type Stage =
@@ -327,6 +330,8 @@ export interface Session {
     signIn(user: string, password: string): Promise<void>;
     /** Uses the account's recovery key once. It is never stored. */
     verify(recoveryKey: string): Promise<void>;
+    /** Starts verification with another device. Closing the dialog cancels it. */
+    verifyWithEmoji(compare: CompareEmoji, signal: AbortSignal): Promise<void>;
     /** Signs this browser out and deletes everything it saved. */
     signOut(): Promise<void>;
     /** Opens the saved data with the person's passphrase. */

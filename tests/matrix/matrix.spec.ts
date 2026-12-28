@@ -121,7 +121,7 @@ test("hides the removal-record room without hiding an ordinary chat with matchin
 test("changes nothing until the browser is verified", async () => {
     await expect(row(world.chats.basic)).toBeVisible();
     await row(world.chats.basic).click();
-    await expect(page.getByText("Verify this browser with your recovery key to send")).toBeVisible();
+    await expect(page.getByText("Verify this browser to send")).toBeVisible();
     await expect(composer()).toHaveCount(0);
     await page.keyboard.press("e");
     await expect(row(world.chats.basic)).toBeVisible();
@@ -137,7 +137,7 @@ test("changes nothing until the browser is verified", async () => {
     await expect(health("Encryption")).toContainText("This browser isn't verified");
     await health("Encryption").getByRole("button", { name: "Verify this browser" }).click();
     await page.getByLabel("Recovery key").fill(world.recoveryKey);
-    await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
     await expect(composer()).toBeVisible({ timeout: 30_000 });
 });
 

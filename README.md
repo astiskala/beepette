@@ -66,8 +66,9 @@ To reach your copy from other devices, put it on a web server with HTTPS. [docs/
 
 ## Sign in
 
-1. Open the hosted app or your own copy (<http://127.0.0.1:5180> for local use) and sign in with your Beeper username and password.
-2. Press **Verify** and enter your recovery key. This lets the browser read encrypted messages. You can't send or change anything before it.
+1. Open the hosted app or your own copy (<http://127.0.0.1:5180> for local use) and sign in with your Beeper username and password. If you normally use an email code, [create a password](https://help.beeper.com/quick-references/how-can-i-reset-or-set-a-password) first.
+2. Press **Verify**, then compare emojis with a device where you already use Beeper, or enter your recovery key. This lets the browser read encrypted messages. You can't send or change anything before it.
+3. If the other device didn't pass on the key for older messages, choose **Unlock older messages** and enter your recovery key.
 
 To leave, open the settings and choose **Sign out**. This deletes local account data and asks Beeper to sign out the device. If Beeper can't be reached, remove the device named Beepette in Beeper's settings.
 

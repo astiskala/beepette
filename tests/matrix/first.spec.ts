@@ -27,6 +27,10 @@ test("says that the first chats are on their way, and never that there are none"
         await page.setViewportSize({ width: 1280, height: 800 });
         proxy.deaf = true;
         await page.goto("/");
+        await expect(page.getByRole("link", { name: "Create or reset a Beeper password" })).toHaveAttribute(
+            "href",
+            "https://help.beeper.com/quick-references/how-can-i-reset-or-set-a-password",
+        );
         await page.getByLabel("Username or email").fill(world.user);
         await page.getByLabel("Password").fill(world.password);
         await page.getByRole("button", { name: "Sign in" }).click();

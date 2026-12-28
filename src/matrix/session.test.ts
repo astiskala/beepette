@@ -163,3 +163,75 @@ describe("a connection", () => {
         expect(connection.source.snapshot().changes).toBe("ended");
     });
 });
+
+describe("verifying with another device", () => {
+    const who = { userId: "@me:beeper.com", deviceId: "D", accessToken: "invented", homeserver: HOME };
+    /** A connection whose library answers as told.. */
+    function connect(library: { pending?: object[]; ask?: () => Promise<object> }) {
+        const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
+            verification: vi.fn(),
+            changed: vi.fn(),
+            ended: vi.fn(),
+        });
+        const { client, guard } = connection as unknown as { client: MatrixClient; guard: GuardState };
+        const ask = vi.fn(library.ask ?? (() => Promise.reject(new Error("DEVICE unreachable"))));
+        vi.spyOn(client, "getCrypto").mockReturnValue({
+            getVerificationRequestsToDeviceInProgress: () => library.pending ?? [],
+            requestOwnUserVerification: ask,
+            getDeviceVerificationStatus: () => Promise.resolve(null),
+        } as unknown as ReturnType<MatrixClient["getCrypto"]>);
+        const verify = (closed = new AbortController().signal) => connection.verifyWithEmoji(vi.fn(), closed);
+        return { connection, guard, ask, verify };
+    }
+    const shut = (guard: GuardState) => expect([guard.emojiUser, guard.signature]).toEqual([undefined, false]);
+
+    it("opens the guard only while it runs, also when it fails", async () => {
+        let during: unknown;
+        const { guard, verify } = connect({
+            ask: () => {
+                during = [guard.emojiUser, guard.signature, guard.changes];
+                return Promise.reject(new Error("DEVICE unreachable"));
+            },
+        });
+        await expect(verify()).rejects.toThrow(/^Can't ask your other devices/);
+        expect(during).toEqual([who.userId, true, false]);
+        shut(guard);
+    });
+    it("never takes over a verification that another device started", async () => {
+        const waiting = connect({ pending: [{ initiatedByMe: false }] });
+        await expect(waiting.verify()).rejects.toThrow("Another verification is open.");
+        expect(waiting.ask).not.toHaveBeenCalled();
+        shut(waiting.guard);
+        const cancel = vi.fn();
+        const theirs = { initiatedByMe: false, isSelfVerification: true, pending: true, cancel };
+        const late = connect({ ask: () => Promise.resolve(theirs) });
+        await expect(late.verify()).rejects.toThrow("Another verification is open.");
+        expect(cancel).not.toHaveBeenCalled();
+        shut(late.guard);
+    });
+    it("cancels its own request when the dialog closes", async () => {
+        const cancel = vi.fn(() => Promise.resolve());
+        const dialog = new AbortController();
+        const request = {
+            ...{ initiatedByMe: true, isSelfVerification: true, pending: true, timeout: null, phase: 2 },
+            ...{ on: vi.fn(), off: vi.fn(), cancel },
+        };
+        const { guard, verify } = connect({ ask: () => Promise.resolve(request) });
+        const result = expect(verify(dialog.signal)).rejects.toThrow();
+        await vi.waitFor(() => expect(request.on).toHaveBeenCalled());
+        dialog.abort();
+        await result;
+        expect(cancel).toHaveBeenCalledOnce();
+        shut(guard);
+    });
+    it("runs one verification at a time, and none after the session ended", async () => {
+        const asked = Promise.withResolvers<object>();
+        const { connection, verify } = connect({ ask: () => asked.promise });
+        const first = expect(verify()).rejects.toThrow();
+        await expect(connection.verify("key")).rejects.toThrow("already in progress");
+        asked.reject(new Error("gone"));
+        await first;
+        connection.stop();
+        await expect(verify()).rejects.toThrow();
+    });
+});

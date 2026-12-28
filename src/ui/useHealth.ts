@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { healthOf, type Check } from "../domain/health.ts";
 import type { Coverage, Status } from "../source/source.ts";
 import { useSnapshot, useSource } from "./data.ts";
+import { useVerification } from "./session.ts";
 import { useIndexed } from "./useIndexed.ts";
 
 /** Calls back when the browser finds or loses a network. Returns a way to stop that. */
@@ -50,6 +51,7 @@ export function useHealth(): Health {
     const { status, changes, outbox } = useSnapshot();
     const online = useSyncExternalStore(watchNetwork, () => navigator.onLine);
     const space = useSpace(status);
+    const backupLocked = useVerification() === "backup needed";
     const ask = useCallback(() => searchCare.coverage(), [searchCare]);
     const { answer: index } = useIndexed({ ask, about: "coverage", entriesIn: none, failed: "" });
     const checks = useMemo(() => {
@@ -60,10 +62,11 @@ export function useHealth(): Health {
                 ...{ ended: changes === "ended", online },
             },
             verified: changes === "on" ? true : changes === "unverified" ? false : undefined,
+            backupLocked,
             storage: { failing: !!status.trouble, used: usage !== undefined && quota ? usage / quota : undefined },
             index,
             unsent: outbox?.map((u) => u.stage) ?? [],
         });
-    }, [status, changes, online, space, index, outbox]);
+    }, [status, changes, backupLocked, online, space, index, outbox]);
     return { checks, status, online, space, index };
 }

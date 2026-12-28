@@ -58,7 +58,7 @@ test.beforeAll(async ({ browser }) => {
     await signedIn();
     await page.getByRole("button", { name: "Verify" }).click();
     await page.getByLabel("Recovery key").fill(world.recoveryKey);
-    await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
     await row(world.chats.basic).click();
     await expect(page.getByRole("textbox", { name: /^Message / })).toBeEnabled({ timeout: 30_000 });
     messageId = await say(world.friend, world.chats.basic, "Shall we meet on Friday?");

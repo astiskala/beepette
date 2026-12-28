@@ -59,6 +59,14 @@ function SignIn({ session }: { session: Session }) {
                         className="field h-10!"
                     />
                 </label>
+                <a
+                    href="https://help.beeper.com/quick-references/how-can-i-reset-or-set-a-password"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block text-sm text-accent underline underline-offset-2"
+                >
+                    Create or reset a Beeper password
+                </a>
                 {error && (
                     <p role="alert" className="text-sm text-danger">
                         {error}
@@ -69,8 +77,8 @@ function SignIn({ session }: { session: Session }) {
                 </button>
             </form>
             <p className="mt-5 text-sm text-soft">
-                Only Beeper Cloud chats are available. You'll need your recovery key to read encrypted messages and send
-                messages.{" "}
+                Only Beeper Cloud chats are available. Verify with another device or your recovery key to read encrypted
+                messages and send messages.{" "}
                 <a href="?demo" className="text-accent underline underline-offset-2">
                     Try it with made-up chats
                 </a>
@@ -154,20 +162,24 @@ function Unlock({ session }: { session: Session }) {
     );
 }
 
-/** Asks to verify this browser. It can be put off to look around first. */
-function Verify() {
+/** Asks to verify this browser, or to unlock older messages. It can be put off to look around first. */
+function Verify({ backup }: { backup: boolean }) {
     const [hidden, setHidden] = useState(false);
     if (hidden) return null;
     return (
         <div
             role="region"
-            aria-label="Verify this browser"
+            aria-label={backup ? "Unlock older messages" : "Verify this browser"}
             className="flex items-center gap-3 border-b border-line bg-tint px-4 py-2 text-sm"
         >
             <KeyRound size={16} className="shrink-0 text-accent" />
-            <p className="min-w-0 flex-1">Verify this browser to read your encrypted messages.</p>
+            <p className="min-w-0 flex-1">
+                {backup
+                    ? "This browser is verified, but the key for older messages hasn't arrived."
+                    : "Verify this browser to read your encrypted messages."}
+            </p>
             <button type="button" onClick={() => useUi.getState().set({ dialog: "verify" })} className="btn btn-main">
-                Verify
+                {backup ? "Unlock older messages" : "Verify"}
             </button>
             <button
                 type="button"
@@ -213,7 +225,10 @@ function Open({ session, stage }: { session: Session; stage: Extract<Stage, { ki
     return (
         <SessionContext value={session}>
             <div className="flex h-full flex-col">
-                {stage.verification === "needed" && <Verify />}
+                {(stage.verification === "needed" || stage.verification === "backup needed") && (
+                    // Hiding one says nothing about the other.
+                    <Verify key={stage.verification} backup={stage.verification === "backup needed"} />
+                )}
                 <div className="min-h-0 flex-1">
                     <App source={stage.source} />
                 </div>

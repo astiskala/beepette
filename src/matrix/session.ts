@@ -7,11 +7,14 @@ import { fault } from "../source/health.ts";
 import * as sdk from "matrix-js-sdk";
 import type { Logger } from "matrix-js-sdk/lib/logger";
 import loglevel from "loglevel";
-import { CryptoEvent, decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
+import { CryptoEvent, decodeRecoveryKey, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api";
+import { VerificationMethod } from "matrix-js-sdk/lib/types";
 import type { MatrixClient } from "matrix-js-sdk";
 import type { Queued } from "../domain/outbox.ts";
-import type { Verification } from "../source/source.ts";
+import type { CompareEmoji, Verification } from "../source/source.ts";
 import type { Vault } from "../storage/vault.ts";
+import { BackupKey } from "./backupKey.ts";
+import { compareWithPeer } from "./emojiVerification.ts";
 import { guardedFetch, newGuard } from "./guard.ts";
 import { FILE } from "./leftovers.ts";
 import type { SearchDesk } from "./messageIndex.ts";
@@ -33,6 +36,7 @@ export interface Credentials {
 }
 
 const DEVICE_NAME = "Beepette";
+const PENDING = "Another verification is open. Cancel it on your other device, then try again here.";
 /** Names the records that hold profile pictures. */
 const PICTURE = "picture:";
 /**
@@ -111,6 +115,8 @@ export class Connection {
     private readonly store: EncryptedSyncStore;
     private readonly desk: SearchDesk | undefined;
     private stopped = false;
+    private verifying = false;
+    private readonly backupKey: BackupKey;
     private saves = true;
     readonly source: MatrixSource;
 
@@ -159,11 +165,13 @@ export class Connection {
             userId: who.userId,
             deviceId: who.deviceId,
             accessToken: who.accessToken,
+            verificationMethods: [VerificationMethod.Sas],
             cryptoCallbacks: {
                 getSecretStorageKey: ({ keys }) =>
                     Promise.resolve(this.key && keys[this.key.id] ? [this.key.id, this.key.bytes] : null),
             },
         });
+        this.backupKey = new BackupKey(this.client, () => void this.checkVerified());
         this.client.on(sdk.HttpApiEvent.SessionLoggedOut, () => {
             // Every request that was under way says so, and so does signing out itself.
             if (this.ended()) return;
@@ -230,22 +238,47 @@ export class Connection {
     /** Checks whether the account has verified this browser, and allows sending only then. */
     private async checkVerified(): Promise<boolean> {
         if (this.ended()) return false;
-        const status = await this.client.getCrypto()?.getDeviceVerificationStatus(this.who.userId, this.who.deviceId);
+        const crypto = this.client.getCrypto();
+        const status = await crypto?.getDeviceVerificationStatus(this.who.userId, this.who.deviceId);
         const verified = status?.crossSigningVerified ?? false;
         if (this.source.snapshot().changes === "ended") return false;
-        this.on.verification(verified ? "done" : "needed");
         // Bridges may ignore messages from a browser the account hasn't verified, so sending waits for that.
         this.source.setChanges(verified ? "on" : "unverified");
+        if (!verified) this.on.verification("needed");
+        else if (!(await this.backupKey.isMissing())) this.on.verification("done");
+        // While a verification runs, the key may still be on its way.
+        else this.on.verification(this.verifying ? "checking" : "backup needed");
         return verified;
     }
 
-    /** Signs this browser with the account's existing identity. Never creates or replaces keys. */
+    /** Runs only one verification at a time, so one method can't change the other's permissions. */
+    private async verificationTask(run: () => Promise<void>): Promise<void> {
+        this.guard.ended.signal.throwIfAborted();
+        if (this.verifying) throw new Error("A verification is already in progress. Try again in a moment.");
+        this.verifying = true;
+        try {
+            await run();
+        } finally {
+            this.verifying = false;
+            await this.checkVerified().catch(none);
+        }
+    }
+
+    /** Signs this browser with the account's existing identity, or only opens its backup if that is done. */
     async verify(text: string): Promise<void> {
+        await this.verificationTask(() => this.verifyRecoveryKey(text));
+    }
+
+    /** Uses the recovery key of the existing secret storage. Never creates or replaces keys. */
+    private async verifyRecoveryKey(text: string): Promise<void> {
         const c = this.client.getCrypto();
         if (!c) throw new Error("Encryption is still starting. Try again in a moment.");
-        const status = await c.getCrossSigningStatus();
-        if (!status.publicKeysOnDevice || !status.privateKeysInSecretStorage)
-            throw new Error("This account has no identity that a recovery key can unlock. Nothing was changed.");
+        const verified = this.guard.changes;
+        if (!verified) {
+            const status = await c.getCrossSigningStatus();
+            if (!status.publicKeysOnDevice || !status.privateKeysInSecretStorage)
+                throw new Error("This account has no identity that a recovery key can unlock. Nothing was changed.");
+        }
         const [id, info] = (await this.client.secretStorage.getKey()) ?? [];
         if (!id || !info) throw new Error("This account has no recovery key.");
         let bytes: Uint8Array<ArrayBuffer>;
@@ -254,14 +287,18 @@ export class Connection {
         } catch {
             throw new Error("That isn't a complete recovery key. Check for missing or mistyped characters.");
         }
-        if (!(await this.client.secretStorage.checkKey(bytes, info)))
-            throw new Error("That recovery key doesn't match this account.");
-        this.key = { id, bytes };
-        this.guard.signature = true;
         try {
-            await c.bootstrapCrossSigning({});
-            // Without a backup, older messages stay locked, and each one says so.
-            await c.loadSessionBackupPrivateKeyFromSecretStorage().catch(none);
+            if (!(await this.client.secretStorage.checkKey(bytes, info)))
+                throw new Error("That recovery key doesn't match this account.");
+            this.key = { id, bytes };
+            this.guard.signature = !verified;
+            if (!verified) await c.bootstrapCrossSigning({});
+            // Without its key, the browser is still verified, and only older messages stay locked.
+            try {
+                await c.loadSessionBackupPrivateKeyFromSecretStorage();
+            } catch {
+                if (verified) throw new Error("The backup of older messages can't be opened with this recovery key.");
+            }
         } catch (e) {
             throw explain(e);
         } finally {
@@ -269,8 +306,48 @@ export class Connection {
             bytes.fill(0);
             this.key = undefined;
         }
+        await this.refreshVerification();
+    }
+
+    /** Verifies this browser with another device of the account, once the person has compared the emojis on both. */
+    async verifyWithEmoji(compare: CompareEmoji, closed: AbortSignal): Promise<void> {
+        await this.verificationTask(async () => {
+            const crypto = this.client.getCrypto();
+            if (!crypto) throw new Error("Encryption is still starting. Try again in a moment.");
+            const signal = AbortSignal.any([closed, this.guard.ended.signal]);
+            signal.throwIfAborted();
+            // The library can hand back a request that another device started. The person agreed to none of those here.
+            if (crypto.getVerificationRequestsToDeviceInProgress(this.who.userId).some((req) => !req.initiatedByMe))
+                throw new Error(PENDING);
+            this.guard.emojiUser = this.who.userId;
+            this.guard.signature = true;
+            let req: VerificationRequest | undefined;
+            try {
+                const started = await crypto.requestOwnUserVerification().catch(() => {
+                    throw new Error("Can't ask your other devices. Check your connection, or use your recovery key.");
+                });
+                if (!started.initiatedByMe || !started.isSelfVerification) throw new Error(PENDING);
+                req = started;
+                await compareWithPeer(req, compare, signal);
+            } finally {
+                try {
+                    if (req?.pending && !this.ended()) await req.cancel().catch(none);
+                } finally {
+                    delete this.guard.emojiUser;
+                    this.guard.signature = false;
+                }
+            }
+            await this.refreshVerification();
+            await this.backupKey.wait(signal);
+        });
+    }
+
+    /** Waits until the server shows the new signature, which is what allows sending. */
+    private async refreshVerification(): Promise<void> {
+        const crypto = this.client.getCrypto();
         for (let i = 0; i < 10; i++) {
-            await c.getUserDeviceInfo([this.who.userId], true);
+            this.guard.ended.signal.throwIfAborted();
+            await crypto?.getUserDeviceInfo([this.who.userId], true);
             if (await this.checkVerified()) return;
             await new Promise((r) => setTimeout(r, 1000));
         }

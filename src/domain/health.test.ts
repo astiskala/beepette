@@ -50,6 +50,12 @@ describe("connection health", () => {
         expect(unsure).toMatchObject({ condition: "unknown" });
         expect(unsure).not.toHaveProperty("remedy");
     });
+    it("offers to unlock older messages only once the browser is verified", () => {
+        const locked = check("encryption", { backupLocked: true });
+        expect(locked).toMatchObject({ condition: "attention", remedy: "unlock" });
+        expect(check("encryption", { backupLocked: false })).toMatchObject({ condition: "healthy" });
+        expect(check("encryption", { verified: false, backupLocked: true })).toMatchObject({ remedy: "verify" });
+    });
     it("only says that saving works when that was seen", () => {
         const offline = { ...fine.connection, kind: "offline" as const };
         expect(check("storage", { storage: { failing: true } })).toMatchObject({ condition: "attention" });

@@ -72,9 +72,13 @@ function factsOf(area: Area, { status, online, space, index }: Known, stages: St
 function useRemedies(): Partial<Record<Remedy, { label: string; run: () => void }>> {
     const session = useContext(SessionContext);
     const set = useUi((s) => s.set);
+    const verify = () => set({ dialog: "verify" });
     return {
         reload: { label: "Reload Beepette", run: () => location.reload() },
-        ...(session ? { verify: { label: "Verify this browser", run: () => set({ dialog: "verify" }) } } : {}),
+        ...(session && {
+            verify: { label: "Verify this browser", run: verify },
+            unlock: { label: "Unlock older messages", run: verify },
+        }),
         outbox: {
             label: "Open the outbox",
             run: () =>

@@ -1,6 +1,6 @@
 import { clearRest, leftFile, leftIn, setAside } from "./leftovers.ts";
 import { fault } from "../source/health.ts";
-import type { Drafts, Leftover, Session, Stage, Unfinished, Verification } from "../source/source.ts";
+import type { CompareEmoji, Drafts, Leftover, Session, Stage, Unfinished, Verification } from "../source/source.ts";
 import { eraseAll, Vault } from "../storage/vault.ts";
 import type { Connection, Credentials } from "./session.ts";
 import { DraftStore } from "./draftStore.ts";
@@ -366,6 +366,12 @@ export class MatrixSession implements Session {
     async verify(recoveryKey: string): Promise<void> {
         if (!this.connection) throw new Error("Still connecting. Try again in a moment.");
         await this.connection.verify(recoveryKey);
+    }
+
+    /** Asks another verified device to verify this browser. */
+    async verifyWithEmoji(compare: CompareEmoji, signal: AbortSignal): Promise<void> {
+        if (!this.connection) throw new Error("Still connecting. Try again in a moment.");
+        await this.connection.verifyWithEmoji(compare, signal);
     }
 
     /** Signs out and erases everything that was stored in this browser. */

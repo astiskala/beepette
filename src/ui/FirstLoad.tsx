@@ -52,7 +52,7 @@ export function FirstLoad() {
                             : `Still working, ${minutes(seconds)} so far. Keep this page open.`}
                     </p>
                     <p className="mt-5 text-sm text-soft">
-                        Meanwhile, find your Beeper recovery key. You'll need it next to read encrypted messages.
+                        Next, you'll verify this browser with another Beeper device or your recovery key.
                     </p>
                 </>
             )}
