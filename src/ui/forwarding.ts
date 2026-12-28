@@ -49,7 +49,7 @@ export async function forward(source: Source, m: Message, to: Conversation): Pro
             const before = s.drafts[to.id]?.trimEnd();
             return { drafts: { ...s.drafts, [to.id]: before ? `${before}\n${words}` : words } };
         });
-    requestAnimationFrame(focusComposer);
+    requestAnimationFrame(() => focusComposer());
     if (!("mime" in m.body)) return;
     const media = m.body;
     try {

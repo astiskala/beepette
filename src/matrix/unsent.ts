@@ -7,7 +7,7 @@ import type { Account, Chat, Message } from "../domain/types.ts";
 import { byChat, type Unsent } from "../domain/unsent.ts";
 import { unlock, type Expiry } from "./latest.ts";
 import { deliveryIn, isReportOn, toMessage } from "./messages.ts";
-import { OURS, queuedMessage } from "./queue.ts";
+import { isFromHere, queuedMessage } from "./queue.ts";
 import { accountIn } from "./rooms.ts";
 
 /** How long a message may take to leave before it is listed, in milliseconds. Most are gone sooner. */
@@ -22,10 +22,6 @@ interface Unconfirmed {
     message: Message;
     stage: "held" | "failed" | "unknown";
 }
-
-/** Whether a message was sent by this browser. Beeper adds those written in a network's own app without a report. */
-const isFromHere = (e: MatrixEvent): boolean =>
-    (e.getTxnId() ?? e.getUnsigned().transaction_id)?.startsWith(OURS) === true;
 
 /**
  * The person's recent messages in a chat that Beeper has and the network hasn't taken, with the moments at which that

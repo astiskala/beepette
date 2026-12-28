@@ -119,6 +119,7 @@ export async function createWorld(): Promise<World> {
     };
     const whatsapp = await chat("Dana (WhatsApp)", "WhatsApp", {
         reply: 2,
+        thread: 2,
         max_text_length: 500,
         reaction: 2,
         edit: 2,

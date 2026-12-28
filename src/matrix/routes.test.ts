@@ -152,6 +152,48 @@ describe("where a waiting message goes", () => {
         await vi.waitFor(() => expect(problem()).toMatch(/network or account changed/));
         expect(writes()).toEqual([]);
     });
+    it("holds back a reply whose thread would lose it, since the bridge would put it in the chat", async () => {
+        const threads = features({ ...can, thread: 2 });
+        const root = text(FRIEND, "Who can host?");
+        const send = () => {
+            const first = source.page(CHAT).messages.find((m) => m.id === root.event_id);
+            if (!first) throw new Error("Not loaded");
+            source.send(CHAT, { text: "I can", thread: { first, last: first.id } });
+        };
+        let room = await open(bridged(), threads, root);
+        send();
+        await receive(room, [
+            { ...raw("m.room.redaction", FRIEND, {}), redacts: root.event_id, content: { redacts: root.event_id } },
+        ]);
+        live();
+        await vi.waitFor(() => expect(problem()).toMatch(/was deleted/));
+        expect(writes()).toEqual([]);
+
+        room = await open(bridged(), threads, root);
+        send();
+        await receive(room, [{ ...features(), origin_server_ts: Date.now() + 1000 }]);
+        live();
+        await vi.waitFor(() => expect(problem()).toMatch(/doesn't allow that/));
+        expect(send).toThrow(/doesn't allow that/);
+        expect(writes()).toEqual([]);
+
+        await open(bridged(), threads, text(FRIEND, "hi"));
+        const thread = { id: String(root.event_id), last: String(root.event_id) };
+        const at = { chatId: CHAT, accountId: "whatsapp", login: null };
+        source.outbox.restore([{ id: "old", ...at, text: "I can", at: 1, state: "failed", thread }]);
+        live();
+        source.retry(CHAT, "old");
+        await vi.waitFor(() => expect(problem()).toMatch(/isn't loaded/));
+        expect(writes()).toEqual([]);
+    });
+    it("holds back a reply in a thread while the network may not have its first message", async () => {
+        const mine = { ...text(ME, "Who can host?"), unsigned: { transaction_id: "beepette-1" } };
+        await open(bridged(), features({ ...can, thread: 2 }), mine);
+        const [first] = source.page(CHAT).messages;
+        if (!first) throw new Error("Not loaded");
+        const send = () => source.send(CHAT, { text: "I can", thread: { first, last: first.id } });
+        expect(send).toThrow(/hasn't reached the network yet/);
+    });
     it("holds for the account too, when there are two on one network", async () => {
         const room = await open(login("first"), features(), text(FRIEND, "hi"));
         source.send(CHAT, { text: "from the first" });

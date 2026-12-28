@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Chat } from "../domain/types.ts";
-import { hints, invitation, type Ready } from "./outgoing.ts";
+import { draftsFor, hints, invitation, type Ready } from "./outgoing.ts";
 
 const chat = (formatting: string[]) => ({ capabilities: { formatting } }) as unknown as Chat;
 const file = (rule: { caption?: boolean; maxCaption?: number }) =>
@@ -20,6 +20,13 @@ it("says where the words of files go, as the messages will be built", () => {
         "Add a caption",
         "Write a message to go after the files",
     ]);
+});
+
+it("puts every file and the words after them in the same thread", () => {
+    const thread = { first: { id: "$root" }, last: "$latest" } as Ready["thread"];
+    const ready = { chat: chat([]), text: "Words", reply: undefined, thread, edits: undefined, files: [bare, bare] };
+    const drafts = draftsFor({ ...ready, people: [] }, true);
+    expect(drafts.map((d) => [d.text, d.thread])).toEqual(["", "", "Words"].map((text) => [text, thread]));
 });
 
 it("warns only about marks that would go out as typed", () => {

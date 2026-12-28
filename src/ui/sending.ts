@@ -13,22 +13,21 @@ import { dropFile } from "./tray.ts";
  * Records that something was sent to one chat of a conversation. The person's pick of a network is used up. From here
  * on a merged chat goes by its newest message, which is this one.
  */
-export function noteSent(c: Convo, chat: Chat): void {
+export function noteSent(c: Convo, chat: Chat, inThread = false): void {
     // A slow clock must not put it before what is there already.
     const others = c.chats.map(({ lastMessage: m }) => (m && m !== "none" ? m.at + 1 : 0));
     const at = Math.max(Date.now(), ...others);
     useUi.setState((s) => ({
-        // A poll can leave while an unrelated draft still needs its destination.
-        ...(!s.drafts[c.id]?.trim() && !s.attached[c.id]?.length && !s.reading[c.id]
+        // A poll can leave while an unrelated draft still needs its destination. A thread never used the pick.
+        ...(!inThread && !s.drafts[c.id]?.trim() && !s.attached[c.id]?.length && !s.reading[c.id]
             ? { routes: omit(s.routes, c.id), held: omit(s.held, c.id) }
             : {}),
         sentOn: { ...s.sentOn, [c.id]: { chatId: chat.id, at } },
     }));
 }
 
-/** Sends what is written and attached, and then clears it. If it can't be queued, everything stays. */
-export function sendAll(source: Source, c: Convo, ready: Ready): void {
-    const convo = c.id;
+/** Sends what is written and attached under this name, and then clears it. If it can't be queued, everything stays. */
+export function sendAll(source: Source, c: Convo, convo: string, ready: Ready): void {
     try {
         sendIn(source, ready.chat.id, draftsFor(ready, useUi.getState().markers));
     } catch (e) {
@@ -46,5 +45,5 @@ export function sendAll(source: Source, c: Convo, ready: Ready): void {
                   replies: omit(s.replies, convo),
               },
     );
-    if (!ready.edits) noteSent(c, ready.chat);
+    if (!ready.edits) noteSent(c, ready.chat, !!ready.thread);
 }

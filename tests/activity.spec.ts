@@ -199,7 +199,6 @@ test.describe("threads", () => {
         await expect(thread(page).locator("[data-msg]")).toHaveCount(4);
         await expect(thread(page).locator("[data-msg]").last()).toBeFocused();
         await expect(item(page, HOSTING).getByRole("button")).toHaveAttribute("aria-current", "true");
-        await expect(thread(page).getByRole("textbox")).toHaveCount(0);
         await expect(tab(page, "Threads")).toHaveAttribute("aria-selected", "true");
         await page.locator("[data-activity]").first().focus();
         await tab(page, "All").click();

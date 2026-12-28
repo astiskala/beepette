@@ -3,6 +3,7 @@
 import { attach } from "./files.ts";
 import { omit, useUi, type Attached } from "./state.ts";
 import { focusComposer, say } from "./notice.ts";
+import { writingIn } from "./threads.ts";
 
 /** Keeps a conversation from sending while a file for it is still being read. */
 export async function whileReading<T>(convo: string, work: Promise<T>): Promise<T> {
@@ -18,8 +19,9 @@ export async function whileReading<T>(convo: string, work: Promise<T>): Promise<
 
 /** Holds files for this conversation until the person sends or removes them. */
 export async function addFiles(convo: string, files: File[]): Promise<void> {
-    // Once reading finishes the focus may belong to a different chat.
-    if (useUi.getState().selected === convo) focusComposer();
+    // The person may have gone on to a different chat.
+    const at = writingIn(convo);
+    if (at) focusComposer(at);
     const results = await whileReading(convo, Promise.allSettled(files.map(attach)));
     keepFiles(
         convo,

@@ -11,6 +11,7 @@ import { blockedReason } from "../domain/route.ts";
 import type { Chat, Message } from "../domain/types.ts";
 import type { Draft } from "../source/source.ts";
 import { toMessage } from "./messages.ts";
+import { isFromHere } from "./queue.ts";
 import * as rooms from "./rooms.ts";
 
 const NOT_ALLOWED = "This chat's network doesn't allow that, or not any more.";
@@ -67,6 +68,20 @@ export function forbidsVote(
     );
 }
 
+/**
+ * Why a message may not go into a thread. A bridge that doesn't know the thread's first message puts the reply in the
+ * chat itself, where others see it, so it must be loaded, still there, and known to the network.
+ */
+function forbidsThread(room: Room, known: Chat | undefined, root: string): string | undefined {
+    const event = room.findEventById(root);
+    if (!event) return "The first message of this thread isn't loaded. Scroll up to it, then try again.";
+    const first = toMessage(room, event, room.myUserId);
+    if (first.body.kind === "deleted") return "The first message of this thread was deleted, so it takes no replies.";
+    if (first.delivery === "accepted" && isFromHere(event))
+        return "The first message of this thread hasn't reached the network yet.";
+    return forbids(room, known, root, "thread");
+}
+
 /** Why a queued edit, reply or file may not leave, going by what the network allows now. */
 function outdated(room: Room, known: Chat | undefined, item: Queued): string | undefined {
     const can = rooms.capabilitiesOf(room);
@@ -76,7 +91,9 @@ function outdated(room: Room, known: Chat | undefined, item: Queued): string | u
             return "The message this changes isn't loaded. Scroll up to it, then try again.";
         return canEdit(can, item.editsAt, Date.now()) ? undefined : NOT_ALLOWED;
     }
-    const missing = [item.replyTo && !can.reply, item.poll && !can.polls, item.spot && !can.location];
+    const stopped = item.thread && forbidsThread(room, known, item.thread.id);
+    if (stopped) return stopped;
+    const missing = [item.replyTo && !item.thread && !can.reply, item.poll && !can.polls, item.spot && !can.location];
     if (missing.some(Boolean)) return NOT_ALLOWED;
     if (!item.file) return undefined;
     const fit = fitFile(item.file, can, "This chat's network");
@@ -94,17 +111,18 @@ export function stopQueued(room: Room | null | undefined, known: Chat | undefine
 export function placeFor(
     room: Room | null | undefined,
     shown: { chat: Chat; place: rooms.Place | undefined } | undefined,
-    { edits, replyTo }: Draft,
+    { edits, replyTo, thread }: Draft,
 ): rooms.Place {
     const blocked = shown ? blockedReason(shown.chat) : "This chat is gone.";
     if (blocked) throw new Error(blocked);
     const place = room && rooms.placeOf(room);
     if (!place || !rooms.samePlace(place, shown?.place)) throw new Error(MOVED);
-    if ([edits, replyTo].some((m) => m && m.chatId !== room.roomId))
+    if ([edits, replyTo, thread?.first].some((m) => m && m.chatId !== room.roomId))
         throw new Error("That message is in another chat.");
     const stopped =
         (edits && forbids(room, shown?.chat, edits.id, "edit", edits)) ??
-        (replyTo && forbids(room, shown?.chat, replyTo.id, "reply", replyTo));
+        (replyTo && forbids(room, shown?.chat, replyTo.id, "reply", replyTo)) ??
+        (thread && forbidsThread(room, shown?.chat, thread.first.id));
     if (stopped) throw new Error(stopped);
     return place;
 }

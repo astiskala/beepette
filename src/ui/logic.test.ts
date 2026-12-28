@@ -216,7 +216,7 @@ describe("working with a message", () => {
     });
 
     it("has a menu for what there is to copy, open or explain", () => {
-        const no = { reply: false, react: false, edit: false, remove: false, vote: false };
+        const no = { reply: false, thread: false, react: false, edit: false, remove: false, vote: false };
         const call = message({ body: { kind: "call", video: false } });
         expect(hasItems(message(), no, false)).toBe(true);
         expect(hasItems(call, no, false)).toBe(false);

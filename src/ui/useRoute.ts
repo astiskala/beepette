@@ -4,8 +4,11 @@ import type { Chat, Message } from "../domain/types.ts";
 import { useUi } from "./state.ts";
 import { useNow } from "./useNow.ts";
 
-/** Where a message would go now. An edit or a reply is bound to the chat of its message. */
-export function useRoute(c: Conversation, bound: Message | undefined): { route: SendRoute; target: Chat | undefined } {
+/** Where a message would go now. An edit, a reply or a thread is bound to the chat of its message. */
+export function useRoute(
+    c: Conversation,
+    bound: Pick<Message, "chatId"> | undefined,
+): { route: SendRoute; target: Chat | undefined } {
     const held = useUi((s) => s.held[c.id]);
     const chosen = useUi((s) => s.routes[c.id]) ?? held;
     const preferred = useUi((s) => s.preferred[c.id]);

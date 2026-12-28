@@ -4,12 +4,13 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import { AlarmClock, BellOff, ListChecks, TriangleAlert } from "lucide-react";
 import type { MouseEvent, ReactElement } from "react";
 import { isUnread, type Conversation } from "../domain/inbox.ts";
+import { partsOf } from "../domain/threads.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { bulkActions } from "./bulk.ts";
 import { chatActions, type ChatAction } from "./chatActions.ts";
 import { useSnapshot, useSource } from "./data.ts";
-import { useDraftText } from "./draftList.ts";
+import { useDraftOf } from "./draftList.ts";
 import { DiscardDraft, DraftRow } from "./DraftRows.tsx";
 import { dueTime, listTime, reminderText } from "./format.ts";
 import { MAC } from "./keys.ts";
@@ -59,7 +60,7 @@ const pressed = (e: MouseEvent<HTMLElement>) => e.currentTarget.dataset.popupOpe
  * What a click on a chat does. It opens the chat, or picks it while chats are being picked. Ctrl or Cmd picks it at any
  * time, and Shift picks up to it.
  */
-function usePress(c: Conversation, order: Conversation[]) {
+function usePress(c: Conversation, order: Conversation[], thenDo?: () => void) {
     const source = useSource();
     const can = useSnapshot().changes === "on";
     const picks = usePicking((s) => !!s.ids);
@@ -68,7 +69,10 @@ function usePress(c: Conversation, order: Conversation[]) {
         if (pressed(e)) return;
         if (can && e.shiftKey) pickTo(order, c.id, useUi.getState().selected);
         else if (picks || (can && (MAC ? e.metaKey : e.ctrlKey))) toggle(c.id);
-        else open(source, c);
+        else {
+            open(source, c);
+            thenDo?.();
+        }
     };
     return { on, picks, press: { onClick, ...(picks ? { role: "checkbox", "aria-checked": on } : {}) } };
 }
@@ -105,7 +109,7 @@ function Marks({ c }: { c: Conversation }) {
 export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }) {
     const { on, picks, press } = usePress(c, order);
     const active = useUi((s) => s.selected === c.id);
-    const draft = useDraftText(c.id);
+    const { text: draft } = useDraftOf(c);
     const blocked = c.chats.every((x) => x.route.state !== "clear");
     return (
         <RowMenu c={c} order={order}>
@@ -154,9 +158,17 @@ export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }
     );
 }
 
-/** One chat in the list of drafts. While chats are picked, a press can't discard a draft by mistake. */
+/**
+ * One chat in the list of drafts. A draft in a thread opens with the thread. While chats are picked, a press can't
+ * discard a draft by mistake.
+ */
 export function DraftedChat({ c, order }: { c: Conversation; order: Conversation[] }) {
-    const { on, picks, press } = usePress(c, order);
+    const thread = partsOf(useDraftOf(c).id);
+    const { on, picks, press } = usePress(
+        c,
+        order,
+        thread && (() => useUi.setState({ thread: { ...thread, from: thread.root } })),
+    );
     return (
         <>
             <RowMenu c={c} order={order}>

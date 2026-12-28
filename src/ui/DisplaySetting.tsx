@@ -70,7 +70,7 @@ const EXAMPLE = layoutTimeline([
     says(1, false, "They have the good bread again."),
     says(2, true, "Yes! Save me a loaf if I'm late.", { delivery: "delivered" }),
 ]);
-const NOTHING = { reply: false, react: false, edit: false, remove: false, vote: false };
+const NOTHING = { reply: false, thread: false, react: false, edit: false, remove: false, vote: false };
 
 /** How messages look with these settings. It is only a picture: nothing in it can be pressed. */
 const Example = () => (

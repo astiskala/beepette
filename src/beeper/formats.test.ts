@@ -241,6 +241,9 @@ describe("network features", () => {
             maxTextLength: 4096,
         });
         expect(capabilitiesFrom({ reply: "2", max_text_length: 0 }).reply).toBe(false);
+        expect([2, 1, 0, -1, "2"].map((thread) => capabilitiesFrom({ thread }).thread)).toEqual([
+            ...[true, true, undefined, undefined, undefined],
+        ]);
     });
     it("knows whether polls can be made, and what they may hold", () => {
         expect(capabilitiesFrom({ poll: 2, poll_max_options: 12, poll_option_max_length: 100 }).polls).toEqual({

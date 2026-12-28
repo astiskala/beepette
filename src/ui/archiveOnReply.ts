@@ -2,16 +2,21 @@
 
 import { useEffect, useRef } from "react";
 import { buildConversations, isUnread, type Conversation } from "../domain/inbox.ts";
+import { isOf } from "../domain/threads.ts";
 import type { Draft, Source } from "../source/source.ts";
 import { archive, neighbour } from "./actions.ts";
 import { useSource, type Inbox } from "./data.ts";
+import { draftIds, draftsOf } from "./draftList.ts";
 import { omit, useUi } from "./state.ts";
 
-/** Sends these in order. If the person wants that, the chat is archived once they have arrived. */
+/**
+ * Sends these in order. If the person wants that, the chat is archived once they have arrived. A reply in a thread
+ * doesn't count, because the thread is open and closes with the chat.
+ */
 export function sendIn(source: Source, chatId: string, drafts: Draft[]): void {
     const known = source.page(chatId).messages.map((m) => m.id);
     for (const d of drafts) source.send(chatId, d);
-    if (!useUi.getState().archiveOnReply || drafts.some((d) => d.edits)) return;
+    if (!useUi.getState().archiveOnReply || drafts.some((d) => d.edits ?? d.thread)) return;
     useUi.setState((s) => ({ replied: { ...s.replied, [chatId]: s.replied[chatId] ?? known } }));
 }
 
@@ -42,12 +47,10 @@ function stays(source: Source, c: Conversation, chatId: string): boolean {
         c.pinOrder !== undefined ||
         isUnread(c) ||
         source.page(chatId).messages.at(-1)?.mine !== true ||
-        !!s.drafts[c.id]?.trim() ||
+        draftsOf(c, draftIds(s)).length > 0 ||
         !!s.replies[c.id] ||
         !!s.edits[c.id] ||
-        !!s.attached[c.id]?.length ||
-        !!s.reading[c.id] ||
-        !!s.preparingVoice[c.id]
+        [s.reading, s.preparingVoice].some((all) => Object.entries(all).some(([id, on]) => on && isOf(c, id)))
     );
 }
 

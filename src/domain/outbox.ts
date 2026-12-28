@@ -35,7 +35,10 @@ export interface Queued {
     readonly poll?: { options: { id: string; text: string }[]; most: number };
     /** People the message named before this edit. They aren't told again. */
     readonly told?: string[];
+    /** In a thread, its first message. */
     replyTo?: NonNullable<Message["replyTo"]>;
+    /** The ids of the message that started its thread, and of the newest one there when this was written. */
+    readonly thread?: { id: string; last: string };
     readonly at: number;
     state: "waiting" | "sending" | "failed" | "unknown";
     problem?: string;
