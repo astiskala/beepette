@@ -124,7 +124,7 @@ for (const [width, height] of [
         await expect(help.getByRole("heading", { name: "Shortcuts" })).toBeInViewport({ ratio: 1 });
         await expect(help.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
         await page.keyboard.press("End");
-        await expect(help.getByText("Show shortcuts")).toBeInViewport({ ratio: 1 });
+        await expect(help.getByText("Show shortcuts, also while writing")).toBeInViewport({ ratio: 1 });
         // Browsers can ignore a key that comes while they are still scrolling, so it is pressed until it works.
         await expect(async () => {
             await page.keyboard.press("Home");

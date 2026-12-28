@@ -13,8 +13,17 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
 );
 
 /** The line that opens and closes what is folded away, with an arrow that says whether it is open. */
-export const Fold = ({ className = "", children }: { className?: string; children: ReactNode }) => (
-    <summary className={`fold ${className}`}>
+export const Fold = ({
+    className = "",
+    first = false,
+    children,
+}: {
+    className?: string;
+    /** It gets the focus when the settings open. */
+    first?: boolean;
+    children: ReactNode;
+}) => (
+    <summary data-first={first || undefined} className={`fold ${className}`}>
         <ChevronRight size={15} aria-hidden />
         {children}
     </summary>

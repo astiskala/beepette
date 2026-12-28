@@ -56,14 +56,14 @@ function ReportText() {
 }
 
 /**
- * The part of the settings that helps to report a problem. The report is made only once this is opened, so that the
+ * The part of the settings with the ways to reach the project. The report is made only once this is opened, so that the
  * settings don't follow every change to the chats.
  */
 export function Report() {
     const [open, setOpen] = useState(false);
     return (
         <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <Fold>Report a problem</Fold>
+            <Fold>Feedback</Fold>
             {open && <ReportText />}
         </details>
     );

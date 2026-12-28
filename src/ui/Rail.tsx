@@ -1,19 +1,12 @@
-import { Keyboard, Monitor, Moon, Settings, Sun } from "lucide-react";
+import { Keyboard, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { unreadTotals } from "../domain/inbox.ts";
 import { LabelBadge, NetworkBadge } from "./bits.tsx";
 import { useInbox } from "./data.ts";
-import { useUi, type Theme } from "./state.ts";
+import { useUi } from "./state.ts";
 import { usePhone } from "./touch.ts";
 import { useViews } from "./useViews.ts";
 import type { ViewItem } from "./views.ts";
-
-/** How the theme button looks for each theme, and which theme it goes to next. */
-const THEMES: Record<Theme, { next: Theme; icon: typeof Sun; label: string }> = {
-    system: { next: "light", icon: Monitor, label: "Theme: same as device" },
-    light: { next: "dark", icon: Sun, label: "Theme: light" },
-    dark: { next: "system", icon: Moon, label: "Theme: dark" },
-};
 
 /** What the number on a list counts, unless it is what waits there. */
 const COUNTED: Partial<Record<ViewItem["id"], "unread" | "new" | "not arrived">> = {
@@ -69,12 +62,11 @@ function RailButton({
 /** The narrow bar with the views, networks, labels and settings: at the side, or at the bottom of a phone. */
 export function Rail() {
     const { all, networks, labels } = useInbox();
-    const { view, network, label, theme, letterKeys, set } = useUi();
+    const { view, network, label, letterKeys, set } = useUi();
     const everywhere = !network && !label;
     // Activity stays open for a network or label. The other lists give way to the inbox.
     const within = view === "activity" ? view : "inbox";
     const totals = unreadTotals(all);
-    const T = THEMES[theme];
     // On a phone the menu above the list has the rest, which leaves room for the networks.
     const phone = usePhone();
     const views = useViews().filter(
@@ -137,15 +129,6 @@ export function Rail() {
                     </RailButton>
                 ))}
             </div>
-            <button
-                type="button"
-                className="icon-btn phone:hidden"
-                title={T.label}
-                aria-label={T.label}
-                onClick={() => set({ theme: T.next })}
-            >
-                <T.icon size={17} />
-            </button>
             <button
                 type="button"
                 className="icon-btn"

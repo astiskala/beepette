@@ -14,3 +14,17 @@ export const withReason = (text: string, e: unknown): string => (e instanceof Er
 
 /** Puts the cursor in the message box, if one is open. */
 export const focusComposer = (): void => document.getElementById("composer")?.focus();
+
+/** Opens the settings at the part that says what works and what doesn't. */
+export const showTroubleshooting = (): void =>
+    useUi.getState().set({ dialog: "settings", settingsAt: "troubleshooting" });
+
+/** Undoes the last change, for as long as the message about it offers that. Returns true if there was one. */
+export function undoLast(): boolean {
+    const { toast, set } = useUi.getState();
+    if (!toast?.undo) return false;
+    // Before the action, which may have something to say itself.
+    set({ toast: undefined });
+    toast.undo();
+    return true;
+}

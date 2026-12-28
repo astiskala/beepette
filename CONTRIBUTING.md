@@ -73,7 +73,7 @@ Document a decision only if it lasts and a future contributor would otherwise un
 
 ## Production versions
 
-The publish job reserves a stable `vMAJOR.MINOR.PATCH` tag for each new production revision before uploading it. A retry keeps the tag, including after a partial deployment. The highest change since the previous tag wins. Use `feat:` or `feat(scope):` for a minor release and `type!:` or a `BREAKING CHANGE:` footer for a major release. Other changes increment the patch. The build updates the package version in CI so About shows the deployed version without a follow-up commit.
+The publish job reserves a stable `vMAJOR.MINOR.PATCH` tag for each new production revision before uploading it. A retry keeps the tag, including after a partial deployment. The highest change since the previous tag wins. Use `feat:` or `feat(scope):` for a minor release and `type!:` or a `BREAKING CHANGE:` footer for a major release. Other changes increment the patch. The build updates the package version in CI so the settings show the deployed version without a follow-up commit.
 
 ## Pull requests
 

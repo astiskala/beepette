@@ -99,7 +99,7 @@ test("shows pictures of people, and initials for those without one", async ({ pa
 
 test("changing scope immediately retires the old hits, even before search runs", async ({ page }) => {
     await row(page, "studio").click();
-    await command(page, "Shift+f");
+    await page.keyboard.press("/");
     const search = dialog(page);
     const input = search.getByRole("combobox");
     await input.fill("celery");

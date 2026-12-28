@@ -2,11 +2,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { command, isNoise } from "./browsers.ts";
 
-const care = (page: Page) => page.getByRole("region", { name: "Search", exact: true });
+const care = (page: Page) => page.getByRole("group", { name: "Search index", exact: true });
 const press = (page: Page, name: string) => care(page).getByRole("button", { name, exact: true }).click();
+/** The line about search, which says what state the index is in. */
+const line = (page: Page) =>
+    page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Search and Activity" }) });
 const openSettings = async (page: Page) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByText("Troubleshooting", { exact: true }).click();
+    await expect(line(page).getByRole("img", { name: /Working|Limited|Under way/ })).toBeVisible();
+    if (!(await care(page).isVisible())) await line(page).getByText("Details").click();
     await expect(care(page)).toContainText("Space used");
 };
 /** What stands beside a name in the list of facts. */
@@ -66,7 +71,7 @@ test("clears only after asking, with the keyboard alone, and search says so", as
     await page.keyboard.press("Enter");
     await expect(fact(page, "Messages search can find")).toHaveText("0");
     await expect(clear).toHaveCount(0);
-    await expect(care(page)).toContainText("Search and Activity stay empty until you rebuild it.");
+    await expect(line(page)).toContainText("Search and Activity stay empty until you rebuild it.");
     await expect(care(page).getByRole("button", { name: "Rebuild index" })).toBeFocused();
     await page.keyboard.press("Escape");
 

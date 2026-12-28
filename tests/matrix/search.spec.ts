@@ -18,7 +18,12 @@ const dialog = () => page.getByRole("dialog", { name: "Search messages" });
 const hits = () => page.getByRole("listbox", { name: "Results" }).getByRole("option");
 const live = () => expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
 const search = async (words: string) => {
-    if (!(await dialog().isVisible())) await command(page, "Shift+f");
+    if (!(await dialog().isVisible())) {
+        await command(page, "Shift+f");
+        // From an open chat, the keys search only that one.
+        const here = dialog().getByRole("checkbox", { name: /^Only/ });
+        if (await here.isVisible()) await here.uncheck();
+    }
     await page.getByRole("combobox", { name: "Search messages" }).fill(words);
 };
 /** Asks again until the index has caught up. */
@@ -323,10 +328,15 @@ test("follows what happens to the messages it shows, without being asked again",
     await closeSearch();
 });
 
-const care = () => page.getByRole("region", { name: "Search", exact: true });
+const care = () => page.getByRole("group", { name: "Search index", exact: true });
+/** The line about search, which says what state the index is in. */
+const line = () =>
+    page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Search and Activity" }) });
 const openCare = async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByText("Troubleshooting", { exact: true }).click();
+    await expect(line().getByRole("img", { name: /Working|Limited|Under way/ })).toBeVisible();
+    if (!(await care().isVisible())) await line().getByText("Details").click();
     await expect(care()).toContainText("Space usedAbout");
 };
 const closeSettings = () =>
@@ -337,7 +347,7 @@ test("rebuilds the index as far back as before, also after an interruption", asy
     proxy.history = "lose";
     await care().getByRole("button", { name: "Rebuild index" }).click();
     await expect(care().getByRole("alert")).toContainText("Couldn't get all messages");
-    await expect(care()).toContainText("A rebuild was interrupted");
+    await expect(line()).toContainText("A rebuild was interrupted");
     proxy.history = undefined;
     await page.reload();
     await live();
@@ -348,7 +358,7 @@ test("rebuilds the index as far back as before, also after an interruption", asy
     await openCare();
     proxy.history = "wait";
     await care().getByRole("button", { name: "Rebuild index" }).click();
-    await expect(care()).toContainText(/Reading messages: \d of \d chats/);
+    await expect(line()).toContainText(/Reading messages: \d of \d chats/);
     proxy.history = undefined;
     await expect(care().getByRole("button", { name: "Rebuild index" })).toBeVisible({ timeout: 20_000 });
     await closeSettings();
@@ -367,7 +377,7 @@ test("clears the index and nothing else, until it is rebuilt", async () => {
     const before = (await onDisk()).names.filter((n) => !n.startsWith("index"));
     await care().getByRole("button", { name: "Clear index" }).click();
     await care().getByRole("button", { name: "Clear the index" }).click();
-    await expect(care()).toContainText("The index was cleared");
+    await expect(line()).toContainText("The index was cleared");
     await expect(care()).toContainText("Messages search can find0");
     const after = (await onDisk()).names;
     expect(after.filter((n) => n.startsWith("index"))).toEqual(["index cleared"]);

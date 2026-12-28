@@ -91,7 +91,7 @@ test("keeps the draft and the network of a merged chat, and sends nothing", asyn
 
 test("goes back to a search result with its search", async ({ page }) => {
     await row(page, "daniela").click();
-    await command(page, "Shift+f");
+    await page.keyboard.press("/");
     const words = page.getByRole("combobox", { name: "Search messages" });
     await words.fill("the");
     await expect(page.getByRole("dialog").getByRole("option").nth(3)).toBeVisible();

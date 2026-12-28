@@ -15,6 +15,8 @@ import { Confirm } from "./Confirm.tsx";
 import { ReactDialog } from "./QuickReactions.tsx";
 import { RequestBar } from "./RequestBar.tsx";
 import { useUi } from "./state.ts";
+import { MOD } from "./keys.ts";
+import { showTroubleshooting } from "./notice.ts";
 import { focusRow, nearest } from "./rowFocus.ts";
 import { rowId } from "./useTarget.ts";
 import { toggleDetails } from "./threads.ts";
@@ -182,9 +184,9 @@ function Connection() {
                         <button
                             type="button"
                             className="shrink-0 font-medium text-ink underline underline-offset-2 touch:-my-2 touch:min-h-9"
-                            onClick={() => useUi.getState().set({ dialog: "health" })}
+                            onClick={showTroubleshooting}
                         >
-                            Connection health
+                            Troubleshooting
                         </button>
                     )}
                 </p>
@@ -210,7 +212,7 @@ function Typing({ c }: { c: Convo }) {
 /** The open chat, with its header, messages and composer. */
 export function Conversation({ c }: { c: Convo }) {
     const { dir } = useInbox();
-    const { details, thread, set } = useUi();
+    const { details, thread, letterKeys, set } = useUi();
     const places = placesOf(c, dir);
     const { over, handlers } = useDrop(c);
     return (
@@ -241,7 +243,7 @@ export function Conversation({ c }: { c: Convo }) {
                         type="button"
                         className="icon-btn"
                         aria-label="Search this chat"
-                        title="Search this chat"
+                        title={`Search this chat (${MOD}+Shift+F)`}
                         onClick={() => set({ dialog: "search", search: { query: "", here: true } })}
                     >
                         <Search size={18} />
@@ -253,7 +255,7 @@ export function Conversation({ c }: { c: Convo }) {
                         id="details"
                         aria-pressed={details && !thread}
                         aria-label="Details"
-                        title="Details"
+                        title={letterKeys ? "Details (D)" : "Details"}
                         onClick={toggleDetails}
                     >
                         <PanelRight size={18} className="phone:hidden" />

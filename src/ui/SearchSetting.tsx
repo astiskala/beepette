@@ -3,7 +3,6 @@ import type { Coverage } from "../source/source.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { dateName, fileSize } from "./format.ts";
 import { wordsOf } from "./notice.ts";
-import { useUi } from "./state.ts";
 import { useTask } from "./useTask.ts";
 
 /** How long to wait before asking again what the index holds, in milliseconds. */
@@ -88,14 +87,9 @@ const Facts = ({ of: { count, since, locked, bytes } }: { of: Coverage }) => (
 const Reading = ({ done, total, onStop }: { done: number; total: number; onStop: () => void }) => (
     <div className="mt-3">
         <progress aria-label="Reading messages" className="pick-progress" value={done} max={total} />
-        <div className="mt-2 flex items-center justify-between gap-3">
-            <p>
-                Reading messages: {whole.format(done)} of {whole.format(total)} {total === 1 ? "chat" : "chats"}
-            </p>
-            <button type="button" data-next className="side-btn" onClick={onStop}>
-                Stop
-            </button>
-        </div>
+        <button type="button" data-next className="side-btn mt-2" onClick={onStop}>
+            Stop
+        </button>
     </div>
 );
 
@@ -117,14 +111,10 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
     </div>
 );
 
-/** What to know about the index in the state it is in. */
-function noteOn({ cleared, unfinished }: Coverage): string {
-    if (unfinished) return "A rebuild was interrupted. Until it is done, search and Activity may miss messages.";
-    if (cleared) return "The index was cleared. Search and Activity stay empty until you rebuild it.";
-    return "Rebuild it if search or Activity misses messages. Until that is done, both may miss more.";
-}
-
-/** Shows what search covers in this browser, and rebuilds or clears its index. */
+/**
+ * Shows what search covers in this browser, and rebuilds or clears its index. What state the index is in stands above it,
+ * in the line about search.
+ */
 export function SearchSetting() {
     const { searchCare } = useSource();
     const live = useSnapshot().status.kind === "live";
@@ -139,46 +129,47 @@ export function SearchSetting() {
     };
     const focus = useKeptFocus(asking ? "asking" : now?.progress ? "reading" : now?.cleared ? "cleared" : "full");
     const problem = task.error || (now ? "" : error);
-    const wanted = useUi((s) => s.settingsAt === "search");
     return (
-        <section data-first={wanted || undefined} tabIndex={-1} className="mt-3 text-sm" aria-label="Search">
-            <h3 className="mb-1.5 px-1 text-xs font-semibold text-soft">Search</h3>
-            <div {...focus} className="rounded-xl border border-line px-3 py-2.5">
-                {now ? <Facts of={now} /> : !error && <p className="text-soft">Counting messages</p>}
-                {now?.progress && <Reading {...now.progress} onStop={() => act(() => searchCare.stop())} />}
-                {problem && (
-                    <p role="alert" className={task.error ? "mt-2 text-danger" : "text-soft"}>
-                        {problem}
-                    </p>
-                )}
-                {asking ? (
-                    <SureToClear busy={task.busy} onClear={() => act(clear)} onCancel={() => setAsking(false)} />
-                ) : (
-                    now &&
-                    !now.progress && (
-                        <>
-                            <p className="mt-2 text-soft">{noteOn(now)}</p>
-                            <div className="mt-2 flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    data-next
-                                    disabled={!live}
-                                    title={live ? undefined : "Needs a connection"}
-                                    className="side-btn"
-                                    onClick={() => act(() => searchCare.rebuild())}
-                                >
-                                    {now.unfinished ? "Continue the rebuild" : "Rebuild index"}
+        <div role="group" aria-label="Search index" {...focus}>
+            {now ? <Facts of={now} /> : !error && <p className="text-soft">Counting messages</p>}
+            {now?.progress && <Reading {...now.progress} onStop={() => act(() => searchCare.stop())} />}
+            {problem && (
+                <p role="alert" className={task.error ? "mt-2 text-danger" : "text-soft"}>
+                    {problem}
+                </p>
+            )}
+            {asking ? (
+                <SureToClear busy={task.busy} onClear={() => act(clear)} onCancel={() => setAsking(false)} />
+            ) : (
+                now &&
+                !now.progress && (
+                    <>
+                        {!now.cleared && !now.unfinished && (
+                            <p className="mt-2 text-soft">
+                                Rebuild the index if search or Activity misses messages. Until that is done, both may
+                                miss more.
+                            </p>
+                        )}
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                data-next
+                                disabled={!live}
+                                title={live ? undefined : "Needs a connection"}
+                                className="side-btn"
+                                onClick={() => act(() => searchCare.rebuild())}
+                            >
+                                {now.unfinished ? "Continue the rebuild" : "Rebuild index"}
+                            </button>
+                            {!now.cleared && (
+                                <button type="button" className="side-btn" onClick={() => setAsking(true)}>
+                                    Clear index
                                 </button>
-                                {!now.cleared && (
-                                    <button type="button" className="side-btn" onClick={() => setAsking(true)}>
-                                        Clear index
-                                    </button>
-                                )}
-                            </div>
-                        </>
-                    )
-                )}
-            </div>
-        </section>
+                            )}
+                        </div>
+                    </>
+                )
+            )}
+        </div>
     );
 }

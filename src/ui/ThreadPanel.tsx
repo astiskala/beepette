@@ -119,7 +119,7 @@ function Content({ c, thread: { chatId, root, from } }: Props) {
         // A menu that was opened from here isn't inside, and closes by itself.
         if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
         if (e.key === "Escape") closeThread();
-        else if (!box.current || !moveFocus(box.current, e.target, e.key)) return;
+        else if (e.altKey || !box.current || !moveFocus(box.current, e.target, e.key)) return;
         e.preventDefault();
     };
     return (

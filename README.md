@@ -35,10 +35,10 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Search:** full-text search of the messages this browser has read, with filters for network, account, kind of chat, sender, dates, and photos, videos, files, voice messages or links. Type them if you like, as in `from:me has:file after:2026-01-01 "hotel reservation"`; the empty search box lists what there is.
 - **Go to a date:** press `G` in a chat, or use its menu, to read the messages of any day that Beeper still has.
 - **Back and forward:** your browser's Back and Forward return to the chat, the message or the search results you came from, at the place where you were reading.
-- **Keyboard:** press `?` for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
+- **Keyboard:** press `?` or Ctrl+/ for all shortcuts, or Ctrl+K (Cmd+K on a Mac) to find a chat or action.
 - **Phones and tablets:** swipe a chat to archive it or mark it as read, swipe a message to reply, and press and hold either for everything else.
 - **Display:** set the size of message text, the spacing, a higher contrast and less motion in the settings. They apply to this browser.
-- **Connection health:** shows whether a problem is in the connection, encryption, this browser's storage, search or the outbox. Open it from the line under the chat list.
+- **Troubleshooting:** shows whether a problem is in the connection, encryption, this browser's storage, search or the outbox. Open it in the settings, or from the line under the chat list.
 - **Offline and private:** opens without a connection, keeps its saved data encrypted, and can lock with a passphrase.
 
 What you can do in a chat depends on its network. Beepette only offers what the network says it supports.
@@ -97,7 +97,7 @@ Your account stays under [Beeper's terms](https://www.beeper.com/terms). These i
 
 ## Getting help
 
-For help, email [support@beepette.app](mailto:support@beepette.app) or [open a GitHub issue](https://github.com/astiskala/beepette/issues/new). **Settings → Report a problem** lets you review and save diagnostics.
+For help, email [support@beepette.app](mailto:support@beepette.app) or [open a GitHub issue](https://github.com/astiskala/beepette/issues/new). **Settings → Feedback** lets you review and save diagnostics.
 
 Report [security vulnerabilities](SECURITY.md#reporting-a-vulnerability) privately to [security@beepette.app](mailto:security@beepette.app).
 

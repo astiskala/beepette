@@ -13,10 +13,10 @@ let reopened: string;
 let archived: string;
 const problems: string[] = [];
 
-/** The line of one area in Connection health. */
+/** The line of one area in Troubleshooting. */
 const health = (area: string) =>
     page
-        .getByRole("dialog", { name: "Connection health" })
+        .getByRole("region", { name: "Troubleshooting" })
         .getByRole("listitem")
         .filter({ has: page.getByRole("heading", { name: area }) });
 const row = (id: string) => page.locator(`[data-chat="${id}"]`);
