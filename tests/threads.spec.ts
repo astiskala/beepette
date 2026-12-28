@@ -27,13 +27,76 @@ test("opens a thread beside the chat, with only its own messages", async ({ page
     expect((await new AxeBuilder({ page }).include("aside[aria-label=Thread]").analyze()).violations).toEqual([]);
 });
 
-test("offers no way to write inside a thread, and reacts there and in the chat alike", async ({ page }) => {
+const inThread = (page: Page) => page.getByRole("textbox", { name: "Reply in this thread on Discord" });
+const inChat = (page: Page) => page.getByRole("textbox", { name: /^Message / });
+
+test("replies in a thread, and keeps that apart from what is written in the chat", async ({ page }) => {
+    await inChat(page).fill("For everyone");
+    await link(page).click();
+    await expect(panel(page).getByText("Who can host in January?")).toHaveCount(2);
+    await inThread(page).fill("I'll bring **crisps**");
+    await expect(inChat(page)).toHaveValue("For everyone");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(inThread(page)).toHaveValue("");
+    await expect(inChat(page)).toHaveValue("For everyone");
+    const sent = panel(page).locator("[data-msg]").last();
+    await expect(sent).toContainText("I'll bring crisps");
+    await expect(sent).toBeInViewport();
+    await expect(panel(page)).toContainText("4 replies");
+    // The chat shows it too, as a reply to the start of the thread.
+    await expect(message(page, "I'll bring crisps").getByTitle("Go to the message")).toContainText("Zofia");
+    await expect(page.getByRole("button", { name: /^Open the thread with 4 replies/ })).toBeVisible();
+});
+
+test("keeps a thread's draft with its files, and lists it among the drafts", async ({ page }) => {
+    await link(page).click();
+    await inThread(page).fill("Not sure yet");
+    await panel(page)
+        .getByLabel("Files to attach")
+        .setInputFiles({ name: "list.txt", mimeType: "text/plain", buffer: Buffer.from("list") });
+    await expect(panel(page).getByRole("list", { name: "Attached files" })).toContainText("list.txt");
+    await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(1);
+    await inThread(page).press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await row(page, "studio").click();
+    await expect(row(page, "board")).toContainText("Draft: Not sure yet");
+    await page.getByRole("button", { name: /^Filter/ }).click();
+    await page.getByRole("menuitemradio", { name: "Drafts" }).click();
+    await page.keyboard.press("Escape");
+    await expect(row(page, "board")).toContainText("To a thread on Discord");
+    await row(page, "board").click();
+    await expect(inThread(page)).toHaveValue("Not sure yet");
+    await expect(panel(page).getByRole("list", { name: "Attached files" })).toContainText("list.txt");
+    await page.getByRole("button", { name: "Discard the draft to Board game night" }).click();
+    await expect(inThread(page)).toHaveValue("");
+});
+
+test("starts a thread by keyboard and from the menu, where the network has threads", async ({ page }) => {
+    await message(page, "arcade machines").focus();
+    await page.keyboard.press("t");
+    await expect(inThread(page)).toBeFocused();
+    await expect(panel(page)).toContainText("0 replies");
+    await inThread(page).press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await message(page, "arcade machines").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Reply in thread" }).click();
+    await expect(inThread(page)).toBeFocused();
+    await page.keyboard.type("Let's go before that");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.getByRole("button", { name: "Open the thread with 1 reply, last from You" })).toBeVisible();
+    await row(page, "studio").click();
+    await message(page, "Do we need boxes").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Copy text" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Reply in thread" })).toHaveCount(0);
+});
+
+test("replies to the thread as a whole, and reacts there and in the chat alike", async ({ page }) => {
     await link(page).click();
     const reply = panel(page).locator("[data-msg]").filter({ hasText: "I can, if someone brings chairs" });
     await reply.hover();
     await expect(reply.getByRole("button", { name: /^Reply to/ })).toHaveCount(0);
     await reply.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Reply" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Reply", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(panel(page)).toBeVisible();
@@ -56,7 +119,9 @@ test("works by keyboard, and gives the focus back", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
     await expect(reply).toBeFocused();
-    await message(page, "arcade machines").focus();
+    // This network has no threads.
+    await row(page, "studio").click();
+    await message(page, "Do we need boxes").focus();
     await page.keyboard.press("t");
     await expect(panel(page)).toHaveCount(0);
 });
@@ -73,6 +138,7 @@ test("says when the start of a thread isn't loaded, and loads it", async ({ page
     await message(page, "Found it!").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Open thread" }).click();
     await expect(panel(page)).toContainText("1 reply loaded");
+    await expect(panel(page).getByRole("textbox")).toHaveCount(0);
     await expect(panel(page).getByRole("status")).toContainText("earlier replies may be missing");
     const more = panel(page).getByRole("button", { name: "Show older messages" });
     await more.click();

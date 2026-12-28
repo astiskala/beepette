@@ -4,6 +4,7 @@
  */
 
 import type { Queued } from "../domain/outbox.ts";
+import { partsOf } from "../domain/threads.ts";
 import type { Drafts, Leftover, Unfinished } from "../source/source.ts";
 import type { Vault } from "../storage/vault.ts";
 
@@ -31,7 +32,7 @@ export async function setAside(
     unfinished: Unfinished[],
 ): Promise<Leftover[]> {
     const [drafts, queue] = await Promise.all([vault.get<Drafts>("drafts"), vault.get<Queued[]>("outbox")]);
-    const chat = (id: string) => nameOf(id) ?? "Unknown chat";
+    const chat = (id: string) => nameOf(partsOf(id)?.chatId ?? id) ?? "Unknown chat";
     const sent = (queue ?? []).map((q): Leftover => ({
         chat: chat(q.chatId),
         text: wordsOf(q),

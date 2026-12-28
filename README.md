@@ -27,7 +27,7 @@ Beepette is an independent, unofficial project. It is not made, endorsed or supp
 - **Inbox:** pins, archive, low priority, mute, unread marks, message requests, and filters by network or label, and for unread or unanswered chats, drafts, direct chats or groups.
 - **Outbox:** messages that wait, failed, may not have been sent, or that the network hasn't confirmed, with the reason and what you can do. The same opens from the message in its chat.
 - **Activity:** messages that mention you, replies to yours, and threads, from all chats, one network or one label. Looking at them doesn't mark a chat as read.
-- **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, threads (to read), reactions, edits, forwarding and deleting.
+- **Conversations:** photos, files, voice messages, polls, locations, formatting, mentions, replies, threads, reactions, edits, forwarding and deleting.
 - **Groups:** change the name, the description or the members, and start a direct chat with someone in the group.
 - **Notifications:** for all messages, for direct chats and mentions, or only for mentions, and for the networks you choose.
 - **Merged chats:** one person's chats on several networks shown as one, within the limit of your Beeper plan.

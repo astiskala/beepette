@@ -41,7 +41,7 @@ const menu = async (text: string | RegExp, item: string) => {
     // Another client can see a message before this browser knows it was sent, and until then it can't be changed.
     await expect(bubble(text).getByRole("img", { name: /^(Sending|Waiting to send)$/ })).toHaveCount(0);
     await bubble(text).click({ button: "right" });
-    await page.getByRole("menuitem", { name: item }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
 };
 
 test.beforeAll(async ({ browser, browserName }) => {
@@ -847,4 +847,41 @@ test("shows an encrypted thread, and follows what is added and deleted", async (
         .getByRole("navigation")
         .getByRole("button", { name: /^Inbox/ })
         .click();
+});
+
+test("replies in a thread of the chat it is in, wherever other messages go", async () => {
+    await page.locator(`[data-chat="${world.chats.merged}"]`).click();
+    const root = await say(world.friend, chat(), "Who drives on Saturday?");
+    await bubble("Who drives on Saturday?").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Reply in thread" }).click();
+    const thread = page.getByRole("complementary", { name: "Thread" });
+    const write = thread.getByRole("textbox", { name: "Reply in this thread on WhatsApp" });
+    await expect(write).toBeFocused();
+    // A newer message on another network moves the chat's composer there, but not the thread's.
+    await say(world.friend, world.chats.signal, "Something else entirely");
+    await expect(log().first()).toContainText("Something else entirely");
+    const sent = (text: string) =>
+        until(text, () => eventFrom(world, chat(), (e) => !e.isRedacted() && e.getOriginalContent().body === text));
+    await write.fill("I can");
+    await write.press("Control+Enter");
+    const first = await sent("I can");
+    expect(first.getWireType()).toBe("m.room.encrypted");
+    const relation = { rel_type: "m.thread", event_id: root, is_falling_back: true };
+    expect(first.getWireContent()["m.relates_to"]).toEqual({ ...relation, "m.in_reply_to": { event_id: root } });
+    await expect(thread).toContainText("1 reply");
+    await expect(thread.locator("[data-msg]")).toHaveCount(2);
+    // The next reply points at this one only once this browser knows its id.
+    await expect(thread.getByRole("img", { name: /^(Sending|Waiting to send)$/ })).toHaveCount(0);
+    await write.fill("From nine");
+    await write.press("Control+Enter");
+    const second = await sent("From nine");
+    expect(second.getWireContent()["m.relates_to"]).toEqual({
+        ...relation,
+        "m.in_reply_to": { event_id: first.getId() },
+    });
+    await expect(thread.locator("[data-msg]")).toHaveCount(3);
+    await world.friend.redactEvent(chat(), root);
+    await expect(thread).toContainText("this thread takes no more replies");
+    await expect(write).toHaveCount(0);
+    await thread.getByRole("button", { name: "Close thread" }).click();
 });

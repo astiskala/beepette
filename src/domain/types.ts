@@ -98,6 +98,8 @@ export interface PollRules {
 /** What the network allows. Anything not declared here is not offered. */
 export interface Capabilities {
     reply?: boolean;
+    /** The network has threads, and takes replies in them. */
+    thread?: true;
     react?: boolean;
     /** The only reactions the network accepts. Undefined means any emoji. */
     reactions?: string[];

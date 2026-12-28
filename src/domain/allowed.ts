@@ -10,6 +10,8 @@ import type { Capabilities, Chat, FileRule, Media, MediaKind, Message } from "./
 /** What may be done with one message, given its network's rules, its age and who sent it. */
 export interface Allowed {
     reply: boolean;
+    /** Write in the thread it started, or start one. */
+    thread: boolean;
     react: boolean;
     edit: boolean;
     remove: boolean;
@@ -17,7 +19,7 @@ export interface Allowed {
 }
 
 /** For notes, messages that are still queued, and chats that can't be written to. */
-const NOTHING: Allowed = { reply: false, react: false, edit: false, remove: false, vote: false };
+const NOTHING: Allowed = { reply: false, thread: false, react: false, edit: false, remove: false, vote: false };
 /** Whether something is still recent enough. Without a limit it always is. */
 const within = (at: number, now: number, seconds: number | undefined) =>
     seconds === undefined || now - at < seconds * 1000;
@@ -39,6 +41,7 @@ export function allowedFor(m: Message, chat: Chat | undefined, on: boolean, now:
     const readable = m.body.kind !== "locked" && m.body.kind !== "unsupported";
     return {
         reply: !!can.reply && reached && readable,
+        thread: !!can.thread && reached,
         react: !!can.react && reached,
         edit: m.mine && reached && m.body.kind === "text" && canEdit(can, m.at, now),
         remove: m.mine && !!can.delete && within(m.at, now, can.deleteSeconds),
@@ -104,7 +107,7 @@ export function fitFile(file: Media, can: Capabilities, place: string): Fit {
 /** What this network doesn't let the person do or only for a while, in words. Empty if there is nothing to know. */
 export function limitsOf(can: Capabilities): string {
     const missing = [
-        !can.reply && "replies",
+        !can.reply && (can.thread ? "replies outside threads" : "replies"),
         !can.react && "reactions",
         !can.edit && "edits",
         !can.delete && "deleting for everyone",

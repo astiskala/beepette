@@ -1,16 +1,18 @@
 /** @file Offers people while someone types an @ and a name. */
 
-import { useState, type KeyboardEvent, type RefObject } from "react";
+import { useId, useState, type KeyboardEvent, type RefObject } from "react";
 import { queryAt, suggest } from "../domain/mentions.ts";
 import type { Chat, Participant, Person } from "../domain/types.ts";
 
 /** The most people to offer. */
 const MOST = 6;
-/** The id of an option in the list, so that the text box can point at it. */
-export const optionId = (i: number) => `mention-${i}`;
+/** The id of an option in a list, so that the text box can point at it. */
+export const optionId = (list: string, i: number) => `${list}-${i}`;
 
 /** The people offered while someone types a mention, and how to pick one. */
 export interface Mentions {
+    /** The id of the list. */
+    list: string;
     options: Participant[];
     active: number;
     /** What the text box needs while people are offered. */
@@ -29,6 +31,7 @@ export function useMentions(
     picked: Person[],
     onPick: (p: Person) => void,
 ): Mentions {
+    const list = useId();
     const [caret, setCaret] = useState(0);
     const [index, setIndex] = useState(0);
     /** Where the @ is that the person closed the list for. */
@@ -63,9 +66,10 @@ export function useMentions(
         return true;
     };
     return {
+        list,
         options,
         active,
-        box: options.length ? { "aria-activedescendant": optionId(active), "aria-controls": "mentions" } : {},
+        box: options.length ? { "aria-activedescendant": optionId(list, active), "aria-controls": list } : {},
         onKeyDown,
         onCaret: (next) => {
             setCaret(next);

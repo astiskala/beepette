@@ -64,7 +64,14 @@ export function infoLabel(m: Message): string | undefined {
 
 /** Whether a message's menu would have anything in it. A message of a thread always leads somewhere. */
 export const hasItems = (m: Message, can: Allowed, threaded: boolean): boolean =>
-    threaded || can.reply || can.edit || can.remove || !!copyable(m) || !!infoLabel(m) || "mime" in m.body;
+    threaded ||
+    can.reply ||
+    can.thread ||
+    can.edit ||
+    can.remove ||
+    !!copyable(m) ||
+    !!infoLabel(m) ||
+    "mime" in m.body;
 
 /** Whether there is something to say under a message in the middle of a run. */
 export const needsStatus = (m: Message, bad: boolean): boolean =>

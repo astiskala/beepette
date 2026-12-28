@@ -78,6 +78,7 @@ export function capabilitiesFrom(features: Json): Capabilities {
     const deleteSeconds = atLeastOne(features.delete_max_age);
     return {
         reply: offered(features.reply),
+        ...(offered(features.thread) ? { thread: true as const } : {}),
         react: offered(features.reaction),
         edit: offered(features.edit),
         delete: offered(features.delete),

@@ -1,6 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
 import { ArrowLeft, EllipsisVertical, PanelRight, Search, TriangleAlert, WifiOff, X } from "lucide-react";
-import { useState, type DragEvent } from "react";
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
 import { inShort } from "../domain/text.ts";
@@ -19,39 +18,9 @@ import { focusRow, nearest } from "./rowFocus.ts";
 import { rowId } from "./useTarget.ts";
 import { toggleDetails } from "./threads.ts";
 import { Timeline } from "./Timeline.tsx";
-import { addFiles } from "./tray.ts";
+import { useDrop } from "./useDrop.ts";
 import { Viewer } from "./Viewer.tsx";
-import { MenuPanel } from "./Panel.tsx";
-
-/** Takes files dropped anywhere on the conversation, for its composer. */
-function useDrop(c: Convo) {
-    const { changes } = useSnapshot();
-    const editing = useUi((s) => !!s.edits[c.id]);
-    const [over, setOver] = useState(false);
-    const holds = (e: DragEvent) => e.dataTransfer.types.includes("Files");
-    return {
-        over,
-        handlers: {
-            onDragOver: (e: DragEvent) => {
-                if (!holds(e)) return;
-                // Without this the browser would leave Beepette and open the file.
-                e.preventDefault();
-                const ok = changes === "on" && !editing;
-                e.dataTransfer.dropEffect = ok ? "copy" : "none";
-                setOver(ok);
-            },
-            onDragLeave: (e: DragEvent) => {
-                if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setOver(false);
-            },
-            onDrop: (e: DragEvent) => {
-                if (!holds(e)) return;
-                e.preventDefault();
-                setOver(false);
-                if (changes === "on" && !editing) void addFiles(c.id, [...e.dataTransfer.files]);
-            },
-        },
-    };
-}
+import { DropHint, MenuPanel } from "./Panel.tsx";
 
 /** The menu of the open chat. It adds to what a right click in the list offers, for the keyboard and for touch. */
 function ChatMenu({ c }: { c: Convo }) {
@@ -212,14 +181,10 @@ export function Conversation({ c }: { c: Convo }) {
     const { dir } = useInbox();
     const { details, thread, set } = useUi();
     const places = placesOf(c, dir);
-    const { over, handlers } = useDrop(c);
+    const { over, handlers } = useDrop(c.id);
     return (
         <main className="relative flex min-w-0 flex-1 flex-col bg-page" aria-label={c.name} {...handlers}>
-            {over && (
-                <p className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-page/90 text-base font-medium">
-                    Drop files to attach them
-                </p>
-            )}
+            {over && <DropHint />}
             <header className="relative flex h-14 shrink-0 items-center gap-3.5 border-b border-line px-4 phone:gap-2.5 phone:px-2">
                 <button
                     type="button"

@@ -2,13 +2,14 @@
 
 import { useMemo } from "react";
 import type { Conversation } from "../domain/inbox.ts";
+import { isOf } from "../domain/threads.ts";
 import { say } from "./notice.ts";
 import { omit, useUi, type UiState } from "./state.ts";
 
 /** The parts of the page's state that say which chats hold a draft. */
 type Written = Pick<UiState, "drafts" | "attached" | "draftedAt">;
 
-/** Whether words or files wait in a conversation to be sent. */
+/** Whether words or files wait to be sent under this name, which is that of a conversation or a thread. */
 const hasDraft = ({ drafts, attached }: Written, id: string): boolean => !!drafts[id]?.trim() || !!attached[id]?.length;
 
 // Watching the state covers every way to change a draft: typing, attaching, forwarding, recording and sending.
@@ -27,31 +28,39 @@ useUi.subscribe((now, before) => {
     }));
 });
 
-/** The conversations with a draft, the one changed last first. Those saved without a time come last. */
+/** The conversations and threads with a draft, the one changed last first. Those saved without a time come last. */
 export const draftIds = (s: Written): string[] =>
     [...new Set([...Object.keys(s.drafts), ...Object.keys(s.attached)])]
         .filter((id) => hasDraft(s, id))
         .sort((a, b) => (s.draftedAt[b] ?? 0) - (s.draftedAt[a] ?? 0));
 
+/** Those of these drafts that belong to a conversation, in its chat or in its threads. */
+export const draftsOf = (c: Conversation, ids: string[]): string[] => ids.filter((id) => isOf(c, id));
+
 /** How many files wait, in words. */
 export const countFiles = (n: number): string => (n === 1 ? "1 file" : `${n} files`);
 
-/** What a conversation's draft looks like in the list. Undefined if it has none. */
-export function useDraftText(id: string): string | undefined {
-    const text = useUi((s) => s.drafts[id]?.trim());
+/** The draft that the list shows of a conversation: the one changed last. The text is missing if there is none. */
+export function useDraftOf(c: Conversation): { id: string; text?: string | undefined; others: number } {
+    const own = useUi((s) => draftsOf(c, draftIds(s)).join("\n"));
+    const ids = own ? own.split("\n") : [];
+    const id = ids[0] ?? c.id;
+    const words = useUi((s) => s.drafts[id]?.trim());
     const files = useUi((s) => s.attached[id]?.length ?? 0);
-    if (text) return text;
-    return files ? countFiles(files) : undefined;
+    const others = Math.max(0, ids.length - 1);
+    if (words) return { id, text: words, others };
+    return { id, text: files ? countFiles(files) : undefined, others };
 }
 
-/** Those of these conversations that hold a draft, and how many files wait in them. */
-export function useDrafted(list: Conversation[]): { drafted: Conversation[]; files: number } {
+/** Those of these conversations that hold drafts, how many drafts that is, and how many files wait in them. */
+export function useDrafted(list: Conversation[]): { drafted: Conversation[]; count: number; files: number } {
     const drafts = useUi((s) => draftIds(s).join("\n"));
     const attached = useUi((s) => s.attached);
     return useMemo(() => {
-        const ids = new Set(drafts.split("\n"));
-        const drafted = list.filter((c) => ids.has(c.id));
-        return { drafted, files: drafted.reduce((n, c) => n + (attached[c.id]?.length ?? 0), 0) };
+        const all = drafts.split("\n");
+        const drafted = list.filter((c) => draftsOf(c, all).length > 0);
+        const ids = drafted.flatMap((c) => draftsOf(c, all));
+        return { drafted, count: ids.length, files: ids.reduce((n, id) => n + (attached[id]?.length ?? 0), 0) };
     }, [list, drafts, attached]);
 }
 
@@ -79,12 +88,13 @@ function putBack(ids: string[], old: UiState): void {
 }
 
 /**
- * Discards the drafts of these conversations, with a way to undo. Nothing is sent. A network that the person picked for
+ * Discards the drafts of these conversations and their threads, with a way to undo. Nothing is sent. A network that the person picked for
  * a merged chat stays picked, and so do edits of sent messages.
  */
 export function discardDrafts(list: Conversation[], next?: string): void {
-    const ids = list.map((c) => c.id);
     const old = useUi.getState();
+    const drafted = list.flatMap((c) => draftsOf(c, draftIds(old)));
+    const ids = [...new Set([...list.map((c) => c.id), ...drafted])];
     const without = <T>(all: Record<string, T>) => ids.reduce(omit, all);
     useUi.setState({
         ...{ drafts: without(old.drafts), draftedAt: without(old.draftedAt), people: without(old.people) },
@@ -96,7 +106,8 @@ export function discardDrafts(list: Conversation[], next?: string): void {
         undone = true;
         putBack(ids, old);
     };
-    say(list.length === 1 && list[0] ? `Discarded the draft to ${list[0].name}` : `Discarded ${ids.length} drafts`, {
+    const [only] = list;
+    say(only && drafted.length === 1 ? `Discarded the draft to ${only.name}` : `Discarded ${drafted.length} drafts`, {
         undo,
     });
     const { toast } = useUi.getState();

@@ -8,7 +8,7 @@ import { kept, restored, unfinished } from "./drafts.ts";
 import { useUi, type Attached } from "./state.ts";
 
 const ui = () => useUi.getState();
-const convo = (id: string) => ({ id, name: id.toUpperCase() }) as Conversation;
+const convo = (id: string) => ({ id, name: id.toUpperCase(), chats: [{ id }] }) as unknown as Conversation;
 const file = (id: string) => ({ id, url: `blob:${id}` }) as Attached;
 const reply = { id: "$m", chatId: "a", body: { kind: "text", text: "" } } as Message;
 const nothing = {
@@ -102,6 +102,18 @@ describe("discarding drafts", () => {
         useUi.setState({ held: { a: "new" } });
         undo?.();
         expect([ui().drafts.a, ui().held.a]).toEqual(["One\nTwo", "new"]);
+    });
+    it("takes those in a chat's threads along, and brings them back", () => {
+        type("a", "One", 1000);
+        type("a/root", "In the thread", 2000);
+        type("ab/root", "Elsewhere", 1000);
+        const before = kept(ui());
+        discardDrafts([convo("a")]);
+        expect([ui().drafts, ui().toast?.text]).toEqual([{ "ab/root": "Elsewhere" }, "Discarded 2 drafts"]);
+        ui().toast?.undo?.();
+        expect(kept(ui())).toEqual(before);
+        discardDrafts([convo("ab")]);
+        expect(ui().toast?.text).toBe("Discarded the draft to AB");
     });
     it("frees the files once it can't be undone any more", () => {
         const revoke = vi.spyOn(URL, "revokeObjectURL");

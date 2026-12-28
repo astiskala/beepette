@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { replyCount, threadOf, threadsIn } from "./threads.ts";
+import type { Conversation } from "./inbox.ts";
+import { isOf, partsOf, replyCount, threadId, threadOf, threadsIn } from "./threads.ts";
 import type { Message } from "./types.ts";
 
 const message = (id: string, more: Partial<Message> = {}): Message => ({
@@ -10,6 +11,16 @@ const message = (id: string, more: Partial<Message> = {}): Message => ({
 const by = (name: string) => ({ senderId: name.toLowerCase(), senderName: name });
 
 describe("threads", () => {
+    it("are named by their chat, whatever is in the id of the message", () => {
+        expect([partsOf(threadId("!a:s", "$1/2")), partsOf("!a:s")]).toEqual([
+            { chatId: "!a:s", root: "$1/2" },
+            undefined,
+        ]);
+        const c = { id: "merged", chats: [{ id: "a" }, { id: "b" }] } as unknown as Conversation;
+        expect(["merged", "a/1", "b/1", "ab/1", "c/1", "a"].map((id) => isOf(c, id))).toEqual([
+            ...[true, true, true, false, false, false],
+        ]);
+    });
     it("counts the replies and names who wrote them, the latest first and each once", () => {
         const list = [
             message("root"),

@@ -224,7 +224,8 @@ export class DemoSource implements Source {
     }
 
     /** Adds a new message, or the new words of an edited one, and pretends that it is on its way. */
-    send(id: string, { text, rich, replyTo, edits, file, poll, spot }: Draft): void {
+    send(id: string, draft: Draft): void {
+        const { text, rich, edits, file, poll, spot } = draft;
         const words = { text, ...(rich ? { rich } : {}) };
         if (edits) {
             this.put({ ...edits, body: { kind: "text", ...words }, edited: true, delivery: "delivered" });
@@ -248,9 +249,7 @@ export class DemoSource implements Source {
                     ? { ...file.info, ...caption }
                     : { kind: "text", ...words },
             delivery: "sending",
-            ...(replyTo
-                ? { replyTo: { id: replyTo.id, senderName: replyTo.senderName, text: previewOf(replyTo, false) } }
-                : {}),
+            ...changes.related(draft),
         };
         if (file) this.files.set(message.id, file.data);
         this.page(id);

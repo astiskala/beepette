@@ -11,7 +11,7 @@ import { Rows } from "./Rows.tsx";
 import { focusRow, messageAt, moveFocus, nearest } from "./rowFocus.ts";
 import { Seeking } from "./Seeking.tsx";
 import { useUi } from "./state.ts";
-import { openThread } from "./threads.ts";
+import { openThread, replyInThread } from "./threads.ts";
 import { noteSpot } from "./trail.ts";
 import { useAllowed } from "./useAllowed.ts";
 import { useJump } from "./useJump.ts";
@@ -209,7 +209,7 @@ export function Timeline({ c }: { c: Convo }) {
     const at = (el: EventTarget | null) => messageAt(shown, el);
     const can = useAllowed(c);
 
-    /** Up and down move between messages. R replies to the one with the focus, and T opens its thread. */
+    /** Up and down move between messages. R replies to the one with the focus, and T opens its thread or starts one. */
     const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
         const row = e.target instanceof HTMLElement && e.target.matches("[data-msg]") ? e.target : undefined;
         if (!box.current || (e.target !== box.current && !row)) return;
@@ -217,6 +217,7 @@ export function Timeline({ c }: { c: Convo }) {
         const letter = !e.metaKey && !e.ctrlKey && !e.altKey && useUi.getState().letterKeys;
         if (letter && e.key === "r" && m && can(m).reply) startReply(c.id, m);
         else if (letter && e.key === "t" && m && (m.thread !== undefined || threads.has(rowId(m)))) openThread(m);
+        else if (letter && e.key === "t" && m && can(m).thread) replyInThread(m);
         else if (!moveFocus(box.current, row ?? box.current, e.key)) return;
         e.preventDefault();
     };

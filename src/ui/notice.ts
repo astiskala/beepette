@@ -12,5 +12,6 @@ export const wordsOf = (e: unknown, otherwise: string): string => (e instanceof 
 /** Says what went wrong, followed by the reason if there is one. */
 export const withReason = (text: string, e: unknown): string => (e instanceof Error ? `${text} ${e.message}` : text);
 
-/** Puts the cursor in the message box, if one is open. */
-export const focusComposer = (): void => document.getElementById("composer")?.focus();
+/** Puts the cursor in the message box of the chat or of the open thread, if there is one. */
+export const focusComposer = (of: "chat" | "thread" = "chat"): void =>
+    document.getElementById(of === "chat" ? "composer" : "thread-composer")?.focus();

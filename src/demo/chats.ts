@@ -3,7 +3,7 @@
 import type { Add } from "./adding.ts";
 import { requests } from "./requests.ts";
 import { threadLines } from "./threads.ts";
-import { answering, BASIC, HOUR, ME, MIN, naming } from "./invented.ts";
+import { answering, BASIC, FULL, HOUR, ME, MIN, naming } from "./invented.ts";
 
 /** The chats the demo opens with. */
 export function invent(add: Add, now: number): void {
@@ -291,6 +291,7 @@ export function invent(add: Add, now: number): void {
             [ME, "Fine, but I'm not reading the rules out loud again", 260],
         ],
         {
+            capabilities: { ...FULL, thread: true },
             lastActivity: now - 250 * MIN,
             preview: "Zofia reacted 👍 to “Fine, but I'm not reading the rules out loud again”",
         },

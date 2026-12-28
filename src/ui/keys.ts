@@ -62,7 +62,7 @@ export const SHORTCUTS: { title: string; of: Shortcut[] }[] = [
         of: [
             { keys: ["↑", "↓"], label: "Move between messages, from the message list" },
             { keys: ["R"], label: "Write a message, or reply to the one in focus", changes: true },
-            { keys: ["T"], label: "Open the thread of the message in focus" },
+            { keys: ["T"], label: "Open or start the thread of the message in focus" },
         ],
     },
     {

@@ -11,6 +11,8 @@ export interface Ready {
     chat: Chat;
     text: string;
     reply: Message | undefined;
+    /** The thread it goes to. */
+    thread: Draft["thread"];
     edits: Message | undefined;
     files: { file: Attached; fit: Fit }[];
     people: Person[];
@@ -32,7 +34,7 @@ const takesCaption = (files: Ready["files"]) => {
 const isCaption = (text: string, files: Ready["files"]) => !!text && text.length <= takesCaption(files);
 
 /** One message per file. The words go with the first one, or after them where the network takes no captions. */
-export function draftsFor({ chat, text, reply, edits, files, people }: Ready, markers: boolean): Draft[] {
+export function draftsFor({ chat, text, reply, thread, edits, files, people }: Ready, markers: boolean): Draft[] {
     const rich = parseMarkers(text, allowed(chat, markers), people);
     const words = { text, ...(rich ? { rich } : {}) };
     const captioned = isCaption(text, files);
@@ -52,12 +54,18 @@ export function draftsFor({ chat, text, reply, edits, files, people }: Ready, ma
     );
     if (text && !captioned) drafts.push({ ...words, ...(edits ? { edits } : {}) });
     if (drafts[0] && reply) drafts[0].replyTo = reply;
-    return drafts;
+    return thread ? drafts.map((d) => ({ ...d, thread })) : drafts;
 }
 
 /** What the empty box invites to. */
-export const invitation = (files: Ready["files"]): string =>
-    !files.length ? "Write a message" : takesCaption(files) ? "Add a caption" : "Write a message to go after the files";
+export const invitation = (files: Ready["files"], inThread = false): string =>
+    !files.length
+        ? inThread
+            ? "Reply in thread"
+            : "Write a message"
+        : takesCaption(files)
+          ? "Add a caption"
+          : "Write a message to go after the files";
 
 /** The formatting that markers can make. */
 const MARKED: RichTag[] = ["b", "i", "s", "spoiler", "code", "pre", "quote", "ul", "ol", "a"];
