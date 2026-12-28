@@ -123,6 +123,24 @@ it.each(["request", "start", "accept", "key", "mac", "done", "cancel"])(
         expect(decide("PUT", path.replace(step + "/1", "ready/1"), active, body).allow).toBe(false);
     },
 );
+it("reports which emoji verification the server has this browser's word for, and only once it does", async () => {
+    const emojiDone = vi.fn();
+    const state = { ...newGuard(), emojiUser: "@me:hs.example", emojiDone };
+    const answers = [500, 200];
+    const f = guardedFetch("https://hs.example", state, undefined, () =>
+        Promise.resolve(new Response("{}", { status: answers.shift() ?? 200 })),
+    );
+    const tell = (step: string) =>
+        f(`https://hs.example/_matrix/client/v3/sendToDevice/m.key.verification.${step}/1`, {
+            method: "PUT",
+            body: JSON.stringify({ messages: { "@me:hs.example": { DEV: { transaction_id: "T" } } } }),
+        });
+    await tell("done");
+    await tell("mac");
+    expect(emojiDone).not.toHaveBeenCalled();
+    await tell("done");
+    expect(emojiDone.mock.calls).toEqual([["T"]]);
+});
 it("never contacts another server, and lets the first sync outlast the library's limit but not the session", async () => {
     const calls: RequestInit[] = [];
     const state = newGuard();
