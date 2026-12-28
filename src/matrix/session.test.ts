@@ -183,7 +183,8 @@ describe("verifying with another device", () => {
         const verify = (closed = new AbortController().signal) => connection.verifyWithEmoji(vi.fn(), closed);
         return { connection, guard, ask, verify };
     }
-    const shut = (guard: GuardState) => expect([guard.emojiUser, guard.signature]).toEqual([undefined, false]);
+    const shut = (guard: GuardState) =>
+        expect([guard.emojiUser, guard.emojiDone, guard.signature]).toEqual([undefined, undefined, false]);
 
     it("opens the guard only while it runs, also when it fails", async () => {
         let during: unknown;

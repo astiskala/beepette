@@ -37,6 +37,8 @@ export interface GuardState {
     signature: boolean;
     /** The account whose devices may receive emoji verification traffic during an attempt. */
     emojiUser?: string;
+    /** Called with the id of an emoji verification once the server has this browser's word that it is done. */
+    emojiDone?: (transactionId: unknown) => void;
     /** True once this browser is verified. Nothing may be sent or changed before that. */
     changes: boolean;
     /** By transaction id. A message can only go to the chat it was written for. */
@@ -107,6 +109,18 @@ const TO_DEVICE = ["m.room.encrypted", "m.secret.request", "m.room_key_request",
 const EMOJI_EVENTS = ["request", "start", "accept", "key", "mac", "done", "cancel"].map(
     (step) => `m.key.verification.${step}`,
 );
+
+/** Telling the other device that this one is done with the emoji verification. */
+const EMOJI_DONE = /^\/sendToDevice\/m\.key\.verification\.done\/[^/]+$/;
+
+/** Takes note of a request that the server accepted, if it ends an emoji verification. */
+function sent(rest: string, body: unknown, state: GuardState): void {
+    if (!state.emojiDone || !EMOJI_DONE.test(rest) || typeof body !== "string") return;
+    // It goes to one device, or says the same to each.
+    const [devices] = Object.values(obj(obj(JSON.parse(body)).messages));
+    const [content] = Object.values(obj(devices));
+    state.emojiDone(obj(content).transaction_id);
+}
 
 /** The verification exchange may go only to devices of the signed-in account. */
 function toDevice(type: string, state: GuardState, body: unknown): boolean {
@@ -279,7 +293,8 @@ export function guardedFetch(
                 { status: 403, headers: { "Content-Type": "application/json" } },
             );
         }
-        const entry = sendingFor(CLIENT.exec(url.pathname)?.[1] ?? "", state);
+        const rest = CLIENT.exec(url.pathname)?.[1] ?? "";
+        const entry = sendingFor(rest, state);
         // Stopped here, it certainly wasn't sent. A request cut off later leaves that open.
         if (entry && !navigator.onLine) throw new TypeError("offline");
         if (entry) entry.left = true;
@@ -287,6 +302,8 @@ export function guardedFetch(
         const media = method.toUpperCase() === "GET" && DOWNLOAD.test(url.pathname);
         // Only downloads may redirect. The page policy limits where, and Fetch strips cross-origin authorization.
         if (media) return inner(input, { ...options, redirect: "follow", credentials: "omit", cache: "no-store" });
-        return inner(input, { ...options, redirect: "error" });
+        const answer = await inner(input, { ...options, redirect: "error" });
+        if (answer.ok) sent(rest, init?.body, state);
+        return answer;
     };
 }

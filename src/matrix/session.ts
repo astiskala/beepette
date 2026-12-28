@@ -328,12 +328,17 @@ export class Connection {
                 });
                 if (!started.initiatedByMe || !started.isSelfVerification) throw new Error(PENDING);
                 req = started;
-                await compareWithPeer(req, compare, signal);
+                const told = Promise.withResolvers<undefined>();
+                this.guard.emojiDone = (id) => {
+                    if (id === started.transactionId) told.resolve(undefined);
+                };
+                await compareWithPeer(req, compare, told.promise, signal);
             } finally {
                 try {
                     if (req?.pending && !this.ended()) await req.cancel().catch(none);
                 } finally {
                     delete this.guard.emojiUser;
+                    delete this.guard.emojiDone;
                     this.guard.signature = false;
                 }
             }

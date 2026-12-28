@@ -42,7 +42,12 @@ function waitForPeer(req: VerificationRequest, signal: AbortSignal): Promise<voi
 }
 
 /** Runs the exchange from the request to the end. Rejects unless both sides said that the emojis match. */
-async function exchange(req: VerificationRequest, compare: CompareEmoji, signal: AbortSignal): Promise<void> {
+async function exchange(
+    req: VerificationRequest,
+    compare: CompareEmoji,
+    told: Promise<void>,
+    signal: AbortSignal,
+): Promise<void> {
     await waitForPeer(req, signal);
     const verifier = req.verifier ?? (await untilAbort(req.startVerification(VerificationMethod.Sas), signal));
     const confirmed = Promise.withResolvers<undefined>();
@@ -65,7 +70,7 @@ async function exchange(req: VerificationRequest, compare: CompareEmoji, signal:
     try {
         const ready = verifier.getShowSasCallbacks();
         if (ready) show(ready);
-        await untilAbort(Promise.all([confirmed.promise, verifier.verify()]), signal);
+        await untilAbort(Promise.all([confirmed.promise, verifier.verify(), told]), signal);
     } finally {
         verifier.off(VerifierEvent.ShowSas, show);
     }
@@ -74,15 +79,19 @@ async function exchange(req: VerificationRequest, compare: CompareEmoji, signal:
 /**
  * Compares emojis with the device that answers a request this browser sent. Whoever sent the request also cancels it
  * if this rejects, which it does in words for the person.
+ *
+ * `told` resolves once the other device has been sent this browser's word that it is done. The library can finish
+ * before that, but the other device signs this browser only after it.
  */
 export async function compareWithPeer(
     req: VerificationRequest,
     compare: CompareEmoji,
+    told: Promise<void>,
     closed: AbortSignal,
 ): Promise<void> {
     const expired = req.timeout === null ? undefined : AbortSignal.timeout(req.timeout);
     try {
-        await exchange(req, compare, expired ? AbortSignal.any([closed, expired]) : closed);
+        await exchange(req, compare, told, expired ? AbortSignal.any([closed, expired]) : closed);
     } catch (e) {
         if (e instanceof Told) throw e;
         throw new Error(expired?.aborted ? EXPIRED : STOPPED, { cause: e });

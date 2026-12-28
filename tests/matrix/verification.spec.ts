@@ -1,8 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { ClientEvent } from "matrix-js-sdk";
 import { CryptoEvent, type VerificationRequest } from "matrix-js-sdk/lib/crypto-api/index.js";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
-import { startProxy } from "./proxy.ts";
+import { startProxy, type Proxy } from "./proxy.ts";
 import { backedUp, createWorld, say, until, type World } from "./world.ts";
 
 /** Accepts the browser's request from an already verified session of the same account. */
@@ -18,8 +19,34 @@ async function accept(page: Page, world: World) {
         () => true,
         () => false,
     );
+    const agreed = new Promise<void>((resolve) => {
+        const heard = ({ message }: { message: { type: string } }) => {
+            if (message.type !== "m.key.verification.mac") return;
+            world.owner.off(ClientEvent.ReceivedToDeviceMessage, heard);
+            resolve();
+        };
+        world.owner.on(ClientEvent.ReceivedToDeviceMessage, heard);
+    });
     const show = await until("emojis from the other session", () => verifier.getShowSasCallbacks() ?? undefined);
-    return { show, complete };
+    /** Says there too that the emojis match, once the browser has said so. The library ignores answers that cross. */
+    const confirm = async () => {
+        await agreed;
+        await show.confirm();
+    };
+    return { show, confirm, complete };
+}
+
+/** Holds back what the browser would receive from now on, with no request left that still waits for an answer. */
+async function deafen(page: Page, world: World, proxy: Proxy) {
+    let turn = 0;
+    await expect(async () => {
+        proxy.deaf = false;
+        await page.waitForTimeout(300);
+        proxy.deaf = true;
+        const words = `Ends the waiting sync ${++turn}`;
+        await say(world.friend, world.chats.basic, words);
+        await expect(page.getByRole("log").getByText(words)).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
 }
 
 /** Signs in a fresh browser and opens a chat whose only copy of the old keys is outside this browser. */
@@ -80,10 +107,32 @@ test("compares emojis before trusting this browser and opens history from the ex
         await page.getByRole("button", { name: "They match", exact: true }).click();
         await expect(page.getByText("Waiting for the other device to finish.")).toBeVisible();
         await expect(composer).toHaveCount(0);
-        await matched.show.confirm();
+        await matched.confirm();
         expect(await matched.complete).toBe(true);
         await expect(composer).toBeVisible({ timeout: 30_000 });
         await expect(history).toBeVisible({ timeout: 30_000 });
+    } finally {
+        await page.close();
+        proxy.close();
+        for (const client of [world.owner, world.friend, world.bridge]) client.stopClient();
+    }
+});
+
+test("is verified when the other device's last two answers arrive together", async ({ page }) => {
+    const proxy = startProxy(SYNAPSE, PROXY_PORT);
+    const world = await createWorld();
+    try {
+        const { composer } = await openLockedChat(page, world);
+        await page.getByRole("button", { name: "Verify", exact: true }).click();
+        const matched = await accept(page, world);
+        const match = page.getByRole("button", { name: "They match", exact: true });
+        await expect(match).toBeVisible();
+        await deafen(page, world, proxy);
+        await match.click();
+        await matched.confirm();
+        proxy.deaf = false;
+        await expect(composer).toBeVisible({ timeout: 30_000 });
+        expect(await matched.complete).toBe(true);
     } finally {
         await page.close();
         proxy.close();
@@ -102,7 +151,7 @@ test("offers the recovery key after emoji verification when the other device doe
         await page.getByRole("button", { name: "Verify", exact: true }).click();
         const matched = await accept(page, world);
         await page.getByRole("button", { name: "They match", exact: true }).click();
-        await matched.show.confirm();
+        await matched.confirm();
         expect(await matched.complete).toBe(true);
 
         // Sending doesn't wait for the key to older messages.
