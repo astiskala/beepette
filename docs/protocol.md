@@ -143,6 +143,7 @@ A chat isn't started when the person has two accounts on the network, because th
 | `GET` below `/_matrix/client`                                                               | Always. Only media downloads may follow redirects                                                  |
 | `POST /login`, `/logout`, `/keys/upload`, `/keys/query`, `/keys/claim`, `/user/{me}/filter` | Always                                                                                             |
 | `PUT /sendToDevice/{type}/{id}`                                                             | Always, for the encryption library's own four types                                                |
+| `PUT /sendToDevice/m.key.verification.{step}/{id}`                                          | Only to the person's own devices, while they compare emojis. See below                             |
 | `POST /keys/signatures/upload`                                                              | Only while verifying                                                                               |
 | `PUT /_matrix/client/unstable/com.beeper.inbox/user/{me}/rooms/{chat}/inbox_state`          | Once verified                                                                                      |
 | `PUT` account data of a chat: `com.beeper.inbox.done`, `com.beeper.mute`                    | Once verified                                                                                      |
@@ -158,6 +159,8 @@ A chat isn't started when the person has two accounts on the network, because th
 | `POST /createRoom`                                                                          | Only while merging, or starting a chat with the one person invited                                 |
 | `PUT /rooms/{merged chat}/state/m.space.child/{chat}`                                       | Only the link being changed                                                                        |
 | `POST /rooms/{room}/leave`, `/forget`                                                       | Only a merged chat being split, or a new room that didn't become a chat                            |
+
+[Comparing emojis][mx-sas] sends the steps `request`, `start`, `accept`, `key`, `mac`, `done` and `cancel`. `ready` isn't among them, because Beepette only verifies when asked to here, and never answers a request from another device.
 
 ## Server behaviour
 
@@ -175,6 +178,7 @@ These were observed on Beeper's server and aren't documented:
 Beyond the rows marked "No":
 
 - That messages stay readable over days or weeks of use.
+- Comparing emojis with one of Beeper's own apps, and getting the backup key from it. [Beeper's guide][verify] describes this between its apps.
 - Two accounts on one network.
 - Whether Beeper drops a repeated transaction id.
 - That a network's own app removes a message deleted here, or shows a poll or vote made here. Beeper's apps did.
@@ -207,6 +211,7 @@ Beyond the rows marked "No":
 [mx-push]: https://spec.matrix.org/v1.13/client-server-api/#put_matrixclientv3pushrulesglobalkindruleid
 [mx-mentions]: https://spec.matrix.org/v1.13/client-server-api/#user-and-room-mentions
 [mx-receipts]: https://spec.matrix.org/v1.13/client-server-api/#receipts
+[mx-sas]: https://spec.matrix.org/v1.13/client-server-api/#short-authentication-string-sas-verification
 [mx-sticker]: https://spec.matrix.org/v1.13/client-server-api/#sticker-messages
 [mx-tags]: https://spec.matrix.org/v1.13/client-server-api/#room-tagging
 [mx-threads]: https://spec.matrix.org/v1.13/client-server-api/#threading
@@ -223,3 +228,4 @@ Beyond the rows marked "No":
 [wa-from]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/from-matrix.go
 [wa-location]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-location.go
 [wa-poll]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-poll.go
+[verify]: https://help.beeper.com/en_US/quick-references/how-to-verify-a-beeper-app

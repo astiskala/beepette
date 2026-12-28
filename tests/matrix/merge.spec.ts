@@ -63,7 +63,7 @@ test.beforeAll(async ({ browser }) => {
     await expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Verify" }).click();
     await page.getByLabel("Recovery key").fill(world.recoveryKey);
-    await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
     await row(world.chats.merged).click();
     await expect(page.locator("#route")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Details" }).click();

@@ -73,7 +73,7 @@ test.beforeAll(async ({ browser }) => {
     await live();
     await page.getByRole("button", { name: "Verify" }).click();
     await page.getByLabel("Recovery key").fill(world.recoveryKey);
-    await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page.getByRole("region", { name: "Verify this browser" })).toHaveCount(0, { timeout: 30_000 });
 });
 test.afterAll(async () => {

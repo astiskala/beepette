@@ -169,7 +169,7 @@ export function explain(m: Message, standing: Standing, around: Around): Explain
 /** What can still make a message readable. */
 const lockedNote = (verified: boolean | undefined): string =>
     verified === false
-        ? "Verify this browser with your recovery key to read older messages."
+        ? "Verify this browser to read older messages."
         : "It shows by itself if this browser gets the key.";
 
 /** Explains why a message has no words to show. Undefined if it has. */

@@ -21,7 +21,7 @@ export type Condition = "healthy" | "connecting" | "syncing" | "degraded" | "dis
 export type Area = "connection" | "encryption" | "storage" | "search" | "outbox";
 
 /** What the person can do about it. None of these sends, deletes or resets anything by itself. */
-export type Remedy = "reload" | "verify" | "outbox";
+export type Remedy = "reload" | "verify" | "unlock" | "outbox";
 
 /** How one area is doing, and what there is to know or do about it. */
 export interface Check {
@@ -47,6 +47,8 @@ export interface Known {
     };
     /** Whether this browser was verified. Undefined while that isn't known. */
     verified?: boolean | undefined;
+    /** The account has a key backup that this browser can't open yet. */
+    backupLocked?: boolean;
     storage: {
         /** The last attempt to save failed. */
         failing: boolean;
@@ -94,8 +96,15 @@ function connectionOf({ kind, syncing, stuck, ended, online }: Known["connection
 }
 
 /** Whether this browser may read and write encrypted messages. */
-function encryptionOf(verified: Known["verified"]): Omit<Check, "area"> {
+function encryptionOf({ verified, backupLocked }: Known): Omit<Check, "area"> {
     if (verified === undefined) return { condition: "unknown", says: "Not known yet" };
+    if (verified && backupLocked)
+        return {
+            condition: "attention",
+            says: "This browser is verified, but older messages are locked",
+            note: "It doesn't have the key to their backup.",
+            remedy: "unlock",
+        };
     if (verified) return { condition: "healthy", says: "This browser is verified" };
     return {
         condition: "attention",
@@ -164,7 +173,7 @@ function outboxOf(unsent: Stage[]): Omit<Check, "area"> {
 /** Every area, in the order in which trouble with one spreads to the next. */
 export const healthOf = (known: Known): Check[] => [
     { area: "connection", ...connectionOf(known.connection) },
-    { area: "encryption", ...encryptionOf(known.verified) },
+    { area: "encryption", ...encryptionOf(known) },
     { area: "storage", ...storageOf(known) },
     { area: "search", ...searchOf(known.index) },
     { area: "outbox", ...outboxOf(known.unsent) },

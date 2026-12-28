@@ -63,7 +63,7 @@ test.beforeAll(async ({ browser, browserName }) => {
     await expect(page.getByText("Up to date")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Verify" }).click();
     await page.getByLabel("Recovery key").fill(world.recoveryKey);
-    await page.getByRole("dialog").getByRole("button", { name: "Verify" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
     await page.locator(`[data-chat="${world.chats.merged}"]`).click();
     await page.locator("#route").click({ timeout: 30_000 });
     await page.getByRole("menuitemradio", { name: "WhatsApp" }).click();

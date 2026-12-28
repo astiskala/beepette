@@ -114,6 +114,8 @@ Rebuilding the index goes chat by chat. What is kept of a chat is dropped only o
 3. The library loads its saved sync, then catches up.
 4. Chats that the first sync left empty get their newest message looked up in the background.
 
+A new browser is verified by comparing emojis with another device or with the recovery key. Both sign it with the account's existing identity, and neither creates or replaces keys. Being verified allows sending. Reading older messages also takes the key to the account's backup, which the other device may not pass on. The two are therefore tracked apart (`src/matrix/backupKey.ts`), and a verified browser without that key asks for the recovery key.
+
 `src/storage/vault.ts` encrypts everything it saves; [SECURITY.md](../SECURITY.md#data-stored-in-the-browser) describes the keys. These constraints keep the data consistent:
 
 - The sync is split over a fixed 64 records. Changed records and the sync position are written in one transaction, so they never disagree.

@@ -107,6 +107,22 @@ it("allows a signature only while verifying", () => {
         ok("POST", "/keys/signatures/upload", { ...off, signature: true }),
     ]).toEqual([false, true]);
 });
+it.each(["request", "start", "accept", "key", "mac", "done", "cancel"])(
+    "allows the emoji %s event only to this account during verification",
+    (step) => {
+        const path = `/_matrix/client/v3/sendToDevice/m.key.verification.${step}/1`;
+        const own = { "@me:example.test": { DEV: {} } };
+        const body = JSON.stringify({ messages: own });
+        const active = { ...off, emojiUser: "@me:example.test" };
+        expect(decide("PUT", path, active, body).allow).toBe(true);
+        expect(decide("PUT", path, off, body).allow).toBe(false);
+        expect(decide("PUT", path, { ...off, changes: true }, body).allow).toBe(false);
+        expect(
+            decide("PUT", path, active, JSON.stringify({ messages: { ...own, "@other:example.test": {} } })).allow,
+        ).toBe(false);
+        expect(decide("PUT", path.replace(step + "/1", "ready/1"), active, body).allow).toBe(false);
+    },
+);
 it("never contacts another server, and lets the first sync outlast the library's limit but not the session", async () => {
     const calls: RequestInit[] = [];
     const state = newGuard();

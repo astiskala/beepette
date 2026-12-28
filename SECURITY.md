@@ -31,7 +31,7 @@ Beepette uses the encryption in matrix-js-sdk and implements none of its own for
 
 Encrypted files must pass an integrity check before they are shown. Files in Beeper's newer FLOE format are decrypted by `src/matrix/floe.ts`, which uses the browser's own AES-GCM and HMAC and is tested against the official test vector.
 
-Your password is used once to sign in. Your recovery key is used once to verify the browser. Neither is saved.
+Your password is used once to sign in. To verify the browser, compare emojis with another device or enter your recovery key. If older messages stay locked after comparing emojis, the recovery key unlocks them. Neither the password nor the recovery key is saved. Compare the emojis carefully: if they differ, someone may be between the two devices. Beepette only starts a comparison when you ask it to, and never answers one from elsewhere.
 
 Matrix does not encrypt reactions, chat names or membership, so Beeper's server can read them.
 

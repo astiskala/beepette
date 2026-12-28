@@ -4,7 +4,7 @@
  * docs/protocol.md.
  */
 
-import type { ACCEPT, DELETE_CHAT } from "../beeper/formats.ts";
+import { obj, type ACCEPT, type DELETE_CHAT } from "../beeper/formats.ts";
 import type { POLL, VOTE } from "../beeper/polls.ts";
 
 /** Whether a request may leave, or why not. */
@@ -35,6 +35,8 @@ export type Check = () => string | undefined;
 export interface GuardState {
     /** True only while the person is verifying this browser. */
     signature: boolean;
+    /** The account whose devices may receive emoji verification traffic during an attempt. */
+    emojiUser?: string;
     /** True once this browser is verified. Nothing may be sent or changed before that. */
     changes: boolean;
     /** By transaction id. A message can only go to the chat it was written for. */
@@ -101,6 +103,20 @@ const SEND = /^\/rooms\/([^/]+)\/send\/([^/]+)\/([^/]+)$/;
 /** To-device traffic the encryption library needs. None of it is visible in a chat. */
 const TO_DEVICE = ["m.room.encrypted", "m.secret.request", "m.room_key_request", "m.dummy"];
 
+/** To-device verification events used by the SDK's SAS exchange, including a cancellation to devices that lose the race. */
+const EMOJI_EVENTS = ["request", "start", "accept", "key", "mac", "done", "cancel"].map(
+    (step) => `m.key.verification.${step}`,
+);
+
+/** The verification exchange may go only to devices of the signed-in account. */
+function toDevice(type: string, state: GuardState, body: unknown): boolean {
+    if (TO_DEVICE.includes(type)) return true;
+    if (state.emojiUser === undefined || !EMOJI_EVENTS.includes(type) || typeof body !== "string") return false;
+    const content: unknown = JSON.parse(body);
+    const [user, ...others] = Object.keys(obj(obj(content).messages));
+    return user === state.emojiUser && others.length === 0;
+}
+
 /** Allowed from the start, because signing in and encryption need them. */
 const POST_ALLOWED = [
     /^\/login$/, // sign in
@@ -140,7 +156,7 @@ export function decide(method: string, path: string, state: GuardState, body?: u
     const allowed =
         (m === "POST" && POST_ALLOWED.some((re) => re.test(rest))) ||
         (m === "POST" && state.signature && rest === "/keys/signatures/upload") ||
-        (m === "PUT" && TO_DEVICE.includes(/^\/sendToDevice\/([^/]+)\/[^/]+$/.exec(rest)?.[1] ?? "")) ||
+        (m === "PUT" && toDevice(/^\/sendToDevice\/([^/]+)\/[^/]+$/.exec(rest)?.[1] ?? "", state, body)) ||
         (state.changes && changes(m, rest, state, body));
     return allowed ? { allow: true } : refuse(m, describe(rest));
 }

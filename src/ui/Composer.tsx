@@ -180,7 +180,7 @@ export function Composer({ c, thread }: { c: Convo; thread?: Draft["thread"] }) 
     if (changes === "unverified")
         return (
             <Notice>
-                Verify this browser with your recovery key to send messages.
+                Verify this browser to send messages.
                 {session && (
                     <button
                         type="button"
