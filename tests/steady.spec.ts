@@ -84,13 +84,16 @@ test("someone who starts typing doesn't move the messages", async ({ page }) => 
     const typing = page.getByText("Greta Novak is typing");
     await expect(typing).toBeVisible();
     const log = page.getByRole("log");
-    const [words, messages, last] = await Promise.all([
-        typing.boundingBox(),
-        log.boundingBox(),
-        log.locator("[data-msg]").last().boundingBox(),
-    ]);
-    if (!words || !messages || !last) throw new Error("Not on screen");
-    // It lies within the messages' own space, below the last of them.
-    expect(words.y + words.height).toBeLessThanOrEqual(messages.y + messages.height + 1);
-    expect(words.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
+    // The chat still grows just after it opens. It is back at its end before the next frame, but can be measured between.
+    await expect(async () => {
+        const [words, messages, last] = await Promise.all([
+            typing.boundingBox(),
+            log.boundingBox(),
+            log.locator("[data-msg]").last().boundingBox(),
+        ]);
+        if (!words || !messages || !last) throw new Error("Not on screen");
+        // It lies within the messages' own space, below the last of them.
+        expect(words.y + words.height).toBeLessThanOrEqual(messages.y + messages.height + 1);
+        expect(words.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
+    }).toPass({ timeout: 5000 });
 });

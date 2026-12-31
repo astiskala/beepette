@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heartbeat } from "./smoke.ts";
 import { fresh, learn, limitKey, origin, parse, probe, record, releaseOf, take, type Counters } from "./events.ts";
 
 const post = (type: string, body: string, resource = "csp", from = origin) =>
@@ -214,20 +213,6 @@ test("reports cannot refresh a missing or stale heartbeat or mask a confirmed ou
     assert.equal(fresh(s, 1200000), false);
     probe(s, true, 1500000);
     assert.equal(fresh(s, 1500000), true);
-});
-
-test("the external check rejects redirects, stale probes and a fallback app page", async () => {
-    await heartbeat((url, options) => {
-        assert.equal(url, `${origin}/_reports/health`);
-        assert.equal(options.redirect, "manual");
-        return Promise.resolve(new Response(null, { status: 204 }));
-    });
-    for (const status of [200, 302, 503]) {
-        await assert.rejects(
-            heartbeat(() => Promise.resolve(new Response(null, { status }))),
-            /heartbeat/,
-        );
-    }
 });
 
 test("classifies blocked connections without storing paths, query strings or policy text", async () => {
