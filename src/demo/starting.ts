@@ -6,7 +6,7 @@ import type { Starter } from "../source/source.ts";
 import { started } from "./changes.ts";
 import { faceOf, people as participants } from "./invented.ts";
 
-/** What each account allows. Discord is left out, as its bridge takes no new chats. */
+/** What each account allows. Discord is left out, to show an account that takes none. */
 const ALLOWS: Record<string, { ways: Ways; group?: GroupLimits }> = {
     "whatsapp-1": { ways: { phone: true }, group: { least: 1, name: { required: false, least: 0, most: 100 } } },
     "whatsapp-2": { ways: { phone: true }, group: { least: 1, name: { required: false, least: 0, most: 100 } } },

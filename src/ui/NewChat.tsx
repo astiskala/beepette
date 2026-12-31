@@ -23,6 +23,8 @@ interface Contact {
     key: string;
     person: Pick<Reachable, "name" | "picture">;
     detail: string;
+    /** Listed below those who were there first. */
+    late: boolean;
     start: () => void;
 }
 
@@ -40,13 +42,14 @@ function useContacts(reach: Reach[] | undefined, begin: (starter: Starter, perso
         const covered = new Set(able.map((r) => r.starter.accountId));
         const isCovered = (c: Chat) => c.route.state === "clear" && covered.has(c.route.accountId);
         return [
-            ...able.flatMap(({ starter, people }) =>
+            ...able.flatMap(({ starter, people, late }) =>
                 people
                     // Someone with a chat is found through it. If it is hidden, this doesn't reveal it.
                     .filter((p) => !p.chatId)
                     .map((p) => ({
                         key: JSON.stringify([starter.accountId, p.id]),
                         person: p,
+                        late,
                         detail: [accountName(starter.accountId, dir), p.detail].filter(Boolean).join(" · "),
                         start: () => begin(starter, p),
                     })),
@@ -56,10 +59,11 @@ function useContacts(reach: Reach[] | undefined, begin: (starter: Starter, perso
                 .map(({ from, person }) => ({
                     key: JSON.stringify([from.id, person.id]),
                     person,
+                    late: false,
                     detail: `${placeName(from, dir)} · In ${from.name}`,
                     start: () => void startDirect(source, all, from, person.id, person.name),
                 })),
-        ].sort((a, b) => byName(a.person, b.person));
+        ].sort((a, b) => Number(a.late) - Number(b.late) || byName(a.person, b.person));
     }, [reach, chats, dir, all, source, begin]);
 }
 
@@ -103,8 +107,10 @@ function Limits({ reach }: { reach: Reach[] }) {
     const names = (ids: string[]) => ids.map((id) => accountName(id, dir)).join(", ");
     const without = [...dir.accounts.keys()].filter((id) => !able.has(id));
     const partial = reach.filter((r) => r.partial).map((r) => r.starter.accountId);
+    const loading = reach.filter((r) => r.loading).map((r) => r.starter.accountId);
     return (
         <>
+            {loading.length > 0 && <p>Loading people on {names(loading)}</p>}
             {partial.length > 0 && <p>Couldn&apos;t load your contacts on {names(partial)}.</p>}
             {without.length > 0 && (
                 <p>On {names(without)}, only people from your groups are listed. Start other chats in Beeper.</p>
@@ -118,7 +124,7 @@ export function NewChat({ onClose }: { onClose: () => void }) {
     const source = useSource();
     const { all } = useInbox();
     const on = useSnapshot().changes === "on";
-    const reach = useReach();
+    const { reach, shown } = useReach();
     const [query, setQuery] = useState("");
     const [group, setGroup] = useState(false);
     const begin = useMemo(
@@ -126,7 +132,7 @@ export function NewChat({ onClose }: { onClose: () => void }) {
             void startWith(source, all, person.name, () => starter.start(person)),
         [source, all],
     );
-    const contacts = useContacts(on ? reach : undefined, begin);
+    const contacts = useContacts(on && shown ? reach : undefined, begin);
     const grouping = (reach ?? []).filter((r) => r.starter.group);
     if (group && grouping.length > 0) return <NewGroup reach={grouping} onClose={onClose} />;
     const q = fold(query.trim());
@@ -173,7 +179,7 @@ export function NewChat({ onClose }: { onClose: () => void }) {
                             {people.length > MOST && <p className="p-2 text-soft">Type a name to see the others.</p>}
                         </section>
                     )}
-                    {reach && !people.length && !existing.length && (
+                    {shown && !reach?.some((r) => r.loading) && !people.length && !existing.length && (
                         <p className="p-4 text-center text-soft">No matching people or chats.</p>
                     )}
                     <Lookups
@@ -184,8 +190,8 @@ export function NewChat({ onClose }: { onClose: () => void }) {
                 </div>
                 <div role="status" className="border-t border-line px-4 py-3 text-xs text-soft empty:hidden">
                     {!on && <p>Only existing chats are available right now.</p>}
-                    {on && !reach && <p>Loading people</p>}
-                    {on && reach && <Limits reach={reach} />}
+                    {on && !shown && <p>Loading people</p>}
+                    {on && shown && reach && <Limits reach={reach} />}
                 </div>
             </div>
         </Modal>

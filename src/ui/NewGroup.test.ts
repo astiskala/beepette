@@ -58,7 +58,13 @@ const account = (accountId: string): Starter => ({
 });
 /** Shows the dialog for these accounts. */
 const show = (...ids: string[]) => {
-    const reach = ids.map((id) => ({ starter: account(id), people: PEOPLE, partial: false }));
+    const reach = ids.map((id) => ({
+        starter: account(id),
+        people: PEOPLE,
+        partial: false,
+        loading: false,
+        late: false,
+    }));
     const dialog = createElement(NewGroup, { reach, onClose });
     const inside = createElement(InboxContext, { value: inbox }, dialog);
     act(() => root.render(createElement(SourceContext, { value: {} as Source }, inside)));

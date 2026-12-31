@@ -86,7 +86,7 @@ function People({
 
 /** The name and the people of a new group on one account. */
 function Invite({
-    reach: { starter, people, partial },
+    reach: { starter, people, partial, loading },
     limits,
     accounts,
     onClose,
@@ -149,7 +149,11 @@ function Invite({
             />
             <div className="mt-2 min-h-24 flex-1 overflow-y-auto text-sm">
                 <People options={options} picked={picked} disabled={locked} onToggle={toggle} />
-                {options.length === 0 && <p className="p-2 text-center text-soft">Nobody with that name.</p>}
+                {options.length === 0 && (
+                    <p role="status" className="p-2 text-center text-soft">
+                        {loading ? "Loading people" : "Nobody with that name."}
+                    </p>
+                )}
                 {!locked && (
                     <Lookups
                         starters={[starter]}

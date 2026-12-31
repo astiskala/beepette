@@ -83,7 +83,7 @@ Changes show at once and are written in order. If one fails, the screen returns 
 - **Merged chats** are Matrix rooms that list their members and hold no messages. The current records are fetched before each change, unknown fields are kept, and an unfamiliar form is left alone, since a wrong guess could break the chat in every Beeper app. Splitting leaves only the merged room.
 - **Pin order** is one record shared by every Beeper app. Beepette starts from the newest version and moves only the pins on screen.
 - **Group changes** need both the network's support and the person's rights, checked again as the request leaves. The bridge confirms or reverts them.
-- **New chats and groups** are offered only where the network's bridge says it takes them, and go to one named login, so that nothing starts from the wrong account. A group is asked for once. When the answer is lost the person is told that it may exist, since asking again could make a second one and notify everyone twice. A page can't stop the browser itself from repeating a request when a connection breaks.
+- **New chats and groups** are offered only where the network's bridge says it takes them, and go to one named login, so that nothing starts from the wrong account. A group is asked for once. When the answer is lost the person is told that it may exist, since asking again could make a second one and notify everyone twice.
 - **Deleting a chat** asks the bridge. Leaving the Matrix room instead would leave the person in the group on the network.
 
 Archiving moves the focus to the next chat without opening it, because opening marks it as read and the other person may see that. For the same reason, archiving leaves a chat unread unless the person turned that setting on.
