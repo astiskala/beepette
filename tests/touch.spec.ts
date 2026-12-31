@@ -151,17 +151,13 @@ test("Back from a message that a quote led to goes to where the person was, and 
     await chat(page, "Nadia Haddad").tap();
     await expect(conversation(page)).toBeVisible();
     const top = () => page.getByRole("log").evaluate((el) => el.scrollTop);
-    // Playwright may scroll the quote into view before it taps, so the place to come back to is the one at the tap.
-    await page.getByRole("log").evaluate((el) => {
-        el.addEventListener("click", () => (el.dataset.tapped = String(el.scrollTop)), { capture: true, once: true });
-    });
-    await page
-        .getByRole("button", { name: /^Go to the message from/ })
-        .last()
-        .tap();
+    const quote = page.getByRole("button", { name: /^Go to the message from/ }).last();
+    // Tapping would scroll it into view first, and might tap before the page hears of that. A finger can't be that fast.
+    await quote.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const left = await top();
+    await quote.tap();
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.matches("[data-msg]"))).toBe(true);
-    const left = Number(await page.getByRole("log").getAttribute("data-tapped"));
-    expect(left).toBeGreaterThan(0);
     // Going to the message moved the chat, so coming back has something to undo.
     expect(Math.abs((await top()) - left)).toBeGreaterThan(10);
     await expect.poll(() => steps(page)).toBe(1);
