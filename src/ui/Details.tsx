@@ -87,9 +87,9 @@ const AT_HAND = ["pin", "mute", "archive"];
 function Heading({ c, onAction }: { c: Conversation; onAction: (() => void) | undefined }) {
     const source = useSource();
     const { dir } = useInbox();
-    const { pinned, rest } = useList();
+    const { order } = useList();
     const on = useSnapshot().changes === "on";
-    const actions = on ? chatActions(source, c, [...pinned, ...rest]) : [];
+    const actions = on ? chatActions(source, c, order) : [];
     return (
         <section className="flex flex-col items-center border-b border-line px-4 pt-5 pb-3 text-center">
             <ConversationFace c={c} size={64} />

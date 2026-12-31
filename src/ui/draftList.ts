@@ -28,14 +28,22 @@ useUi.subscribe((now, before) => {
     }));
 });
 
+/** Every visible row asks on each keystroke. Share the sort for that immutable store snapshot only. */
+const ordered = new WeakMap<Written, readonly string[]>();
+
 /** The conversations and threads with a draft, the one changed last first. Those saved without a time come last. */
-export const draftIds = (s: Written): string[] =>
-    [...new Set([...Object.keys(s.drafts), ...Object.keys(s.attached)])]
+export function draftIds(s: Written): readonly string[] {
+    const known = ordered.get(s);
+    if (known) return known;
+    const ids = [...new Set([...Object.keys(s.drafts), ...Object.keys(s.attached)])]
         .filter((id) => hasDraft(s, id))
         .toSorted((a, b) => (s.draftedAt[b] ?? 0) - (s.draftedAt[a] ?? 0));
+    ordered.set(s, ids);
+    return ids;
+}
 
 /** Those of these drafts that belong to a conversation, in its chat or in its threads. */
-export const draftsOf = (c: Conversation, ids: string[]): string[] => ids.filter((id) => isOf(c, id));
+export const draftsOf = (c: Conversation, ids: readonly string[]): string[] => ids.filter((id) => isOf(c, id));
 
 /** How many files wait, in words. */
 export const countFiles = (n: number): string => (n === 1 ? "1 file" : `${n} files`);

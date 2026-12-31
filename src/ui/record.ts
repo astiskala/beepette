@@ -93,7 +93,8 @@ async function pack(raw: Blob): Promise<Attached | undefined> {
         void context.close();
     }
     if (!sound.length) return undefined;
-    const mono = sound.getChannelData(0).slice();
+    // This decoded buffer belongs only to this recording. Mix into its first channel in place.
+    const mono = sound.getChannelData(0);
     for (let c = 1; c < sound.numberOfChannels; c++) {
         for (const [i, v] of sound.getChannelData(c).entries()) mono[i] = (mono[i] ?? 0) + v;
     }
@@ -126,7 +127,7 @@ async function encode(mono: Float32Array<ArrayBuffer>): Promise<ArrayBuffer> {
         await output.start();
         for (let at = 0; at < mono.length; at += RATE) {
             const sample = new AudioSample({
-                data: mono.slice(at, at + RATE),
+                data: mono.subarray(at, at + RATE),
                 format: "f32",
                 numberOfChannels: 1,
                 sampleRate: RATE,

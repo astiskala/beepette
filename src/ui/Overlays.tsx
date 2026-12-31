@@ -67,7 +67,7 @@ function Palette() {
     const source = useSource();
     const { changes } = useSnapshot();
     const { all, byId, dir, labels } = useInbox();
-    const { pinned, rest } = useList();
+    const { order } = useList();
     const { selected, letterKeys, set, network, label, view } = useParts(
         "selected",
         "letterKeys",
@@ -106,15 +106,13 @@ function Palette() {
         const letter = (key?: string) => (key && letterKeys ? [key] : []);
         const actions: Item[] = [
             ...(current
-                ? [DATE_ACTION, ...(changes === "on" ? chatActions(source, current, [...pinned, ...rest]) : [])].map(
-                      (a) => ({
-                          id: `a-${a.id}`,
-                          icon: icon(a.icon),
-                          label: `${a.label}: ${current.name}`,
-                          keys: letter(a.key),
-                          run: a.run,
-                      }),
-                  )
+                ? [DATE_ACTION, ...(changes === "on" ? chatActions(source, current, order) : [])].map((a) => ({
+                      id: `a-${a.id}`,
+                      icon: icon(a.icon),
+                      label: `${a.label}: ${current.name}`,
+                      keys: letter(a.key),
+                      run: a.run,
+                  }))
                 : []),
             ...views.map(({ id: v, label: name, icon: Icon, key }) => ({
                 icon: icon(Icon),
@@ -176,7 +174,7 @@ function Palette() {
         const q = words.toLocaleLowerCase();
         const matching = actions.filter((a) => a.label.toLocaleLowerCase().includes(q));
         return q ? [...chats, ...matching, search] : [...chats.slice(0, 8), search, ...matching];
-    }, [all, query, source, changes, current, pinned, rest, set, dir, views, letterKeys, searchAll, view]);
+    }, [all, query, source, changes, current, order, set, dir, views, letterKeys, searchAll, view]);
 
     const active = Math.min(index, items.length - 1);
     useEffect(() => {

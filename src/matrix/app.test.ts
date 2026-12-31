@@ -138,6 +138,18 @@ describe("opening the app", () => {
         taken = false;
         expect((await opened()).stage().kind).toBe("open");
     });
+    it("shows the saved inbox and waits for it to mount before connecting", async () => {
+        await eraseAll();
+        const vault = await Vault.open();
+        await vault.put({ session: who });
+        vault.close();
+        const inbox = Promise.withResolvers<undefined>();
+        const session = new MatrixSession(who.homeserver, inbox.promise);
+        await vi.waitFor(() => expect(session.stage().kind).toBe("open"));
+        expect(fake.start).not.toHaveBeenCalled();
+        inbox.resolve(undefined);
+        await vi.waitFor(() => expect(fake.start).toHaveBeenCalledOnce());
+    });
     it("stays signed out when signing in fails", async () => {
         await eraseAll();
         const session = await opened();

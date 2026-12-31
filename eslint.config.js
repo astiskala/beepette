@@ -87,6 +87,16 @@ const NOT_STORED = ["localStorage", "sessionStorage", "indexedDB"].map((name) =>
 }));
 /** Habits that compile, and go wrong later. */
 const NO_TRAPS = [
+    {
+        selector:
+            "CallExpression[callee.name='useSyncExternalStore'][arguments.0.type=/^(ArrowFunctionExpression|FunctionExpression)$/]",
+        message: "Keep the subscription stable across renders. Use a module function or useCallback().",
+    },
+    {
+        selector:
+            "CallExpression[callee.name='useVirtualizer'] > ObjectExpression > Property[key.name='getItemKey'][value.type=/^(ArrowFunctionExpression|FunctionExpression)$/]",
+        message: "Memoize getItemKey so the virtualizer can reuse row measurements.",
+    },
     { selector: "TSAsExpression > TSNeverKeyword", message: "This turns the type check off." },
     {
         selector: "CallExpression[callee.name='useUi'][arguments.length=0]",

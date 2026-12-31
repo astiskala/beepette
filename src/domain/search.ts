@@ -50,6 +50,8 @@ export class SearchIndex {
     private readonly edits = new Map<string, Edit>();
     /** Newest first. Made again when it is needed after a change. */
     private order: Kept[] | undefined;
+    /** No expiry scan before this time. Removing or replacing an entry can only make the scan early. */
+    private nextExpiry = Infinity;
     private gone: Set<string> | undefined = new Set();
 
     /**
@@ -57,22 +59,25 @@ export class SearchIndex {
      * one.
      */
     put(given: Entry): boolean {
-        const e = this.newest(given);
-        let chat = this.chats.get(e.chatId);
+        let chat = this.chats.get(given.chatId);
+        const old = chat?.get(given.id);
+        const e = this.newest(given, old);
         if (!chat) this.chats.set(e.chatId, (chat = new Map<string, Kept>()));
-        const old = chat.get(e.id);
         if (old && same(old, e)) return false;
-        chat.set(e.id, { ...e, folded: fold(e.text).replaceAll(/\s+/g, " ") });
+        if (e.until !== undefined) this.nextExpiry = Math.min(this.nextExpiry, e.until);
+        const folded = fold(e.text).replaceAll(/\s+/g, " ");
+        // A message already in search form only needs one copy of its text.
+        chat.set(e.id, { ...e, folded: folded === e.text ? e.text : folded });
         this.order = undefined;
         return true;
     }
 
     /** Gives a message its newest words, since an edit can arrive before the message it changes. */
-    private newest(e: Entry): Entry {
+    private newest(e: Entry, old: Entry | undefined): Entry {
+        if (!this.edits.size && !old?.edit) return e;
         const key = keyOf(e.chatId, e.id, e.by ?? "");
         const waiting = this.edits.get(key);
         this.edits.delete(key);
-        const old = this.chats.get(e.chatId)?.get(e.id);
         const at = e.edit?.at ?? -Infinity;
         if (waiting && waiting.at > at) {
             return reworded(e, waiting.text, waiting.names, { id: waiting.edit, at: waiting.at });
@@ -106,8 +111,10 @@ export class SearchIndex {
         for (const [key, x] of this.edits) {
             if (x.chatId === chatId && x.edit === edit) changed = this.edits.delete(key) || changed;
         }
-        const from = [...(this.chats.get(chatId)?.values() ?? [])].find((e) => e.edit?.id === edit);
-        return from ? this.drop(chatId, from.id) : changed;
+        for (const e of this.chats.get(chatId)?.values() ?? []) {
+            if (e.edit?.id === edit) return this.drop(chatId, e.id);
+        }
+        return changed;
     }
 
     /**
@@ -149,16 +156,17 @@ export class SearchIndex {
     }
 
     /** Adds saved messages and waiting edits once. Whatever arrived while they were loading is newer. */
-    restore(entries: Entry[], edits: Edit[] = []): void {
+    restore(entries: Iterable<Entry>, edits: Edit[] = []): void {
         const stays = (e: Entry) => !this.isGone(e.chatId, e.id) && !(e.edit && this.isGone(e.chatId, e.edit.id));
         for (const e of entries) if (!this.chats.get(e.chatId)?.has(e.id) && stays(e)) this.put(e);
         for (const x of edits) this.edit(x);
         this.gone = undefined;
     }
 
-    /** Every message kept for one chat, in the form that is saved. */
-    in(chatId: string): Entry[] {
-        return [...(this.chats.get(chatId)?.values() ?? [])].map(plain);
+    /** Appends one chat in the form that is saved. A long chat can exceed the argument limit of a spread. */
+    in(chatId: string, into: Entry[] = []): Entry[] {
+        for (const e of this.chats.get(chatId)?.values() ?? []) into.push(plain(e));
+        return into;
     }
 
     /** The chats that have messages here. */
@@ -168,10 +176,14 @@ export class SearchIndex {
 
     /** Drops messages whose time is up, and names their chats. */
     expire(now: number): string[] {
+        if (now < this.nextExpiry) return [];
+        this.nextExpiry = Infinity;
         const changed = new Set<string>();
         for (const [chatId, chat] of this.chats) {
             for (const e of chat.values()) {
-                if (e.until !== undefined && e.until <= now && this.remove(chatId, e.id)) changed.add(chatId);
+                if (e.until === undefined) continue;
+                if (e.until > now) this.nextExpiry = Math.min(this.nextExpiry, e.until);
+                else if (this.remove(chatId, e.id)) changed.add(chatId);
             }
         }
         return [...changed];
@@ -218,23 +230,34 @@ export class SearchIndex {
 
     /** How many messages can be found, and when the oldest was sent. */
     reach(chats?: ReadonlySet<string>): { count: number; since?: number } {
-        const all = chats ? this.newestFirst().filter((e) => chats.has(e.chatId)) : this.newestFirst();
-        const oldest = all.at(-1);
-        return { count: all.length, ...(oldest ? { since: oldest.at } : {}) };
+        const all = this.newestFirst();
+        if (!chats) {
+            const last = all.at(-1);
+            return { count: all.length, ...(last && { since: last.at }) };
+        }
+        let count = 0;
+        for (const id of chats) count += this.chats.get(id)?.size ?? 0;
+        const oldest = count && all.findLast((e) => chats.has(e.chatId));
+        return { count, ...(oldest ? { since: oldest.at } : {}) };
     }
 
     /** When the oldest message of each chat was sent. */
     oldest(): Record<string, number> {
-        const first = ([id, chat]: [string, Map<string, Kept>]) =>
-            [id, [...chat.values()].reduce((at, e) => Math.min(at, e.at), Infinity)] as const;
-        return Object.fromEntries([...this.chats].map(first));
+        return Object.fromEntries(
+            Array.from(this.chats, ([id, chat]) => {
+                let at = Infinity;
+                for (const e of chat.values()) at = Math.min(at, e.at);
+                return [id, at];
+            }),
+        );
     }
 
     /** Every message with the newest first. Sorted once, and again only after a change. */
     private newestFirst(): Kept[] {
-        return (this.order ??= [...this.chats.values()]
-            .flatMap((c) => [...c.values()])
-            .toSorted((a, b) => b.at - a.at));
+        if (this.order) return this.order;
+        const entries: Kept[] = [];
+        for (const chat of this.chats.values()) for (const e of chat.values()) entries.push(e);
+        return (this.order = entries.toSorted((a, b) => b.at - a.at));
     }
 }
 

@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import type { Plugin } from "vite";
+import emoji from "emojibase-data/en/compact.json" with { type: "json" };
+import type { Plugin, Rolldown } from "vite";
 import { defineConfig } from "vitest/config";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string; repository: { url: string } };
@@ -102,6 +103,47 @@ function assetHeaders(files: string[]): string {
     ].join("\n");
 }
 
+/** Follows the emitted imports, counting a shared file only once. */
+function scriptsFor(bundle: Rolldown.OutputBundle, entries: string[], dynamic = false): Set<string> {
+    const files = new Set<string>();
+    for (const path of entries) {
+        const entry = Object.values(bundle).find((f) => f.type === "chunk" && f.facadeModuleId?.endsWith(`/${path}`));
+        if (!entry) throw new Error(`Missing entry ${path}`);
+        files.add(entry.fileName);
+    }
+    for (const name of files) {
+        const file = bundle[name];
+        if (file?.type !== "chunk") throw new Error(`Missing script ${name}`);
+        for (const dep of file.imports) files.add(dep);
+        if (dynamic) for (const dep of file.dynamicImports) files.add(dep);
+    }
+    return files;
+}
+
+/** Checks actual minified bytes, including workers. Splitting a file cannot evade the budgets for a whole page. */
+function checkSize(bundle: Rolldown.OutputBundle, names: Set<string>, label: string, limit: number): void {
+    let total = 0;
+    for (const name of names) {
+        const file = bundle[name];
+        if (!file) throw new Error(`Missing file ${name}`);
+        const bytes = Buffer.byteLength(file.type === "chunk" ? file.code : file.source);
+        if (name.endsWith(".js") && bytes > 500_000) throw new Error(`${name} exceeds 500 kB (${bytes} bytes)`);
+        total += bytes;
+    }
+    if (total > limit) throw new Error(`${label} over budget (${total} bytes, limit ${limit})`);
+}
+
+/** Only a live account needs the SDK, its WASM and the search worker. */
+function liveFiles(bundle: Rolldown.OutputBundle, built: string[]): string[] {
+    const start = scriptsFor(bundle, ["index.html", "src/ui/Start.tsx", "src/matrix/app.ts"]);
+    const demo = scriptsFor(bundle, ["index.html", "src/demo/demo.ts", "src/ui/App.tsx"]);
+    checkSize(bundle, start, "Sign-in scripts", 310_000);
+    checkSize(bundle, demo, "Demo scripts", 860_000);
+    checkSize(bundle, new Set(built), "All assets", 8_000_000);
+    const shared = new Set([...start, ...demo, ...scriptsFor(bundle, ["src/ui/App.tsx"], true)]);
+    return built.filter((name) => !shared.has(name) && (name.endsWith(".js") || name.endsWith(".wasm")));
+}
+
 /**
  * Gives the service worker the list of files to keep for offline use. Social previews and crawler instructions are only
  * for other clients.
@@ -122,18 +164,44 @@ const offline = (): Plugin => ({
             const still = readdirSync("public").filter((name) => name !== "preview.png" && name !== "robots.txt");
             for (const name of still) hash.update(readFileSync(`public/${name}`));
             const built = Object.keys(bundle).filter((name) => name !== "sw.js" && name !== "index.html");
+            const live = liveFiles(bundle, built);
+            const base = built.filter((name) => !live.includes(name));
+            checkSize(bundle, new Set(base), "Offline demo", 1_500_000);
             const page = bundle["index.html"];
             hash.update(built.join())
                 .update(page?.type === "asset" ? page.source : "")
                 .update(worker.code);
             worker.code = worker.code
-                .replaceAll("__FILES__", JSON.stringify(["/", ...[...built, ...still].map((name) => `/${name}`)]))
+                .replaceAll("__LIVE__", JSON.stringify(live.map((name) => `/${name}`)))
+                .replaceAll("__FILES__", JSON.stringify(["/", ...[...base, ...still].map((name) => `/${name}`)]))
                 .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
             // Cloudflare reads this file at deploy time. It has no public URL for the offline cache.
             this.emitFile({ type: "asset", fileName: "_headers", source: assetHeaders(built) });
         },
     },
 });
+
+/** Ship just the ordered choices, search words and tone variants the picker uses. */
+const picker: Plugin = {
+    name: "emoji-picker",
+    enforce: "pre",
+    resolveId(id) {
+        return id === "emojibase-data/en/compact.json?picker" ? "\0emoji-compact" : undefined;
+    },
+    load(id) {
+        if (id !== "\0emoji-compact") return;
+        const choices = emoji
+            .filter((e) => e.order !== undefined)
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            .map(({ unicode, label, tags, skins }) => ({
+                unicode,
+                label,
+                words: `${label} ${tags?.join(" ") ?? ""}`.toLowerCase(),
+                skins: skins?.map((s) => s.unicode),
+            }));
+        return `export default JSON.parse(${JSON.stringify(JSON.stringify(choices))})`;
+    },
+};
 
 export default defineConfig({
     // The app has one page, so any other address is a mistake and not another way in.
@@ -149,9 +217,35 @@ export default defineConfig({
         __HOMESERVER__: JSON.stringify(HOMESERVER),
     },
     optimizeDeps: { exclude: ["@matrix-org/matrix-sdk-crypto-wasm"] },
-    build: { target: "es2024" },
+    // The browser entry publishes every export on window. The ESM entry keeps the single-SDK guard and lets
+    // unused exports drop out. Beepette only uses Rust crypto, never the browser entry's legacy store.
+    resolve: { alias: [{ find: /^matrix-js-sdk$/, replacement: "matrix-js-sdk/lib/index.js" }] },
+    build: {
+        target: "es2024",
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    includeDependenciesRecursively: false,
+                    groups: [
+                        {
+                            name: "matrix-http",
+                            test: /node_modules\/matrix-js-sdk\/lib\/(?:http-api|oauth|autodiscovery|pushprocessor|crypto\/store)\b/,
+                            includeDependenciesRecursively: true,
+                        },
+                        { name: "matrix-events", test: /node_modules\/matrix-events-sdk\// },
+                        { name: "crypto", test: /node_modules\/@matrix-org\/matrix-sdk-crypto-wasm\// },
+                        {
+                            name: "controls",
+                            test: /node_modules\/(?:@base-ui|@floating-ui|@tanstack|use-sync-external-store)\//,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     plugins: [
         react(),
+        picker,
         tailwindcss(),
         offline(),
         {

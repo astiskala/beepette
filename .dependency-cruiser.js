@@ -103,6 +103,17 @@ export default {
             },
         },
         {
+            name: "load-on-demand",
+            comment: "Sign-in must not pull in the inbox, and the inbox must not pull in optional tools.",
+            severity: "error",
+            from: { path: "^src/", pathNot: TESTS },
+            to: {
+                path: "^src/(ui/App\\.tsx|domain/contacts\\.ts)$|node_modules/(mediabunny|emojibase-data)/",
+                dynamic: false,
+                dependencyTypesNot: ["type-only"],
+            },
+        },
+        {
             name: "sdk-loads-late",
             comment:
                 "The saved chats must show before the Matrix library loads, so the start-up path only imports it on demand.",

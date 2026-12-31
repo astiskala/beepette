@@ -1,7 +1,7 @@
 import { Copy, Download } from "lucide-react";
 import { useState } from "react";
 import type { Leftover, Session } from "../source/source.ts";
-import { saveAs } from "./files.ts";
+import { saveAs } from "./saveAs.ts";
 import { Screen } from "./Screen.tsx";
 import { useTask } from "./useTask.ts";
 

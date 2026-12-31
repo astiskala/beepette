@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import type { IConfiguration } from "dependency-cruiser";
 import { ESLint } from "eslint";
+import { build } from "vite";
 import { usage } from "../monitor/events.ts";
 import { useUi } from "../src/ui/state.ts";
 import { changes } from "../src/ui/usage.ts";
@@ -46,6 +47,9 @@ test("the architecture rules distinguish lazy startup, tests and runtime depende
             "src/matrix/testing.ts": "export {};",
             "src/matrix/writer.test.ts": 'import "./testing.ts";',
             "src/source/source.ts": "export type Drafts = string;",
+            "src/ui/App.tsx": 'import("../domain/contacts.ts");',
+            "src/domain/contacts.ts": "export {};",
+            "src/ui/Start.tsx": 'import "./App.tsx"; import "../domain/contacts.ts";',
             "src/ui/view.ts": 'import "../matrix/session.ts";',
             "src/domain/model.ts": 'import "../ui/view.ts"; import "node:fs";',
             "src/domain/model.test.ts": 'import "node:fs";',
@@ -87,6 +91,8 @@ test("the architecture rules distinguish lazy startup, tests and runtime depende
                 "snapshot-writer-boundary: src/matrix/snapshotWriter.ts -> src/matrix/session.ts",
                 "draft-store-boundary: src/matrix/draftStore.ts -> src/matrix/writer.ts",
                 "no-test-code-in-app: src/matrix/writer.ts -> src/matrix/testing.ts",
+                "load-on-demand: src/ui/Start.tsx -> src/ui/App.tsx",
+                "load-on-demand: src/ui/Start.tsx -> src/domain/contacts.ts",
                 "ui-boundary: src/ui/view.ts -> src/matrix/session.ts",
                 "domain-boundary: src/domain/model.ts -> src/ui/view.ts",
                 "no-node-in-app: src/domain/model.ts -> fs",
@@ -99,6 +105,28 @@ test("the architecture rules distinguish lazy startup, tests and runtime depende
     } finally {
         rmSync(cwd, { recursive: true, force: true });
     }
+});
+
+test("the build rejects a heavy sign-in even across chunks, and an oversized file loaded later", async () => {
+    const inflated = (path: string, bytes: number) =>
+        build({
+            logLevel: "silent",
+            build: { write: false },
+            plugins: [
+                {
+                    name: "inflate",
+                    generateBundle(_, bundle) {
+                        for (const file of Object.values(bundle)) {
+                            if (file.type === "chunk" && file.facadeModuleId?.endsWith(path)) {
+                                file.code += " ".repeat(bytes);
+                            }
+                        }
+                    },
+                },
+            ],
+        });
+    await assert.rejects(inflated("src/ui/Start.tsx", 100_000), /Sign-in scripts over budget/);
+    await assert.rejects(inflated("src/ui/App.tsx", 500_001), /exceeds 500 kB/);
 });
 
 test("every folder in src has a rule, and docs/architecture.md says the same", () => {
@@ -158,6 +186,8 @@ test("the lint rules keep requests, permissions and storage in the files that ow
 
 /** Code that compiles and goes wrong later, with the rule that stops it. */
 const TRAPS = [
+    ["useSyncExternalStore(l => source.subscribe(l), read);", "no-restricted-syntax"],
+    ["useVirtualizer({ getItemKey: i => rows[i].id });", "no-restricted-syntax"],
     ["useUi();", "no-restricted-syntax"],
     ["list.sort(byName);", "no-restricted-syntax"],
     ["[...list].reverse();", "no-restricted-syntax"],

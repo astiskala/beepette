@@ -19,7 +19,7 @@ const savedSize = (page: Page) =>
         return asked.result?.data.byteLength ?? 0;
     });
 
-test("says that the first chats are on their way, and never that there are none", async ({ page }) => {
+test("says that the first chats are on their way, and never that there are none", async ({ page, browserName }) => {
     const proxy = startProxy(SYNAPSE, PROXY_PORT);
     const world = await createWorld();
     try {
@@ -31,6 +31,17 @@ test("says that the first chats are on their way, and never that there are none"
             "href",
             "https://help.beeper.com/quick-references/how-can-i-reset-or-set-a-password",
         );
+        const checkCache = async (expected: boolean) => {
+            if (browserName !== "chromium") return;
+            const cachedCrypto = () =>
+                page.evaluate(async () => {
+                    await navigator.serviceWorker.ready;
+                    const cache = await caches.open((await caches.keys())[0]!);
+                    return (await cache.keys()).some((r) => r.url.endsWith(".wasm"));
+                });
+            await expect.poll(cachedCrypto).toBe(expected);
+        };
+        await checkCache(false);
         await page.getByLabel("Username or email").fill(world.user);
         await page.getByLabel("Password").fill(world.password);
         const asked = page.waitForRequest(/\/sync\?/, { timeout: 30_000 });
@@ -44,6 +55,7 @@ test("says that the first chats are on their way, and never that there are none"
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
         // The jump would time out the shorter requests before it, and show the app as offline.
         await asked;
+        await checkCache(true);
         await page.clock.fastForward(75_000);
         await expect(page.getByText(/^Still working, 1:\d\d so far/)).toBeVisible();
 

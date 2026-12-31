@@ -51,7 +51,10 @@ export class MatrixSession implements Session {
     /** Gives the account to the next tab that waits for it, or stops waiting for it. */
     private readonly left = new AbortController();
 
-    constructor(private readonly homeserver: string) {
+    constructor(
+        private readonly homeserver: string,
+        private readonly inbox: Promise<void> = Promise.resolve(),
+    ) {
         this.tabs.addEventListener("message", (e) => e.data === ASK && this.holds && void this.stepAside());
         void this.open().catch(() => {
             fault("storage");
@@ -260,6 +263,9 @@ export class MatrixSession implements Session {
             this.set({ kind: "open", source, userId: who.userId, verification });
         open("checking");
         try {
+            // The inbox loads separately. Wait for React to commit the saved chats before competing for bandwidth.
+            await this.inbox;
+            if (this.vault !== vault) return;
             const { Connection } = await import("./session.ts");
             if (this.vault !== vault) return;
             const snapshots = new SnapshotWriter(async () => {

@@ -9,6 +9,7 @@ import { cleaned, mayNamePlace } from "../domain/photo.ts";
 import { TooBig, type Part, type Source } from "../source/source.ts";
 import { useSource } from "./data.ts";
 import type { Attached } from "./state.ts";
+import { offer } from "./saveAs.ts";
 import { turns } from "./turns.ts";
 import { say, withReason, wordsOf } from "./notice.ts";
 
@@ -33,7 +34,8 @@ const inTurn = turns(AT_ONCE);
 
 /** Lets go of files that nobody looks at, the oldest first, once they take up too much memory. */
 function release(): void {
-    let total = [...held.values()].reduce((n, h) => n + h.bytes, 0);
+    let total = 0;
+    for (const h of held.values()) total += h.bytes;
     for (const [key, h] of held) {
         if (total <= KEEP) return;
         if (h.users) continue;
@@ -58,6 +60,8 @@ function start(source: Source, m: Message, part: Part, limit: number | undefined
         signal.aborted ? Promise.reject(new Error("Stopped")) : source.load(m, part, { limit, signal });
     const entry: Held = { url: Promise.resolve(""), bytes: 0, users: 0, limit, stop };
     entry.url = inTurn(load).then((blob) => {
+        // A download can finish after its last viewer cancelled it.
+        signal.throwIfAborted();
         entry.bytes = blob.size;
         entry.limit = undefined;
         entry.stop = undefined;
@@ -72,9 +76,16 @@ function start(source: Source, m: Message, part: Part, limit: number | undefined
  */
 function letGo(entry: Held, key: string): void {
     entry.users--;
-    if (!entry.users && entry.stop) {
+    if (entry.users) return;
+    if (entry.stop) {
         entry.stop.abort();
         if (held.get(key) === entry) held.delete(key);
+    } else if (held.get(key) !== entry) {
+        // A request for the full file displaced this preview while both were loading.
+        void entry.url.then(
+            (url) => URL.revokeObjectURL(url),
+            () => undefined,
+        );
     }
     release();
 }
@@ -133,21 +144,6 @@ export function useFile(
             setAttempt((n) => n + 1);
         },
     };
-}
-
-/** Has the browser save what is at an address. It is never opened in the page, where it could act as Beepette. */
-function offer(url: string, name: string): void {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-}
-
-/** Saves a file that isn't part of a message to the person's downloads. */
-export function saveAs(file: Blob, name: string): void {
-    const url = URL.createObjectURL(file);
-    offer(url, name);
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Saves a message's file to the person's downloads. */

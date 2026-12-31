@@ -1,11 +1,21 @@
-import { useContext, useEffect, useMemo } from "react";
+import { useContext, useEffect } from "react";
 import { threadId } from "../domain/threads.ts";
 import type { Source } from "../source/source.ts";
 import { useArchiveOnReply } from "./archiveOnReply.ts";
 import { useBack, useBackButton } from "./back.ts";
 import { ChatList } from "./ChatList.tsx";
 import { Conversation } from "./Conversation.tsx";
-import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnapshot, useSource } from "./data.ts";
+import {
+    InboxContext,
+    ListContext,
+    useBuildList,
+    SourceContext,
+    useBuildInbox,
+    useInbox,
+    useList,
+    useSnapshot,
+    useSource,
+} from "./data.ts";
 import { Details } from "./Details.tsx";
 import { useDraftsFollow } from "./draftMoves.ts";
 import { FirstLoad } from "./FirstLoad.tsx";
@@ -40,17 +50,25 @@ function useNoStrayDrop(): void {
 
 /** The signed-in app: the rail, the list, the open chat, and whatever lies on top of them. */
 function Shell() {
+    return (
+        <ListContext value={useBuildList()}>
+            <Panels />
+        </ListContext>
+    );
+}
+
+/** The parts of the screen that act on the same list. */
+function Panels() {
     const source = useSource();
     const inbox = useInbox();
     const { first } = useSnapshot();
-    const { pinned, rest } = useList();
+    const { order } = useList();
     const { selected, details, thread, set } = useParts("selected", "details", "thread", "set");
     const { split } = useLayout();
     useEffect(() => {
         // Left open the last time, they would cover the first chat that is opened.
         if (!fitsBeside()) useUi.setState({ details: false });
     }, []);
-    const order = useMemo(() => [...pinned, ...rest], [pinned, rest]);
     useShortcuts(source, inbox, order);
     useAlerts(inbox);
     useActivityFeed();

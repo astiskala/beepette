@@ -172,8 +172,8 @@ Discarding a draft never changes which network the person picked for a merged ch
 
 - Anything that covers the chat is a native modal dialog, so that nobody can type into or send from something they can't see. Menus in it open inside it, because the browser blocks everything outside.
 - `src/ui/layout.ts` alone decides what sits side by side. The chat keeps at least 360 pixels, so that its name and the sending account stay readable.
-- Whatever takes time shows a turning sign where its result will be (`Spinner` and `Waiting` in `src/ui/bits.tsx`), but only after a moment (`useLate`, `.late`), because a sign that flashes makes the app feel slower. While Beepette catches up, the open chat says so, and no list claims to be empty. The messages that arrive then get the "New messages" line, because the person may already be reading.
-- What arrives late, or changes with each key, never changes the size of what holds it. Dialogs with a list to pick from have a fixed height, a busy button is as wide as an idle one (`Label` in `src/ui/bits.tsx`), and who is typing shows in room that is always there. Otherwise something moves just as the person presses it.
+- Whatever takes time shows a turning sign where its result will be (`Spinner` and `Waiting` in `src/ui/Waiting.tsx`), but only after a moment (`useLate`, `.late`), because a sign that flashes makes the app feel slower. While Beepette catches up, the open chat says so, and no list claims to be empty. The messages that arrive then get the "New messages" line, because the person may already be reading.
+- What arrives late, or changes with each key, never changes the size of what holds it. Dialogs with a list to pick from have a fixed height, a busy button is as wide as an idle one (`Label` in `src/ui/Waiting.tsx`), and who is typing shows in room that is always there. Otherwise something moves just as the person presses it.
 - Movement is short, never holds up what the person does next, and is off for those who ask for less of it.
 - Message actions centre on the bubble and the avatar sits at its lower edge, so wrapping names, reactions and receipts cannot shift either.
 - `src/ui/chatActions.ts` lists what can be done to a chat, for menus, the palette and shortcuts alike. `src/ui/outgoing.ts` builds the messages and the notes that describe them from the same rules, so that they can't disagree.
@@ -196,13 +196,15 @@ A maintained library is preferred when it does the whole job. These parts are Be
 | Search index (`src/domain/search.ts`)      | The library considered doesn't match the middle of a word              |
 | FLOE decryption (`src/matrix/floe.ts`)     | matrix-js-sdk doesn't support the format yet. Remove this once it does |
 
-Mediabunny and ical.js are large and rarely needed, so they load on first use.
+The inbox loads only when opened. Mediabunny, ical.js and the emoji list load on first use. The build keeps only the choices, search words and tones the picker uses. The SDK's ESM entry lets unused exports drop out. Its browser entry exposes them all on the page. Beepette only uses the Rust store, so it needs no legacy browser store for migration.
 
 Two versions of TypeScript are installed. `@typescript/native` is the compiler that checks the types. `typescript` is version 6, because typescript-eslint's support for the native compiler is still experimental. Drop it once that is stable.
 
 ## Performance
 
-Cloudflare can preload the stylesheet and browsers can reuse files under `/assets/` for a year because the build puts a content hash in each name. Keep the page and the service worker revalidating so browsers discover updates. Social previews and crawler instructions stay out of the offline cache.
+Cloudflare can preload the stylesheet and browsers can reuse files under `/assets/` for a year because the build puts a content hash in each name. Keep the page and the service worker revalidating so browsers discover updates. Social previews and crawler instructions stay out of the offline cache. A fresh install keeps sign-in and the demo. Opening a live inbox adds the SDK, WebAssembly and search worker together. Updates keep that set for browsers that already have it, so an upgrade cannot strand a saved account offline.
+
+The build checks the scripts each page imports, counting shared files once. Sign-in gets 310 kB, the demo 860 kB and each JavaScript file 500 kB after minification, before compression. The built assets for offline use get 1.5 MB before an account opens and 8 MB in all, including WebAssembly.
 
 `npm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:
 
@@ -214,11 +216,13 @@ Cloudflare can preload the stylesheet and browsers can reuse files under `/asset
 | Memory added by 1,500 chat switches  | 10 MB  |
 | Memory added by reading back 7 times | 2 MB   |
 
-Loaded messages stay in memory until the page closes: about 3 KB each in local tests, and more while their chat is open. Pictures and files are held up to 200 MB, plus those of the open chat. Memory over days of use is unproven. Measure long sessions in a Chrome that Playwright isn't attached to, since Playwright keeps a record of every request.
+Loaded messages stay in memory until the page closes: about 3 KB each in local tests, and more while their chat is open. Message files are held up to 200 MB, plus those of the open chat. The page keeps up to 128 unused profile pictures or failed lookups, releasing older picture URLs. Memory over days of use is unproven. Measure long sessions in a Chrome that Playwright isn't attached to, since Playwright keeps a record of every request.
 
 The encryption library has memory of its own, which grows with the largest file and never shrinks. Free its objects that hold a file as soon as they were used, or each file adds to it.
 
-A message that didn't change keeps its object, so that only changed rows are drawn again.
+A message that didn't change keeps its object, so that only changed rows are drawn again. The list and its actions share one sort order. Keep the virtualizer's row key function and React's subscriptions stable across renders to reuse measurements and listeners.
+
+Search restores messages directly from the saved parts and writes them into their destinations without spreading a whole chat into function arguments. A long chat can exceed the browser's argument limit. The earliest possible expiry lets saves skip scanning the whole index until a disappearing message could be due.
 
 ## Deliberately left out
 
