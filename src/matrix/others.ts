@@ -4,10 +4,11 @@
  */
 
 import { isBad } from "../domain/standing.ts";
-import type { Room } from "matrix-js-sdk";
+import type { MatrixEvent, Room } from "matrix-js-sdk";
 import { roleOf } from "../beeper/formats.ts";
 import type { Message } from "../domain/types.ts";
-import { bridgesOf } from "./rooms.ts";
+import { bridgesOf, orderOf } from "./rooms.ts";
+import type { Latest } from "./saved.ts";
 
 /**
  * Gives a way to name people in this chat. It gives nothing for the person themself, for bots, and for anyone the chat
@@ -26,6 +27,20 @@ function nameOther(room: Room, me: string): (userId: string) => string[] {
 export function typingIn(room: Room, me: string): string[] {
     const nameOf = nameOther(room, me);
     return room.getMembers().flatMap((m) => (m.typing ? nameOf(m.userId) : []));
+}
+
+/**
+ * Who has read the newest message of a chat, by name. If it isn't loaded, only a receipt on it counts, or one on an
+ * event that the server placed after it, because what is loaded can also be older.
+ */
+export function readersOf(room: Room, { id, order }: Pick<Latest, "id" | "order">, me: string): string[] {
+    const events = room.getLiveTimeline().getEvents();
+    const at = events.findLastIndex((e) => e.getId() === id);
+    const isAfter = (e: MatrixEvent) => order !== undefined && (orderOf(e) ?? -Infinity) > order;
+    const from = at < 0 ? events.filter(isAfter) : events.slice(at);
+    const onIt = at < 0 ? room.getMembers().filter((m) => room.getReadReceiptForUserId(m.userId)?.eventId === id) : [];
+    const readers = new Set([...onIt.map((m) => m.userId), ...from.flatMap((e) => room.getUsersReadUpTo(e))]);
+    return [...readers].flatMap(nameOther(room, me)).toSorted((a, b) => a.localeCompare(b));
 }
 
 /**

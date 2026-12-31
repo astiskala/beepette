@@ -2,6 +2,7 @@
 
 import { rearranged } from "../domain/pins.ts";
 import { previewOf } from "../domain/preview.ts";
+import { progressOf } from "../domain/standing.ts";
 import type { Chat, Message, Poll } from "../domain/types.ts";
 import type { Draft, Snapshot } from "../source/source.ts";
 import { FULL, people } from "./invented.ts";
@@ -29,6 +30,14 @@ export function withMember(snap: Snapshot, id: string, personId: string, inside:
         return { ...c, participants: inside && person ? [...others, person] : others };
     });
     return { ...snap, chats };
+}
+
+/** A chat with how far its last message came. The list can also show a reaction, which has nothing to tell. */
+export function followed(chat: Chat, last: Message | undefined): Chat {
+    const next = { ...chat };
+    delete next.progress;
+    const progress = last && chat.preview === previewOf(last, chat.group) ? progressOf(last) : undefined;
+    return progress ? { ...next, progress } : next;
 }
 
 /** A new chat with one member of a group. */

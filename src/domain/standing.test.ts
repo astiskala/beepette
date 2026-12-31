@@ -5,6 +5,8 @@ import {
     explainMissing,
     isBad,
     listedIn,
+    progressOf,
+    standingIn,
     standingOf,
     STANDINGS,
     type Around,
@@ -71,6 +73,17 @@ describe("how a message stands", () => {
         expect(listedIn(outbox, message())).toBeUndefined();
         expect(listedIn(outbox, edit)?.stage).toBe("waiting");
     });
+});
+
+it("keeps for the list how far a message came, unless the preview already says that it failed", () => {
+    const seen = ["Dana"];
+    expect(progressOf(message({ delivery: "sent", seen }))).toEqual({ id: "$1", delivery: "sent", seen });
+    expect(progressOf(message({ delivery: "failed", seen }))).toBeUndefined();
+    expect(progressOf(message({ mine: false, delivery: "sent" }))).toBeUndefined();
+    const outbox = [listed(message({ chatId: "b" }), "held")];
+    expect(standingIn("b", { id: "$1", delivery: "accepted" }, outbox)).toBe("held");
+    expect(standingIn("b", { id: "$1", delivery: "sent" }, outbox)).toBe("sent");
+    expect(standingIn("a", { id: "$1", delivery: "accepted" }, outbox)).toBe("accepted");
 });
 
 it("finds the message that holds up the others, only in the same chat and only one that is queued", () => {

@@ -3,6 +3,7 @@
 import type { MessagePage, SearchCare, Snapshot, Source, Starter } from "../source/source.ts";
 import type { Newest } from "../beeper/formats.ts";
 import { EXPIRED } from "../domain/preview.ts";
+import type { Progress } from "../domain/types.ts";
 
 /** The newest message of a chat, kept because the first sync often holds none. */
 export interface Latest extends Newest {
@@ -11,6 +12,8 @@ export interface Latest extends Newest {
     preview: string;
     /** The preview is readable and names its sender. Otherwise the next start looks the message up again. */
     done?: boolean;
+    /** How far it came. Null when there is nothing to tell, and missing in what earlier versions saved. */
+    progress?: Progress | null;
     /** When it disappears. Null when that isn't known. */
     until?: number | null;
 }
@@ -33,12 +36,19 @@ export function withoutExpired(saved: Saved, now: number): Saved {
         ...saved,
         snapshot: {
             ...saved.snapshot,
-            chats: saved.snapshot.chats.map((c) => (texts.has(c.id) ? { ...c, preview: hide(c.id, c.preview) } : c)),
+            chats: saved.snapshot.chats.map((c) => {
+                if (!texts.has(c.id)) return c;
+                const next = { ...c, preview: hide(c.id, c.preview) };
+                delete next.progress;
+                return next;
+            }),
         },
         latest: {
             ...saved.latest,
             ...Object.fromEntries(
-                expired.map(([id, l]) => [id, { ...l, preview: hide(id, l.preview), done: false }] as const),
+                expired.map(
+                    ([id, l]) => [id, { ...l, preview: hide(id, l.preview), progress: null, done: false }] as const,
+                ),
             ),
         },
     };

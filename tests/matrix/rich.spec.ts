@@ -556,8 +556,10 @@ test("shows a link's preview, who is typing, and who has read a message", async 
     await write("Did you see this?");
     const event = await got("the question", (c) => c.body === "Did you see this?");
     await expect(bubble("Did you see this?").getByRole("img", { name: /^Seen/ })).toHaveCount(0);
+    const row = page.locator(`[data-chat="${chat()}"], [data-chat="${world.chats.merged}"]`).first();
     await world.friend.sendReadReceipt(event);
     await expect(bubble("Did you see this?").getByRole("img", { name: /^Seen/ })).toBeVisible();
+    await expect(row.getByRole("img", { name: /^Seen/ })).toBeVisible();
 });
 
 test("tells the others while a message is being written, and stops when it is sent or cleared", async () => {

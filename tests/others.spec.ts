@@ -37,6 +37,23 @@ test("says who reacted and who has seen a message", async ({ page }) => {
     await expect(info).toHaveCount(0);
 });
 
+test("shows in the list how far the last message came, unless it shows something else", async ({ page }) => {
+    const mark = (id: string) => row(page, id).getByRole("img", { name: /^(Seen|Sent|Delivered)/ });
+    // One ends with someone else's message, and one with a reaction to the person's own.
+    await expect(row(page, "board")).toContainText("Zofia reacted");
+    for (const id of ["daniela", "board"]) await expect(mark(id)).toHaveCount(0);
+    await row(page, "daniela").click();
+    const box = page.getByRole("textbox", { name: /^Message/ });
+    await box.fill("Running late");
+    await box.press("Control+Enter");
+    await expect(row(page, "daniela")).toContainText("You: Running late");
+    await expect(mark("daniela")).toHaveAttribute("aria-label", "Delivered");
+    await box.fill("Unfinished");
+    await row(page, "allotment").click();
+    await expect(row(page, "daniela")).toContainText("Draft: Unfinished");
+    await expect(mark("daniela")).toHaveCount(0);
+});
+
 test("shows who is typing without moving the messages", async ({ page }) => {
     await row(page, "studio").click();
     await expect(page.getByText("Greta Novak is typing")).toBeVisible();

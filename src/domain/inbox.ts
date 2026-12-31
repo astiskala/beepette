@@ -13,6 +13,7 @@ import {
     type MergedChat,
     type Network,
     type Participant,
+    type Progress,
     type Reminder,
 } from "./types.ts";
 
@@ -46,6 +47,8 @@ export interface Conversation {
     mentions: number;
     lastActivity: number;
     preview: string;
+    /** That of the chat whose preview shows. */
+    progress?: Progress;
 }
 
 /** A part of the inbox that can be shown on its own. Activity and the outbox list messages, and the others chats. */
@@ -124,6 +127,7 @@ function toConversation(
         mentions: total((c) => c.mentions),
         lastActivity: sorted[0].lastActivity,
         preview: sorted[0].preview,
+        ...(sorted[0].progress ? { progress: sorted[0].progress } : {}),
     };
 }
 

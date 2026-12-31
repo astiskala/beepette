@@ -1,9 +1,9 @@
 /**
- * @file What is known about one message: how it stands, what that means, and what the person can safely do. The chat,
- * its message window, the outbox and Troubleshooting all take their words from here, so they can't disagree.
+ * @file What is known about one message: how it stands, what that means, and what the person can safely do. The chat list,
+ * the chat, its message window, the outbox and Troubleshooting all take their words from here, so they can't disagree.
  */
 
-import type { Message } from "./types.ts";
+import type { Delivery, Message, Progress } from "./types.ts";
 import type { Stage, Unsent } from "./unsent.ts";
 
 /**
@@ -69,9 +69,28 @@ export function standingOf(m: Message, listed: Unsent | undefined): Standing | u
     // Only the outbox sees the messages before it, and how long the network has kept silent. The rest is in the message,
     // which can be newer.
     if (m.delivery === "waiting" && listed?.stage === "blocked") return "blocked";
-    const isSilent = m.delivery === "accepted" || m.delivery === "sending";
-    return isSilent && listed?.stage === "held" ? "held" : m.delivery;
+    return heldOr(m.delivery, listed);
 }
+
+/** Tells a message that Beeper holds for too long from one that was only just sent. */
+function heldOr(delivery: Delivery, listed: Unsent | undefined): Standing {
+    const isSilent = delivery === "accepted" || delivery === "sending";
+    return isSilent && listed?.stage === "held" ? "held" : delivery;
+}
+
+/** What the chat list keeps of how a message stands. Its preview already says so if it went wrong. */
+export function progressOf(m: Message): Progress | undefined {
+    const standing = standingOf(m, undefined);
+    if (!m.delivery || !standing || isBad(standing)) return undefined;
+    return { id: m.id, delivery: m.delivery, ...(m.seen?.length ? { seen: m.seen } : {}) };
+}
+
+/** How the message that the list shows of a chat stands, in the same words as in the chat. */
+export const standingIn = (chatId: string, { id, delivery }: Progress, outbox: readonly Unsent[]): Standing =>
+    heldOr(
+        delivery,
+        outbox.find(({ message }) => message.chatId === chatId && message.id === id),
+    );
 
 /** The message that has to be settled before this one can leave. The queue keeps the order of the outbox. */
 export const behind = (outbox: readonly Unsent[], m: Message): Message | undefined =>
