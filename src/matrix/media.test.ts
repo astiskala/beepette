@@ -130,8 +130,9 @@ describe("files", () => {
         await expect(result).rejects.toThrow();
     });
     it("asks only for addresses on the media server", async () => {
-        for (const url of ["https://evil.example/x", "mxc://a/b/../../c", "mxc://a", ""])
+        for (const url of ["https://evil.example/x", "mxc://a/b/../../c", "mxc://a", ""]) {
             await expect(load(client, { url }, "file")).rejects.toThrow("doesn't say where");
+        }
         expect(asked).toEqual([]);
     });
 });

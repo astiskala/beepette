@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
     await expect(row(page, "family")).toBeVisible();
 });
 
-for (const width of [390, 800])
+for (const width of [390, 800]) {
     test(`nothing under the details can be typed in or changed at ${width} pixels`, async ({ page }) => {
         await page.setViewportSize({ width, height: 740 });
         await row(page, "studio").click();
@@ -43,6 +43,7 @@ for (const width of [390, 800])
         await box(page).press("Control+Enter");
         await expect(bubbles(page).filter({ hasText: "Half a thought" })).toHaveCount(1);
     });
+}
 
 test("details move between the side and the top without losing a draft", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 740 });
@@ -115,7 +116,7 @@ test("archiving from the palette or a row's menu keeps to the list as well", asy
 for (const [width, height] of [
     [640, 400],
     [320, 568],
-] as const)
+] as const) {
     test(`the shortcuts start at the first and reach the last at ${width} by ${height}`, async ({ page }) => {
         const help = page.getByRole("dialog", { name: "Shortcuts" });
         await page.setViewportSize({ width, height });
@@ -133,6 +134,7 @@ for (const [width, height] of [
         await page.keyboard.press("Escape");
         await expect(help).toHaveCount(0);
     });
+}
 
 test("on a computer, even in a small window, nothing changes for touch", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 740 });

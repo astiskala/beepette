@@ -84,7 +84,10 @@ export function collect(
     const chats = new Set(chatIds);
     const waiting = new Map(Object.entries(unread).map(([id, messages]) => [id, new Set(messages)]));
     const all: Collected = {
-        ...{ items: [], threads: [], fresh: {}, count: 0 },
+        items: [],
+        threads: [],
+        fresh: {},
+        count: 0,
         counts: { all: 0, mentions: 0, replies: 0, threads: 0 },
     };
     const threads = new ThreadList();

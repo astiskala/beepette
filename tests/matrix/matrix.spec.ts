@@ -300,11 +300,12 @@ test("one chat that is stuck holds up no other, and nothing repeats after a relo
     const { whatsapp, signal } = world.chats;
     const from = proxy.sends.length;
     proxy.held.add(whatsapp);
-    for (const n of [1, 2, 3])
+    for (const n of [1, 2, 3]) {
         for (const network of ["WhatsApp", "Signal"] as const) {
             await choose(network);
             await write(`${network} turn ${n}`);
         }
+    }
     await arrived(signal, "Signal turn 3");
     expect(texts(whatsapp).filter((t) => String(t).includes(" turn "))).toEqual([]);
     await page.reload();
@@ -472,10 +473,11 @@ test("200 messages over a bad connection: none lost, repeated, reordered or misr
     for (const [network, chatId] of [
         ["WhatsApp", world.chats.whatsapp],
         ["Signal", world.chats.signal],
-    ] as const)
+    ] as const) {
         expect(texts(chatId).filter((t) => String(t).includes(" number "))).toEqual(
             Array.from({ length: half }, (_, i) => `${network} number ${i}.`),
         );
+    }
     await expect(log().getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
@@ -675,11 +677,12 @@ test("a new order of the pins reaches the account, and keeps what it doesn't kno
     await toggle(0);
     await expect(page.getByRole("group", { name: "Pinned" })).toHaveCount(0);
     // The next test cuts the connection, and these have to be saved before that.
-    for (const id of [basic, merged, world.chats.whatsapp, world.chats.signal])
+    for (const id of [basic, merged, world.chats.whatsapp, world.chats.signal]) {
         await until(
             "no pin",
             () => !(roomData(world, id, "m.tag").tags as object | undefined)?.["m.favourite" as never],
         );
+    }
 });
 
 test("a change that fails is undone on screen and explained", async () => {

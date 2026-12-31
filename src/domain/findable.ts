@@ -82,7 +82,12 @@ export function entryOf(m: Message, about: About = {}): Entry | undefined {
     if (text === undefined && !kind && !(sticker && relates)) return undefined;
     const until = m.disappears?.at;
     return {
-        ...{ chatId: m.chatId, id: m.id, at: m.at, sender: m.senderName, by: m.senderId, text: text ?? "" },
+        chatId: m.chatId,
+        id: m.id,
+        at: m.at,
+        sender: m.senderName,
+        by: m.senderId,
+        text: text ?? "",
         ...about,
         ...(m.mine ? { mine: true } : {}),
         ...(sticker ? { sticker } : {}),

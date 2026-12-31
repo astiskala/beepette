@@ -111,14 +111,17 @@ export function useAlerts(inbox: Inbox): void {
         };
         const tell = (silent: boolean) => {
             const still = news();
-            if (still.length > MOST)
+            if (still.length > MOST) {
                 show("Beepette", `New messages in ${still.length} chats`, "beepette", silent, () => undefined);
-            else
-                for (const { c, chat } of still)
+            } else {
+                for (const { c, chat } of still) {
                     show(c.name, useUi.getState().alerts === "text" ? chat.preview : "New message", c.id, silent, () =>
                         open(source, c),
                     );
+                }
+            }
         };
+        // eslint-disable-next-line leaks/no-leaked-timeout -- a later change must not take back this alert, so all of them end with the inbox
         const timer = setTimeout(() => {
             const { alertSound } = useUi.getState();
             // The inbox may close while the chime waits for the browser. Its timers are then gone.

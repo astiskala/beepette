@@ -1,6 +1,6 @@
 import type { MatrixClient } from "matrix-js-sdk";
 import { routeOf } from "../beeper/formats.ts";
-import type { GuardState } from "./guard.ts";
+import { allowing, type GuardState } from "./guard.ts";
 import * as rooms from "./rooms.ts";
 
 /** How long a notice lasts by itself, in milliseconds, so that one that can't be taken back doesn't stay. */
@@ -38,11 +38,7 @@ export class TypingNotices {
     /** Sends one notice, unless it has waited so long that it is no longer true. */
     private async send(client: MatrixClient, chatId: string, on: boolean, asked: number): Promise<void> {
         if (on && Date.now() - asked >= AGAIN) return;
-        this.guard.typing.set(chatId, () => (on ? forbidden(client, chatId) : undefined));
-        try {
-            await client.sendTyping(chatId, on, LASTS);
-        } finally {
-            this.guard.typing.delete(chatId);
-        }
+        const stop = () => (on ? forbidden(client, chatId) : undefined);
+        await allowing(this.guard.typing, chatId, stop, () => client.sendTyping(chatId, on, LASTS));
     }
 }

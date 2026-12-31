@@ -105,8 +105,9 @@ export class LatestMessages {
     /** Replaces the words of a message that has disappeared. */
     private dropExpired(roomId: string): void {
         const known = this.known.get(roomId);
-        if (known?.until && known.until <= Date.now() && known.preview !== EXPIRED)
+        if (known?.until && known.until <= Date.now() && known.preview !== EXPIRED) {
             this.known.set(roomId, { ...known, preview: EXPIRED, done: false });
+        }
     }
 
     /**
@@ -164,6 +165,7 @@ export class Expiry {
  * follow when these make the page change.
  */
 export function unlock(client: MatrixClient, events: MatrixEvent[], most: number): void {
-    for (const e of events.filter((x) => x.shouldAttemptDecryption()).slice(-most))
+    for (const e of events.filter((x) => x.shouldAttemptDecryption()).slice(-most)) {
         void client.decryptEventIfNeeded(e).catch(() => undefined);
+    }
 }

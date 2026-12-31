@@ -31,7 +31,7 @@ export function labelsOf(client: MatrixClient): Label[] {
     return client
         .getRooms()
         .filter((r) => isOwn(r) && labelOf(r))
-        .sort((a, b) => createdAt(a) - createdAt(b) || a.roomId.localeCompare(b.roomId))
+        .toSorted((a, b) => createdAt(a) - createdAt(b) || a.roomId.localeCompare(b.roomId))
         .map((r) => ({
             id: r.roomId,
             name: str(stateOf(r, "m.room.name")[0]?.getContent().name) ?? "Label",
@@ -73,11 +73,12 @@ export class Reminders {
     /** Every reminder that is loaded, with the newest one for each message. */
     read(): Reminder[] {
         const found = new Map<string, Reminder>();
-        for (const room of this.rooms())
+        for (const room of this.rooms()) {
             for (const e of room.getLiveTimeline().getEvents()) {
                 const reminder = this.reminderOf(e, room.myUserId);
                 if (reminder) found.set(reminder.messageId, reminder);
             }
+        }
         return [...found.values()];
     }
 

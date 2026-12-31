@@ -472,8 +472,9 @@ test("a large photo brings a smaller one, locked too", async () => {
         const canvas = new OffscreenCanvas(1000, 500);
         const pen = canvas.getContext("2d")!;
         const noise = pen.createImageData(1000, 500);
-        for (let at = 0; at < noise.data.length; at += 65_536)
+        for (let at = 0; at < noise.data.length; at += 65_536) {
             crypto.getRandomValues(noise.data.subarray(at, at + 65_536));
+        }
         pen.putImageData(noise, 0, 0);
         const blob = await canvas.convertToBlob({ type: "image/png" });
         const reader = new FileReader();

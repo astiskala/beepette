@@ -156,7 +156,7 @@ describe("opening the app", () => {
         const session = await opened();
         expect(session.stage().kind).toBe("other tab");
         const seen = kinds(session);
-        waiting.forEach((go) => go());
+        for (const go of waiting) go();
         await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
         expect(["signed out", "open"]).toContain(session.stage().kind);
     });
@@ -450,8 +450,9 @@ describe("the server an account belongs to", () => {
         const vault = await Vault.open();
         const before = { userId: who.userId, deviceId: who.deviceId, accessToken: who.accessToken };
         await vault.put({ session: before });
-        for (const other of ["beeper.com.evil.example", "staging.beeper.com", "matrix.beeper.com:8448", "beeper.com"])
+        for (const other of ["beeper.com.evil.example", "staging.beeper.com", "matrix.beeper.com:8448", "beeper.com"]) {
             expect((await at(`https://${other}`)).kind).toBe("broken");
+        }
         expect((await at("http://matrix.beeper.com")).kind).toBe("broken");
         expect((await at("https://matrix.beeper.com")).kind).toBe("open");
         expect(await onDisk("session")).toEqual({ ...who, homeserver: "https://matrix.beeper.com" });
@@ -526,7 +527,11 @@ describe("when Beeper ends the session", () => {
         const session = await signedIn();
         const vault = await Vault.open();
         await vault.put({
-            outbox: [queued, { ...queued, id: "q2", text: "", file, state: "waiting" }],
+            outbox: [
+                queued,
+                { ...queued, id: "q2", text: "", file, state: "waiting" },
+                { ...queued, id: "q3", text: "Once more", state: "waiting", doubt: true },
+            ],
             drafts: {
                 "!a:s": { text: "Half a tho", reply: { senderName: "Dana" } },
                 "!b:s": { text: " " },
@@ -554,6 +559,7 @@ describe("when Beeper ends the session", () => {
         expect(stage.left).toEqual([
             { chat: "Unknown chat", text: "On my way", maybeSent: true },
             { chat: "Unknown chat", text: "", file: { id: "q2", name: "list.txt", mime: "text/plain" } },
+            { chat: "Unknown chat", text: "Once more", maybeSent: true },
             { chat: "Unknown chat", text: "Half a tho" },
             { chat: "Unknown chat", text: "In a thread" },
             { chat: "Unknown chat", text: "", file: expect.objectContaining({ name: "photo.png" }) as unknown },

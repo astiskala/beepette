@@ -13,7 +13,7 @@ import {
     type Standing,
 } from "../domain/standing.ts";
 import type { Message } from "../domain/types.ts";
-import type { Source } from "../source/source.ts";
+import { isVerified, type Source } from "../source/source.ts";
 import { accountName, useInbox, usePage, useSnapshot, useSource } from "./data.ts";
 
 /** The picture for how a message stands. */
@@ -58,7 +58,7 @@ export function useExplained(m: Message): {
     const { dir } = useInbox();
     const listed = listedIn(outbox, m);
     const chat = chats.find((c) => c.id === m.chatId);
-    const verified = changes === "on" ? true : changes === "unverified" ? false : undefined;
+    const verified = isVerified(changes);
     const accountId = listed?.accountId ?? (chat?.route.state === "clear" ? chat.route.accountId : "");
     const standing = standingOf(m, listed);
     const around = {

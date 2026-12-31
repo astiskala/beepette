@@ -25,5 +25,5 @@ export interface Unsent {
 /** Puts the chat that has waited longest first. Within a chat the order stays, because messages leave in it. */
 export function byChat(items: Unsent[]): Unsent[] {
     const chats = Map.groupBy(items, (u) => u.message.chatId);
-    return [...chats.values()].sort((a, b) => (a[0]?.message.at ?? 0) - (b[0]?.message.at ?? 0)).flat();
+    return [...chats.values()].toSorted((a, b) => (a[0]?.message.at ?? 0) - (b[0]?.message.at ?? 0)).flat();
 }

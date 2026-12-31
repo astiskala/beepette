@@ -68,7 +68,7 @@ export class Searching implements SearchCare {
         return this.host
             .chats()
             .filter((c) => !c.aside && c.lastActivity > Date.now() - RECENT.days * 86_400_000)
-            .sort((a, b) => b.lastActivity - a.lastActivity)
+            .toSorted((a, b) => b.lastActivity - a.lastActivity)
             .slice(0, RECENT.chats)
             .map((c) => c.id);
     }
@@ -135,8 +135,9 @@ export class Searching implements SearchCare {
     /** Reads every chat afresh, as far back as before. After a clear it starts with recent messages. */
     async rebuild(): Promise<void> {
         const indexer = this.ready();
-        if (!this.host.hasKeys())
+        if (!this.host.hasKeys()) {
             throw new Error("Verify this browser first. Without its keys, messages can't be read.");
+        }
         if (indexer.cleared) indexer.wake(this.host.chats().map((c) => c.id));
         await this.filling?.rebuild(this.recent()).catch(() => {
             throw new Error("Couldn't get all messages. Check your connection.");

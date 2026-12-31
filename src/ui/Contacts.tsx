@@ -28,7 +28,7 @@ const Person = ({ contact: { name, company, ways } }: { contact: Contact }) => (
             {ways.map(({ kind, value }) => (
                 <a
                     key={kind + value}
-                    href={`${kind === "phone" ? "tel" : "mailto"}:${encodeURIComponent(kind === "phone" ? value.replace(/[^\d+*#,;]/g, "") : value)}`}
+                    href={`${kind === "phone" ? "tel" : "mailto"}:${encodeURIComponent(kind === "phone" ? value.replaceAll(/[^\d+*#,;]/g, "") : value)}`}
                     className="mt-0.5 flex items-center gap-1.5 text-sm underline decoration-soft underline-offset-2 wrap-anywhere"
                 >
                     {kind === "phone" ? <Phone size={13} /> : <Mail size={13} />} {value}

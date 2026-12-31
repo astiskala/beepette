@@ -31,8 +31,9 @@ function onlyMentions(c: Conversation, { wanted, requests }: AlertRules): boolea
  * time.
  */
 export function worthAlert(c: Conversation, chat: Chat, rules: AlertRules): boolean {
-    if (!chat.unread || c.archived || c.snoozedUntil || rules.silent.includes(rules.networkOf(chat) ?? ""))
+    if (!chat.unread || c.archived || c.snoozedUntil || rules.silent.includes(rules.networkOf(chat) ?? "")) {
         return false;
+    }
     return chat.mentions > 0 || !onlyMentions(c, rules);
 }
 

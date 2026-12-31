@@ -26,8 +26,10 @@ export function narrow(
     drafts: ReadonlySet<string>,
     openId?: string,
 ): ListResult {
-    const waits = (c: Conversation) =>
-        what === "drafts" ? drafts.has(c.id) : what === "unread" ? isUnread(c) : isUnanswered(c);
+    const waits = (c: Conversation) => {
+        if (what === "drafts") return drafts.has(c.id);
+        return what === "unread" ? isUnread(c) : isUnanswered(c);
+    };
     const passes = (c: Conversation) =>
         (!who || c.group === (who === "groups")) && (!what || c.id === openId || waits(c));
     return { pinned: pinned.filter(passes), rest: rest.filter(passes) };
@@ -37,5 +39,5 @@ export function narrow(
 export function inOrder({ pinned, rest }: ListResult, ids: string[]): ListResult {
     const at = new Map(ids.map((id, i) => [id, i]));
     const place = (c: Conversation) => at.get(c.id) ?? ids.length;
-    return { pinned: [], rest: [...pinned, ...rest].sort((a, b) => place(a) - place(b)) };
+    return { pinned: [], rest: [...pinned, ...rest].toSorted((a, b) => place(a) - place(b)) };
 }

@@ -27,11 +27,9 @@ function Compare({
         <>
             {/* One element throughout, so that each step is read out. */}
             <p role="status" className="text-sm text-soft">
-                {!now
-                    ? "Open Beeper on a verified device and accept the request."
-                    : asks
-                      ? "Check that both devices show these emojis in the same order."
-                      : "Waiting for the other device to finish."}
+                {!now && "Open Beeper on a verified device and accept the request."}
+                {asks && "Check that both devices show these emojis in the same order."}
+                {now?.confirmed && "Waiting for the other device to finish."}
             </p>
             {asks ? (
                 <>
@@ -86,7 +84,8 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
     const backup = verification === "backup needed";
     const title = backup ? "Unlock older messages" : "Verify this browser";
     const compare = () => {
-        const { signal } = (attempt.current = new AbortController());
+        attempt.current = new AbortController();
+        const { signal } = attempt.current;
         setComparing(true);
         setComparison(undefined);
         run(() =>
@@ -162,7 +161,8 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
                                     disabled={busy}
                                     className={`btn ${backup ? "btn-main" : "border border-line"}`}
                                 >
-                                    {busy ? "Working" : backup ? "Unlock" : "Verify"}
+                                    {busy && "Working"}
+                                    {!busy && (backup ? "Unlock" : "Verify")}
                                 </button>
                             </div>
                         </form>

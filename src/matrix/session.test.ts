@@ -100,6 +100,34 @@ describe("a connection", () => {
         expect(sync).not.toHaveBeenCalled();
         expect(connection.source.snapshot().changes).toBe("ended");
     });
+    it("checks again whether it is verified, after that failed", async () => {
+        const vault = {
+            cryptoStoreKey: () => Promise.resolve(new Uint8Array(32)),
+            get: vi.fn().mockResolvedValue(undefined),
+            sweep: vi.fn().mockResolvedValue(undefined),
+        };
+        const verification = vi.fn();
+        const on = { verification, changed: vi.fn(), ended: vi.fn() };
+        const connection = new Connection(HOME, who, vault as unknown as Vault, undefined, on);
+        const { client } = connection as unknown as { client: MatrixClient };
+        vi.spyOn(client, "startClient").mockResolvedValue(undefined);
+        vi.spyOn(client, "initRustCrypto").mockResolvedValue(undefined);
+        const status = vi.fn().mockRejectedValueOnce(new Error("store busy")).mockResolvedValue(null);
+        vi.spyOn(client, "getCrypto").mockReturnValue({
+            getDeviceVerificationStatus: status,
+        } as unknown as ReturnType<MatrixClient["getCrypto"]>);
+        vi.spyOn(connection.source, "attach").mockReturnValue(undefined);
+        await connection.start();
+        client.emit(ClientEvent.Sync, SyncState.Prepared, null);
+        await new Promise((r) => setTimeout(r));
+        expect(connection.source.snapshot().changes).toBe("starting");
+        client.emit(ClientEvent.Sync, SyncState.Syncing, SyncState.Prepared);
+        await vi.waitFor(() => expect(connection.source.snapshot().changes).toBe("unverified"));
+        expect(verification).toHaveBeenCalledWith("needed");
+        client.emit(ClientEvent.Sync, SyncState.Syncing, SyncState.Syncing);
+        expect(status).toHaveBeenCalledTimes(2);
+        await connection.signOut();
+    });
     it("stops everything else before it waits for the server to sign it out", async () => {
         const connection = new Connection(HOME, who, {} as unknown as Vault, undefined, {
             verification: vi.fn(),
@@ -214,8 +242,14 @@ describe("verifying with another device", () => {
         const cancel = vi.fn(() => Promise.resolve());
         const dialog = new AbortController();
         const request = {
-            ...{ initiatedByMe: true, isSelfVerification: true, pending: true, timeout: null, phase: 2 },
-            ...{ on: vi.fn(), off: vi.fn(), cancel },
+            initiatedByMe: true,
+            isSelfVerification: true,
+            pending: true,
+            timeout: null,
+            phase: 2,
+            on: vi.fn(),
+            off: vi.fn(),
+            cancel,
         };
         const { guard, verify } = connect({ ask: () => Promise.resolve(request) });
         const result = expect(verify(dialog.signal)).rejects.toThrow();

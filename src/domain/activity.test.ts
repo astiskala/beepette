@@ -7,7 +7,12 @@ import type { Body, Message } from "./types.ts";
 const ME = "@me:s";
 let at = 0;
 const entry = (id: string, more: Partial<Entry> = {}): Entry => ({
-    ...{ chatId: "a", id, at: ++at, sender: "Dana", by: "@dana:s", text: id },
+    chatId: "a",
+    id,
+    at: ++at,
+    sender: "Dana",
+    by: "@dana:s",
+    text: id,
     ...more,
 });
 const mine = (id: string, more: Partial<Entry> = {}) => entry(id, { mine: true, sender: "You", by: ME, ...more });
@@ -130,7 +135,12 @@ describe("activity", () => {
     });
     it("keeps a sticker only if it has to do with the person, and never finds it by search", () => {
         const sticker: Message = {
-            ...{ id: "s", chatId: "a", senderId: "@dana:s", senderName: "Dana", mine: false, at: 5 },
+            id: "s",
+            chatId: "a",
+            senderId: "@dana:s",
+            senderName: "Dana",
+            mine: false,
+            at: 5,
             body: { kind: "sticker", name: "hills", mime: "image/png" },
         };
         expect(entryOf(sticker)).toBeUndefined();
@@ -201,8 +211,9 @@ describe("threads in activity", () => {
     });
     it("leaves out what was deleted or has disappeared, and says what goes next", () => {
         const index = new SearchIndex();
-        for (const e of [mine("root"), reply("1", { until: 700 }), reply("2", { until: 500 }), reply("3")])
+        for (const e of [mine("root"), reply("1", { until: 700 }), reply("2", { until: 500 }), reply("3")]) {
             index.put(e);
+        }
         const query: ActivityQuery = { chatIds: ["a"], part: "threads", most: 9, unread: {} };
         const now = (at: number) => index.activity(query, at).threads[0];
         expect(now(499)).toMatchObject({ count: 3, ending: { id: "2" } });

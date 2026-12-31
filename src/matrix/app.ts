@@ -254,7 +254,8 @@ export class MatrixSession implements Session {
 
     /** Shows the saved chats at once, and connects in the background. */
     private async start(vault: Vault, who: Credentials, saved?: Saved): Promise<void> {
-        const source = (this.source = new StartingSource(saved));
+        const source = new StartingSource(saved);
+        this.source = source;
         const open = (verification: Verification) =>
             this.set({ kind: "open", source, userId: who.userId, verification });
         open("checking");
@@ -381,7 +382,8 @@ export class MatrixSession implements Session {
         // Dropped first, so a late save can't bring chats back.
         this.draftStore?.stop();
         this.draftStore = undefined;
-        this.connection = this.vault = undefined;
+        this.connection = undefined;
+        this.vault = undefined;
         this.snapshots?.stop();
         this.snapshots = undefined;
         const told = over || ((await connection?.signOut()) ?? false);

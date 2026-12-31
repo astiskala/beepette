@@ -150,8 +150,9 @@ export async function createWorld(): Promise<World> {
         preset: sdk.Preset.PrivateChat,
         creation_content: { type: "com.beeper.union", "com.beeper.union": true },
     });
-    for (const id of [whatsapp, signal])
+    for (const id of [whatsapp, signal]) {
         await owner.sendStateEvent(merged, "m.space.child" as Loose, { via: ["localhost"] } as Loose, id);
+    }
     const world: World = {
         user: `owner${tag}`,
         password: "pw-owner",

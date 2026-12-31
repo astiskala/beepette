@@ -123,8 +123,13 @@ function meaning(m: Message, standing: Standing, { place, connection }: Around):
             return `Beeper has it, but reports that it didn't get to ${place}.${reported(m)}${again}`;
         }
         case "unknown":
-            if (m.queuedId === undefined)
+            if (m.queuedId === undefined) {
                 return `Beeper has it, but can't tell whether it got to ${place}.${reported(m)}${m.edited ? "" : ` ${CHECK_FIRST}`}`;
+            }
+            // The reason is that of the last try. One before it had no answer.
+            if (m.problem) {
+                return `${m.problem} An earlier try may have arrived. Check in Beeper before trying again, or it may arrive twice.`;
+            }
             return "No answer came back. Check in Beeper before trying again, or it may arrive twice.";
     }
 }
@@ -174,13 +179,14 @@ const lockedNote = (verified: boolean | undefined): string =>
 
 /** Explains why a message has no words to show. Undefined if it has. */
 export function explainMissing({ body }: Message, verified: boolean | undefined): Explained | undefined {
-    if (body.kind === "locked")
+    if (body.kind === "locked") {
         return {
             label: "Can't be read yet",
             says: body.reason,
             note: lockedNote(verified),
             steps: [verified === false ? "verify" : "health"],
         };
+    }
     if (body.kind !== "deleted") return undefined;
     return body.expired
         ? { label: "Message disappeared", says: "Its time was up. Beepette can't bring it back.", steps: [] }

@@ -33,7 +33,7 @@ export class Merging {
             const ids = [...new Set(chatIds)];
             const picture = ids.map((id) => this.host.chat(id)?.picture).find((x) => x);
             const records = merges.describe(client, name.trim(), ids, picture);
-            ids.forEach((id) => this.checkMergeable(id));
+            for (const id of ids) this.checkMergeable(id);
             return this.make(client, records, ids);
         });
     }
@@ -79,8 +79,9 @@ export class Merging {
     private async make(client: MatrixClient, records: merges.NewRecord[], chatIds: string[]): Promise<string> {
         checkFree(client, chatIds);
         const limit = mergeLimitOf(client);
-        if (allMerged(client).length >= limit)
+        if (allMerged(client).length >= limit) {
             throw new Blocked(`Your Beeper plan allows ${limit === 1 ? "one merged chat" : `${limit} merged chats`}.`);
+        }
         const id = await merges.create(client, this.guard, records);
         await this.shown(() => this.members(id) !== undefined);
         return id;
@@ -136,7 +137,9 @@ export class Merging {
  * out of sight.
  */
 function checkFree(client: MatrixClient, chatIds: string[], except?: string): void {
-    for (const m of allMerged(client))
-        if (m.id !== except && m.chatIds.some((id) => chatIds.includes(id)))
+    for (const m of allMerged(client)) {
+        if (m.id !== except && m.chatIds.some((id) => chatIds.includes(id))) {
             throw new Blocked("One of these chats is already in a merged chat.");
+        }
+    }
 }

@@ -4,7 +4,7 @@ import { LIST } from "./layout.ts";
 import { USUAL } from "./look.ts";
 import { MessageRow } from "./Message.tsx";
 import { Choice, Group, Line } from "./SettingParts.tsx";
-import { useUi, type Contrast, type Density, type Motion, type TextSize, type Theme } from "./state.ts";
+import { useUi, type Contrast, type Density, type Motion, type TextSize, type Theme, useParts } from "./state.ts";
 import { usePhone } from "./touch.ts";
 
 const THEMES: [Theme, string][] = [
@@ -62,8 +62,14 @@ function ListWidth() {
 const AT = new Date(2026, 0, 5, 9, 30).getTime();
 /** An invented message for the preview. */
 const says = (n: number, mine: boolean, text: string, rest: Partial<Message> = {}): Message => ({
-    ...{ id: `preview-${n}`, chatId: "preview", senderId: mine ? "me" : "sam", senderName: mine ? "You" : "Sam" },
-    ...{ mine, at: AT + n * 60_000, body: { kind: "text", text }, ...rest },
+    id: `preview-${n}`,
+    chatId: "preview",
+    senderId: mine ? "me" : "sam",
+    senderName: mine ? "You" : "Sam",
+    mine,
+    at: AT + n * 60_000,
+    body: { kind: "text", text },
+    ...rest,
 });
 const EXAMPLE = layoutTimeline([
     says(0, false, "Are you coming to the market on Saturday?"),
@@ -93,7 +99,14 @@ const Example = () => (
 
 /** How large, how close together, how lively and how strong everything looks in this browser. */
 export function DisplaySetting() {
-    const { theme, textSize, density, motion, contrast, set } = useUi();
+    const { theme, textSize, density, motion, contrast, set } = useParts(
+        "theme",
+        "textSize",
+        "density",
+        "motion",
+        "contrast",
+        "set",
+    );
     const phone = usePhone();
     return (
         <Group title="Display">

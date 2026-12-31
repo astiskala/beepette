@@ -17,8 +17,9 @@ const valid = ({ options, most }: Poll, answers: unknown[]): string[] =>
 /** Counts each person's newest vote before the end. A secret poll shows only the person's own until then. */
 export function tally(poll: Poll, votes: Vote[], me: string, endedAt?: number): Poll {
     const newest = new Map<string, string[]>();
-    for (const v of votes.toSorted((a, b) => a.at - b.at))
+    for (const v of votes.toSorted((a, b) => a.at - b.at)) {
         if (endedAt === undefined || v.at <= endedAt) newest.set(v.by, valid(poll, v.answers));
+    }
     const cast = [...newest.values()].filter((a) => a.length > 0);
     const hidden = poll.secret && endedAt === undefined;
     return {
@@ -44,10 +45,12 @@ export function choose({ options, most }: Poll, id: string): string[] {
 export function pollProblem(question: string, options: string[], rules: PollRules): string | undefined {
     if (!question) return "Write a question.";
     if (options.length < 2) return "Write at least two options.";
-    if (rules.maxOptions !== undefined && options.length > rules.maxOptions)
+    if (rules.maxOptions !== undefined && options.length > rules.maxOptions) {
         return `This network takes up to ${rules.maxOptions} options.`;
-    if (rules.maxLength !== undefined && options.some((o) => o.length > (rules.maxLength ?? 0)))
+    }
+    if (rules.maxLength !== undefined && options.some((o) => o.length > (rules.maxLength ?? 0))) {
         return `This network takes options of up to ${rules.maxLength} characters.`;
+    }
     if (!rules.repeats && new Set(options).size < options.length) return "Two options are the same.";
     return undefined;
 }

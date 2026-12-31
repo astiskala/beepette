@@ -30,7 +30,7 @@ it("serializes slow saves and combines queued requests into one fresh snapshot",
 
 it("retries a failed save even if the chat list no longer changes", async () => {
     vi.useFakeTimers();
-    const write = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(undefined);
+    const write = vi.fn().mockRejectedValueOnce(new Error("full")).mockResolvedValue(undefined);
     const writer = new SnapshotWriter(write);
     await writer.flush();
     await vi.advanceTimersByTimeAsync(5000);

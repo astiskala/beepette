@@ -74,8 +74,9 @@ export class Incidents extends DurableObject<Bindings> {
             for (const event of events) record(state, event, now);
             if (healthy !== undefined) probe(state, healthy, now);
             await store.put("counters", state);
-            if ((state.pending.length || state.outages?.length) && (await store.getAlarm()) === null)
+            if ((state.pending.length || state.outages?.length) && (await store.getAlarm()) === null) {
                 await store.setAlarm(Math.max(now + 2000, state.next ?? 0));
+            }
         });
     }
     /** Whether all is well. The watchdog outside Cloudflare gets no more than this. */
@@ -95,9 +96,9 @@ export class Incidents extends DurableObject<Bindings> {
         // Drain bursts in one notification. No raw request or exception reaches the issue.
         // The site check is our own, so its result never shares a message with reports that anyone can send.
         const outages = (state.outages ?? []).splice(0);
-        if (outages.length) console.error("Beepette site check: " + outages.join(" | "));
+        if (outages.length) console.error(`Beepette site check: ${outages.join(" | ")}`);
         const batch = take(state);
-        if (batch.length) console.error("Beepette unverified reports: " + batch.join(" | "));
+        if (batch.length) console.error(`Beepette unverified reports: ${batch.join(" | ")}`);
         state.next = Date.now() + 60000;
         await store.put("counters", state);
         if (state.pending.length) await store.setAlarm(state.next);
@@ -113,7 +114,7 @@ function counter(env: Bindings) {
  * Fetches the home page. Only public files on our own domain are ever fetched, without following a redirect or signing
  * in.
  */
-const home = () => fetch(origin + "/", { redirect: "manual", signal: AbortSignal.timeout(15000) });
+const home = () => fetch(`${origin}/`, { redirect: "manual", signal: AbortSignal.timeout(15000) });
 
 /** The build that the site serves now. */
 async function buildNow(): Promise<string | undefined> {
@@ -128,8 +129,9 @@ async function check(page: Response): Promise<boolean> {
         !releaseOf(page.headers) ||
         !page.ok ||
         !page.headers.get("content-security-policy")?.includes("frame-ancestors")
-    )
+    ) {
         return false;
+    }
     const source = await page.text();
     const entry = /src="(\/assets\/index-[\w-]+\.js)"/.exec(source)?.[1];
     if (!entry || !source.includes("Beepette")) return false;
@@ -143,7 +145,7 @@ async function check(page: Response): Promise<boolean> {
 
 export default {
     async fetch(request: Request, env: Bindings): Promise<Response> {
-        if (request.method === "GET" && request.url === origin + "/_reports/health") {
+        if (request.method === "GET" && request.url === `${origin}/_reports/health`) {
             return new Response(null, {
                 status: (await counter(env).healthy()) ? 204 : 503,
                 headers: { "Cache-Control": "no-store" },

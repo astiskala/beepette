@@ -46,7 +46,7 @@ test("starts with the intended defaults", async ({ page }) => {
     await expect(settings(page).getByLabel("Notifications")).toHaveValue("off");
 });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`the settings are readable and fit a phone, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width: 340, height: 640 });
@@ -64,6 +64,7 @@ for (const colorScheme of ["light", "dark"] as const)
         expect(spill).toBe(0);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
+}
 
 test("notifications can keep to some networks and messages, also after a reload", async ({ page }) => {
     await page.addInitScript(() => {

@@ -67,7 +67,9 @@ export function isConversationRoom(room: Room, me: string): boolean {
  * Other people choose these names.
  */
 export const nameOf = (room: Room): string =>
-    stateOf(room, "m.room.name")[0]?.getContent().name ? room.name : room.name.replace(/ \(@[^\s():]+:[^\s()]+\)/g, "");
+    stateOf(room, "m.room.name")[0]?.getContent().name
+        ? room.name
+        : room.name.replaceAll(/ \(@[^\s():]+:[^\s()]+\)/g, "");
 
 /** What Beeper says is switched on for this account. */
 const flagsOf = (client: MatrixClient): Json | undefined =>
@@ -86,7 +88,7 @@ export function allMerged(client: MatrixClient): MergedChat[] {
     return client
         .getRooms()
         .filter((r) => r.getMyMembership() === "join" && isMerged(r) && isOurs(r))
-        .sort((a, b) => createdAt(a) - createdAt(b) || a.roomId.localeCompare(b.roomId))
+        .toSorted((a, b) => createdAt(a) - createdAt(b) || a.roomId.localeCompare(b.roomId))
         .map((r) => ({ room: r, picture: pictureIn(stateOf(r, "m.room.avatar")[0]?.getContent().url) }))
         .map(({ room: r, picture }) => ({
             id: r.roomId,
@@ -248,7 +250,7 @@ export const accountIn = ({ accountId, login }: Partial<Place>, accounts: Accoun
 function accountsOn(network: Network, logins: Set<string>, shared: boolean): Account[] {
     if (logins.size < 2) return [{ id: network.id, networkId: network.id, label: network.name }];
     return [
-        ...[...logins].sort().map((login, i) => ({
+        ...[...logins].toSorted().map((login, i) => ({
             id: `${network.id}/${login}`,
             networkId: network.id,
             label: accountLabel(login, i),
@@ -281,7 +283,7 @@ export function directory(all: { chat: Chat; bridges: BridgeRecord[] }[]): {
         else entry.shared = true;
         seen.set(networkId, entry);
     }
-    const busiest = [...seen.values()].sort((a, b) => b.count - a.count);
+    const busiest = [...seen.values()].toSorted((a, b) => b.count - a.count);
     const accountOf = (chat: Chat, [first]: BridgeRecord[]): Chat =>
         first?.login && chat.route.state === "clear" && (seen.get(first.networkId)?.logins.size ?? 0) > 1
             ? { ...chat, route: { state: "clear", accountId: `${first.networkId}/${first.login}` } }

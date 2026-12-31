@@ -38,6 +38,9 @@ import { statusWith } from "./status.ts";
 
 const STARTING = { kind: "connecting", text: "Opening your chats" } as const;
 
+/** Why nothing leaves a browser that the account hasn't verified. */
+const CANT_SEND = "This browser isn't verified, so it can't send.";
+
 /** A Matrix account as the interface sees it. It starts from the saved snapshot and catches up when the client is ready. */
 export class MatrixSource implements Source {
     private readonly listeners = new Set<() => void>();
@@ -84,8 +87,7 @@ export class MatrixSource implements Source {
             save: (items) => store.saveOutbox(items),
             secure: ({ id }) => this.files.secure(id),
             deliver: async (item, keep) => {
-                if (!this.client || this.snap.changes !== "on")
-                    return { kind: "rejected", reason: "This browser isn't verified, so it can't send." };
+                if (!this.client || this.snap.changes !== "on") return { kind: "rejected", reason: CANT_SEND };
                 const outcome = await writer.deliver(this.client, this.guard, item, {
                     file: (name) => this.files.read(name),
                     stop: () => this.whyNot(item),
@@ -243,7 +245,7 @@ export class MatrixSource implements Source {
 
     /** Plans to read every chat again. */
     private touchAll(): void {
-        this.client?.getRooms().forEach((r) => this.touch(r.roomId));
+        for (const r of this.client?.getRooms() ?? []) this.touch(r.roomId);
     }
 
     /** Plans to read one chat again. Changes that come close together are read in one go. */
@@ -342,7 +344,7 @@ export class MatrixSource implements Source {
     /** Why a queued message may not leave now. */
     private whyNot(item: Queued): string | undefined {
         if (!this.outbox.has(item.id)) return "This was already settled.";
-        if (this.snap.changes !== "on") return "This browser isn't verified, so it can't send.";
+        if (this.snap.changes !== "on") return CANT_SEND;
         return policy.stopQueued(this.client?.getRoom(item.chatId), this.chats.get(item.chatId)?.chat, item);
     }
 

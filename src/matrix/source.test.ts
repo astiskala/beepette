@@ -137,8 +137,9 @@ describe("the chat list", () => {
         };
         expect(muted({ muted_until: -1 })).toBe(true);
         expect(muted({ muted_until: Date.now() + 60_000 })).toBe(true);
-        for (const over of [{ muted_until: Date.now() - 1 }, { muted_until: 0 }, {}, { muted_until: "x" }])
+        for (const over of [{ muted_until: Date.now() - 1 }, { muted_until: 0 }, {}, { muted_until: "x" }]) {
             expect(muted(over)).toBe(false);
+        }
     });
     it("moves a chat up for a reaction, without unarchiving it", async () => {
         const mine = text(ME, "Lunch?");
@@ -551,6 +552,16 @@ describe("changing a chat", () => {
         await expect(change).rejects.toThrow("Beeper didn't allow it.");
         await vi.waitFor(() => expect(chat()?.archived).toBe(false));
     });
+    it("puts back only the change that failed, when several were made", async () => {
+        await testRoom(client, [...chatStates(), ordered(text(FRIEND, "hi"), 3)]);
+        start();
+        answers.inbox_state = () => json({ errcode: "M_FORBIDDEN" }, 403);
+        const archiving = source.organise(CHAT, { archived: true });
+        const muting = source.organise(CHAT, { muted: true });
+        await expect(archiving).rejects.toThrow("Beeper didn't allow it.");
+        await muting;
+        await vi.waitFor(() => expect(chat()).toMatchObject({ archived: false, muted: true }));
+    });
     it("ends a change early when something new arrives", async () => {
         const room = await testRoom(client, [...chatStates(), ordered(text(FRIEND, "hi"), 3)]);
         start();
@@ -687,6 +698,11 @@ describe("merged chats", () => {
         });
         expect(guard.merging.size).toBe(0);
     });
+    it("doesn't claim a merge failed when the request took too long", async () => {
+        answers["/createRoom"] = () => Promise.reject(new DOMException("too long", "AbortError"));
+        start();
+        await expect(source.merge("", [A, B])).rejects.toThrow(/may have been made/);
+    });
     it("turns down chats that can't be merged, before anything leaves", async () => {
         await withUnion(A, B);
         await testRoom(client, people(), "!nowhere:s");
@@ -754,8 +770,9 @@ describe("merged chats", () => {
         await withUnion(A, B, C);
         start();
         held = [...held, mine("m.space.child", { via: "beeper.com" }, "!odd:s")];
-        for (const change of [() => source.regroup(UNION, C, false), () => source.split(UNION)])
+        for (const change of [() => source.regroup(UNION, C, false), () => source.split(UNION)]) {
             await expect(change()).rejects.toThrow("Beepette doesn't know");
+        }
         expect(writes()).toEqual([]);
     });
     it("keeps at least two chats together", async () => {
@@ -821,8 +838,9 @@ describe("merged chats", () => {
             () => source.merge("", [A, B]),
             () => source.regroup(UNION, C, true),
             () => source.split(UNION),
-        ])
+        ]) {
             await expect(ask()).rejects.toThrow("Verify this browser");
+        }
     });
 });
 

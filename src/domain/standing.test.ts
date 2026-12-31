@@ -14,7 +14,12 @@ import type { Body, Message } from "./types.ts";
 import type { Stage, Unsent } from "./unsent.ts";
 
 const message = (more: Partial<Message> = {}): Message => ({
-    ...{ id: "$1", chatId: "a", senderId: "me", senderName: "You", mine: true, at: 1 },
+    id: "$1",
+    chatId: "a",
+    senderId: "me",
+    senderName: "You",
+    mine: true,
+    at: 1,
     body: { kind: "text", text: "Hello" },
     ...more,
 });
@@ -44,10 +49,12 @@ describe("how a message stands", () => {
     });
 
     it("never lets an older entry in the outbox hide what became of a message since", () => {
-        for (const delivery of ["sending", "failed", "unknown"] as const)
+        for (const delivery of ["sending", "failed", "unknown"] as const) {
             expect(standingOf(queued(delivery), listed(queued("waiting"), "blocked"))).toBe(delivery);
-        for (const delivery of ["sent", "delivered", "failed"] as const)
+        }
+        for (const delivery of ["sent", "delivered", "failed"] as const) {
             expect(standingOf(message({ delivery }), listed(message(), "held"))).toBe(delivery);
+        }
     });
 
     it("says of a deletion only that it went wrong", () => {
@@ -92,6 +99,8 @@ describe("what a standing means", () => {
         const { label, says } = explain(queued("unknown"), "unknown", around());
         expect(label).toBe("May not be sent");
         expect(says).toContain("it may arrive twice");
+        const again = explain(queued("unknown", { problem: "Beeper didn't allow it." }), "unknown", around());
+        expect(again.says).toMatch(/^Beeper didn't allow it\. .*earlier try.*Check in Beeper/);
         expect(explain(queued("unknown", { edited: true }), "unknown", around()).label).toBe("Edit may not be sent");
     });
 
@@ -124,8 +133,9 @@ describe("what a standing means", () => {
         );
         expect(explain(queued("failed", { problem: "It's too big." }), "failed", around()).says).toBe("It's too big.");
         expect(explain(queued("failed"), "failed", around()).says).toBe("The reason isn't known.");
-        for (const standing of ["held", "accepted"] as const)
+        for (const standing of ["held", "accepted"] as const) {
             expect(explain(message(), standing, around()).says).not.toMatch(/fail|turned|problem/);
+        }
     });
 
     it("promises no more than the network said", () => {

@@ -6,7 +6,7 @@ import { directWith, personIn } from "../domain/direct.ts";
 import type { Chat } from "../domain/types.ts";
 import { Unseen } from "../source/source.ts";
 import type { At } from "./chatSettings.ts";
-import { during } from "./merges.ts";
+import { allowing, during } from "./guard.ts";
 import { untilSeen } from "./patience.ts";
 import * as rooms from "./rooms.ts";
 import { Blocked, isEncrypted, UNSURE } from "./writer.ts";
@@ -83,7 +83,7 @@ function turnedDown(room: Room, personId: string, chats: Chat[]): { chat?: strin
 /** Takes away a room that didn't become a chat. */
 async function giveUp({ client, guard }: At, id: string): Promise<void> {
     const tidy = (step: "leave" | "forget") =>
-        during(guard, `${step} ${id}`, () => (step === "leave" ? client.leave(id) : client.forget(id)));
+        during(guard.merging, `${step} ${id}`, () => (step === "leave" ? client.leave(id) : client.forget(id)));
     await tidy("leave")
         .then(() => tidy("forget"))
         .catch(() => undefined);
@@ -94,12 +94,10 @@ async function make({ client, guard, room }: At, personId: string, stop: () => s
     // The new chat must be no less private than the one it comes from.
     const encrypted = await isEncrypted(client, room);
     if (encrypted === undefined) throw new Blocked(UNSURE);
-    guard.starting.set(personId, stop);
-    try {
-        return (await client.createRoom(newDirect(personId, encrypted))).room_id;
-    } finally {
-        guard.starting.delete(personId);
-    }
+    const { room_id } = await allowing(guard.starting, personId, stop, () =>
+        client.createRoom(newDirect(personId, encrypted)),
+    );
+    return room_id;
 }
 
 /**

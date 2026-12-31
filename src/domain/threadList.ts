@@ -43,8 +43,14 @@ export class ThreadList {
         if (e.thread === undefined) return;
         const id = threadId(e.chatId, e.thread);
         const t = this.found.get(id) ?? {
-            ...{ chatId: e.chatId, root: e.thread, last: e, count: 0, fresh: 0 },
-            ...{ started: false, replied: false, mentioned: false },
+            chatId: e.chatId,
+            root: e.thread,
+            last: e,
+            count: 0,
+            fresh: 0,
+            started: false,
+            replied: false,
+            mentioned: false,
         };
         t.count++;
         if (fresh) t.fresh++;
@@ -60,14 +66,10 @@ export class ThreadList {
     list(every: boolean, look: Look): ListedThread[] {
         return [...this.found.values()].flatMap(({ started, replied, mentioned, ...t }) => {
             const start = look(t.chatId, t.root);
-            const why =
-                started || start?.entry.mine
-                    ? "started"
-                    : replied
-                      ? "replied"
-                      : mentioned || start?.mention
-                        ? "mentioned"
-                        : undefined;
+            let why: ListedThread["why"];
+            if (started || start?.entry.mine) why = "started";
+            else if (replied) why = "replied";
+            else if (mentioned || start?.mention) why = "mentioned";
             if (!why && !every) return [];
             return { ...t, ...(start ? { first: start.entry } : {}), ...(why ? { why } : {}) };
         });

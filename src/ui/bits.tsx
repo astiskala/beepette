@@ -72,7 +72,7 @@ interface FaceProps {
 export function Face({ name, picture, size, square = false }: FaceProps) {
     const url = usePicture(picture);
     const shape = square ? "rounded-[30%]" : "rounded-full";
-    if (url)
+    if (url) {
         return (
             <img
                 src={url}
@@ -82,6 +82,7 @@ export function Face({ name, picture, size, square = false }: FaceProps) {
                 style={{ width: size, height: size }}
             />
         );
+    }
     return (
         <span
             aria-hidden

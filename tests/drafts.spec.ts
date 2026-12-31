@@ -113,7 +113,7 @@ test("keeps the network picked for a merged chat when its draft is discarded", a
     await expect(page.locator("#route")).toContainText(name);
 });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`the list of drafts is readable, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await write(page, "studio", "Half a thought");
@@ -125,6 +125,7 @@ for (const colorScheme of ["light", "dark"] as const)
         await page.getByRole("button", { name: "Back to chats" }).click();
         await expect(row(page, "studio")).toBeInViewport({ ratio: 1 });
     });
+}
 
 test("drafts can be selected like other chats, with nothing to discard by mistake", async ({ page }) => {
     await write(page, "studio", "Half a thought");
@@ -140,4 +141,24 @@ test("drafts can be selected like other chats, with nothing to discard by mistak
     await page.getByRole("button", { name: "Stop selecting" }).click();
     await expect(page.getByRole("button", { name: "Discard all" })).toBeVisible();
     await expect(row(page, "studio")).toContainText("Half a thought");
+});
+
+test("a draft follows its chat into a merged chat, and out again", async ({ page }) => {
+    await write(page, "kavya", "Half a thought");
+    await row(page, "kavya").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Merge with another chat" }).click();
+    const dialog = page.getByRole("dialog", { name: "Merge chats" });
+    await dialog.getByRole("searchbox", { name: "Find a chat" }).fill("daniela");
+    await dialog.getByRole("checkbox", { name: "Daniela Ibarra Google Messages" }).check();
+    await dialog.getByLabel("Name").fill("Both of them");
+    const place = await box(page).getAttribute("aria-label");
+    await dialog.getByRole("button", { name: "Merge", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Both of them" })).toBeVisible();
+    await expect(box(page)).toHaveValue("Half a thought");
+    await expect(page.getByRole("button", { name: `Send on ${place?.split(" on ")[1]}` })).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await row(page, "kavya").click();
+    await expect(box(page)).toHaveValue("Half a thought");
+    await row(page, "daniela").click();
+    await expect(box(page)).toHaveValue("");
 });

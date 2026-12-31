@@ -28,7 +28,7 @@ function lastEditable(source: Source, c: Convo): Message | undefined {
         const last = source.page(chat.id).messages.findLast((m) => m.mine && m.body.kind !== "deleted");
         return last ? [{ last, chat }] : [];
     });
-    const newest = mine.sort((a, b) => b.last.at - a.last.at)[0];
+    const newest = mine.toSorted((a, b) => b.last.at - a.last.at)[0];
     return newest && allowedFor(newest.last, newest.chat, true, Date.now()).edit ? newest.last : undefined;
 }
 
@@ -126,7 +126,8 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
             people,
         });
     };
-    const why = !route.ok ? route.reason : changes === "on" ? `Send on ${label}` : "Connecting";
+    const sends = changes === "on" ? `Send on ${label}` : "Connecting";
+    const why = route.ok ? sends : route.reason;
 
     const isEmpty = !recording && !text && !attached.length;
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {

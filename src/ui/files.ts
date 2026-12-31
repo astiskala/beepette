@@ -59,7 +59,8 @@ function start(source: Source, m: Message, part: Part, limit: number | undefined
     const entry: Held = { url: Promise.resolve(""), bytes: 0, users: 0, limit, stop };
     entry.url = inTurn(load).then((blob) => {
         entry.bytes = blob.size;
-        entry.limit = entry.stop = undefined;
+        entry.limit = undefined;
+        entry.stop = undefined;
         release();
         return URL.createObjectURL(blob);
     });
@@ -162,14 +163,11 @@ async function saveFile(source: Source, m: Message, name: string): Promise<void>
 }
 
 /** The kind of a file by its type. Pictures that not every browser can show count as plain files. */
-const kindOf = (type: string): Media["kind"] =>
-    /^image\/(?:jpeg|png|gif|webp|avif|bmp)$/.test(type)
-        ? "image"
-        : type.startsWith("video/")
-          ? "video"
-          : type.startsWith("audio/")
-            ? "audio"
-            : "file";
+function kindOf(type: string): Media["kind"] {
+    if (/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/.test(type)) return "image";
+    if (type.startsWith("video/")) return "video";
+    return type.startsWith("audio/") ? "audio" : "file";
+}
 
 /** Saves a file from a message, and says so if that fails. */
 export function download(source: Source, m: Message, media: Media): void {
@@ -240,8 +238,9 @@ async function measure(
     const known = await facts;
     if (!(el instanceof HTMLVideoElement) || !el.videoWidth) return { facts: known ?? {} };
     // A video has a picture only once its first part is there. Some browsers wait with that until it plays.
-    if (el.readyState < el.HAVE_CURRENT_DATA && !(await settle(el, "loadeddata", () => true)))
+    if (el.readyState < el.HAVE_CURRENT_DATA && !(await settle(el, "loadeddata", () => true))) {
         return { facts: known ?? {} };
+    }
     return { facts: known ?? {}, small: await shrink(el, el.videoWidth, el.videoHeight).catch(() => undefined) };
 }
 

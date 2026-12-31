@@ -101,7 +101,10 @@ export class ChatChanges {
 
     /** What a change to a chat's settings needs to know and to reach. */
     private readonly at = (client: MatrixClient, room: Room): At => ({
-        ...{ client, room, guard: this.guard, known: this.host.chat(room.roomId) },
+        client,
+        room,
+        guard: this.guard,
+        known: this.host.chat(room.roomId),
         subscribe: (l) => this.host.subscribe(l),
     });
 
@@ -109,8 +112,9 @@ export class ChatChanges {
     async remove(chatId: string, messageId: string): Promise<void> {
         const client = this.host.client();
         const event = client?.getRoom(chatId)?.findEventById(messageId);
-        if (client && event?.getSender() !== client.getSafeUserId())
+        if (client && event?.getSender() !== client.getSafeUserId()) {
             throw new Error("You can only delete your own messages.");
+        }
         await this.write(chatId, (c, room) =>
             writer.redact(c, this.guard, chatId, messageId, () =>
                 policy.forbids(room, this.host.chat(chatId), messageId, "remove"),

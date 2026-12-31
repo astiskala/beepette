@@ -28,14 +28,11 @@ function useForgetQuote(c: Convo, messages: Message[], gone: string[]): void {
         if (!reply || reply.body.kind === "deleted") return;
         const now = messages.find((m) => m.id === reply.id)?.body;
         const blank = reply.body.kind === "text" && !reply.body.text;
-        const body =
-            now && (blank || now.kind === "deleted")
-                ? now
-                : gone.includes(reply.id)
-                  ? { kind: "deleted" as const }
-                  : undefined;
-        if (body && body !== reply.body)
+        const left = gone.includes(reply.id) ? { kind: "deleted" as const } : undefined;
+        const body = now && (blank || now.kind === "deleted") ? now : left;
+        if (body && body !== reply.body) {
             useUi.setState((s) => ({ replies: { ...s.replies, [c.id]: { ...reply, body } } }));
+        }
     }, [c.id, reply, messages, gone]);
 }
 
@@ -177,11 +174,14 @@ export function Timeline({ c }: { c: Convo }) {
         );
         if (row) anchor.current = { id: row.dataset.msg ?? "", top: row.getBoundingClientRect().top };
         const first = at(row ?? null);
-        if (row && first)
+        if (row && first) {
             noteSpot({
-                ...{ chatId: first.chatId, id: first.id, end: atEnd.current },
+                chatId: first.chatId,
+                id: first.id,
+                end: atEnd.current,
                 top: row.getBoundingClientRect().top - top,
             });
+        }
         if (el.scrollTop < 300 && !failed) older();
         read();
     };
@@ -282,9 +282,8 @@ export function Timeline({ c }: { c: Convo }) {
                     className="mx-auto flex min-h-full max-w-3xl flex-col justify-end"
                 >
                     <div className="grid h-12 shrink-0 place-items-center text-xs text-soft">
-                        {loading ? (
-                            "Loading older messages"
-                        ) : hidden || hasOlder ? (
+                        {loading && "Loading older messages"}
+                        {!loading && (hidden || hasOlder) && (
                             <button
                                 type="button"
                                 className="rounded-md px-2 py-1 hover:bg-hover hover:text-ink"
@@ -292,11 +291,8 @@ export function Timeline({ c }: { c: Convo }) {
                             >
                                 {failed ? "Couldn't load older messages. Try again" : "Show older messages"}
                             </button>
-                        ) : all.length ? (
-                            "Start of this chat"
-                        ) : (
-                            "No messages here"
                         )}
+                        {!loading && !hidden && !hasOlder && (all.length ? "Start of this chat" : "No messages here")}
                     </div>
                 </Rows>
             </div>

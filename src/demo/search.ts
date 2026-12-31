@@ -62,8 +62,12 @@ export class DemoSearch implements SearchCare {
         const unread = Object.fromEntries(request.unread.map((id) => [id, last(id)]));
         const found = this.index().activity({ ...request, unread });
         return Promise.resolve({
-            ...{ ...found, threads: found.threads.map((t) => ({ ...t, complete: true })) },
-            ...{ whole: !this.cleared, locked: 0, pending: 0, unsorted: 0 },
+            ...found,
+            threads: found.threads.map((t) => ({ ...t, complete: true })),
+            whole: !this.cleared,
+            locked: 0,
+            pending: 0,
+            unsorted: 0,
             ...(this.cleared ? { cleared: true } : {}),
         });
     }

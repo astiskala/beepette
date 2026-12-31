@@ -49,7 +49,8 @@ interface OptionProps {
 function facts(poll: Poll, offered: boolean): string {
     return [
         votes(poll.voters).replace(/votes?$/, poll.voters === 1 ? "person voted" : "people voted"),
-        poll.ended ? "This poll has ended" : poll.secret ? "The count shows when it ends" : "",
+        poll.ended ? "This poll has ended" : "",
+        !poll.ended && poll.secret ? "The count shows when it ends" : "",
         !poll.ended && poll.most > 1 ? `Choose up to ${Math.min(poll.most, poll.options.length)}` : "",
         !poll.ended && !offered ? "You can't vote from here" : "",
     ]

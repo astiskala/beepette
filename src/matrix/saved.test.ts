@@ -22,8 +22,9 @@ it("shows saved chats, and accepts nothing until the live source is there", asyn
         () => source.merge("", []),
         () => source.regroup("m", "a", true),
         () => source.split("m"),
-    ])
+    ]) {
         await expect(ask()).rejects.toThrow("Still connecting");
+    }
     // Losing a message without a word is worse than an error.
     expect(() => source.send("a", { text: "hi" })).toThrow("Still connecting");
 });

@@ -32,8 +32,9 @@ function Trouble({ m, standing }: { m: Message; standing: Standing }) {
 /** How far a message got. That it was read says more than that it arrived. */
 function Progress({ m, standing, group }: { m: Message; standing: Standing; group: boolean }) {
     const isSeen = !!m.seen?.length;
+    const seen = group ? `Seen by ${inShort(m.seen ?? [])}` : "Seen";
     const Icon = isSeen ? Eye : STANDING_ICONS[standing];
-    const label = m.seen?.length ? (group ? `Seen by ${inShort(m.seen)}` : "Seen") : labelOf(m, standing);
+    const label = isSeen ? seen : labelOf(m, standing);
     return (
         <span title={label} className="flex items-center gap-1">
             <Icon size={13} role="img" aria-label={label} />

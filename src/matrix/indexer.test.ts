@@ -20,14 +20,14 @@ let cleared: boolean;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const desk: SearchDesk = {
-    open: () => Promise.resolve(saved as Record<string, Depth>),
+    open: () => Promise.resolve({ ...saved } as Record<string, Depth>),
     change: (c: Change) => {
         if (c.wake) cleared = false;
         if (cleared) return;
-        c.forget.forEach((id) => index.forget(id));
-        c.remove.forEach((r) => index.remove(r.chatId, r.id));
-        c.put.forEach((e) => index.put(e));
-        c.edit.forEach((e) => index.edit(e));
+        for (const id of c.forget) index.forget(id);
+        for (const r of c.remove) index.remove(r.chatId, r.id);
+        for (const e of c.put) index.put(e);
+        for (const e of c.edit) index.edit(e);
         Object.assign(saved, c.depth);
     },
     find: (query, ids) =>
@@ -49,7 +49,7 @@ const desk: SearchDesk = {
 };
 const texts = () => index.in(CHAT).map((e) => e.text);
 const edit = (sender: string, of: Json, body: string) =>
-    text(sender, "* " + body, {
+    text(sender, `* ${body}`, {
         "m.new_content": { msgtype: "m.text", body },
         "m.relates_to": { rel_type: "m.replace", event_id: of.event_id },
     });
@@ -120,8 +120,9 @@ describe("feeding the index", () => {
         for (const [e, words] of [
             [a, "a2"],
             [b, "b2"],
-        ] as const)
+        ] as const) {
             room.findEventById(String(e.event_id))?.makeReplaced(new sdk.MatrixEvent(edit(FRIEND, e, words)));
+        }
         await read();
         expect(index.in(CHAT)).toMatchObject([{ text: "a2", until: Number(a.origin_server_ts) + until }]);
         expect(texts()).toEqual(["a2"]);
@@ -191,6 +192,36 @@ describe("feeding the index", () => {
         indexer.forget(CHAT);
         await settle();
         expect([texts(), saved]).toEqual([[], { [CHAT]: null }]);
+    });
+    it("forgets a chat the person left after the server skipped messages in it", async () => {
+        await chatWith([text(FRIEND, "hi")]);
+        await read();
+        indexer.reset(CHAT);
+        indexer.forget(CHAT);
+        await settle();
+        expect(texts()).toEqual([]);
+    });
+    it("forgets a chat that is left while the saved index still opens, and doesn't plan to read it", async () => {
+        await chatWith([text(FRIEND, "hi")]);
+        await read();
+        saved = { [CHAT]: { from: "older", at: 5, pages: 1, goal: { at: 1, begun: false } } };
+        indexer = new Indexer(desk, client);
+        const starting = indexer.start();
+        indexer.forget(CHAT);
+        await starting;
+        await settle();
+        expect([texts(), indexer.goals.size]).toEqual([[], 0]);
+    });
+    it("indexes a chat again that the person came back to, and can forget it once more", async () => {
+        const room = await chatWith([text(FRIEND, "hi")]);
+        await read();
+        indexer.forget(CHAT);
+        await receive(room, [text(FRIEND, "back")]);
+        await read();
+        expect(texts()).toContain("back");
+        indexer.forget(CHAT);
+        await settle();
+        expect(texts()).toEqual([]);
     });
 });
 

@@ -12,7 +12,12 @@ function reference(m: Message): Message {
     // Named one by one, so that nothing a message gains later is saved by accident.
     const { id, chatId, senderId, senderName, senderPicture, mine, at, disappears, delivery } = m;
     return {
-        ...{ id, chatId, senderId, senderName, mine, at },
+        id,
+        chatId,
+        senderId,
+        senderName,
+        mine,
+        at,
         ...(senderPicture ? { senderPicture } : {}),
         ...(disappears ? { disappears } : {}),
         ...(delivery ? { delivery } : {}),
@@ -124,8 +129,9 @@ export function watchDrafts(session: Pick<Session, "drafts" | "saveDrafts">): ()
                 s.routes !== before.routes ||
                 s.held !== before.held ||
                 s.preferred !== before.preferred
-            )
+            ) {
                 session.saveDrafts(kept(s));
+            }
         });
     }
     void load();

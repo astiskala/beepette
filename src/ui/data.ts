@@ -149,7 +149,7 @@ function usePages(c: Conversation): { pages: MessagePage[]; ids: string } {
     const s = useSource();
     const ids = c.chats
         .map((x) => x.id)
-        .sort()
+        .toSorted()
         .join("\n");
     const read = useMemo(() => pageReader(s, ids.split("\n")), [s, ids]);
     return { pages: useSyncExternalStore((l) => s.subscribe(l), read), ids };

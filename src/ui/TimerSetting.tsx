@@ -23,10 +23,11 @@ export function TimerSetting({ chat }: { chat: Chat }) {
     const [picked, setPicked] = useState<string>();
     const { busy, error, run } = useTask();
     const { timers } = chat.capabilities;
-    if (!timers || changes !== "on" || chat.route.state !== "clear")
+    if (!timers || changes !== "on" || chat.route.state !== "clear") {
         return chat.timer ? (
             <p className="mt-2 text-xs text-soft">New messages disappear {after(chat.timer)}.</p>
         ) : null;
+    }
     const offered = timers.from.flatMap((from) => (timers.seconds ?? USUAL).map((seconds) => ({ seconds, from })));
     const now = keyOf(chat.timer);
     // The one in use may be one that can't be chosen any more.

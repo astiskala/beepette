@@ -47,8 +47,9 @@ describe("the vault", () => {
     it("writes nothing readable", async () => {
         await vault.put({ a: "secret words" });
         await vault.putFile("file:1", new Blob(["secret words"]));
-        for (const { data } of (await onDisk()).values())
+        for (const { data } of (await onDisk()).values()) {
             expect(new TextDecoder("latin1").decode(data)).not.toContain("secret");
+        }
     });
     it("refuses a record that was swapped for another", async () => {
         await vault.put({ a: 1, b: 2 });

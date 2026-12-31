@@ -24,7 +24,7 @@ function pinsOf(source: Source): Conversation[] {
     const { chats, merged } = source.snapshot();
     return buildConversations(chats, merged, { networks: new Map(), accounts: new Map() })
         .filter((c) => c.pinOrder !== undefined)
-        .sort((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0));
+        .toSorted((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0));
 }
 
 /**
@@ -36,10 +36,11 @@ async function keepPlaces(source: Source, before: Conversation[]): Promise<void>
     const place = (c: Conversation) => Math.min(...c.chats.map((x) => was.get(x.id) ?? Infinity));
     const now = pinsOf(source)
         .map((c) => ({ id: c.id, at: place(c) }))
-        .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at))
+        .toSorted((a, b) => (a.at === b.at ? 0 : a.at - b.at))
         .map((c) => c.id);
-    if (now.length > 1 && now.join() !== before.map((c) => c.id).join())
+    if (now.length > 1 && now.join() !== before.map((c) => c.id).join()) {
         await source.arrangePins(now).catch(() => undefined);
+    }
 }
 
 /** Merges the picked chats under one name, opens the result and offers to undo it. */
@@ -55,8 +56,9 @@ export async function merge(source: Source, name: string, picked: Conversation[]
         await keepPlaces(source, pinned);
     });
     // Beeper reads a merged chat's pin from the merged chat itself. Here its members' pins show either way.
-    if (picked.some((c) => c.pinOrder !== undefined))
+    if (picked.some((c) => c.pinOrder !== undefined)) {
         await source.organise(id, { pinned: true }).catch(() => undefined);
+    }
     await keepPlaces(source, pins);
 }
 
@@ -65,7 +67,7 @@ export async function addTo(source: Source, c: Conversation, picked: Conversatio
     const undos: (() => Promise<void>)[] = [];
     const chats = picked.flatMap((p) => p.chats);
     const back = async () => {
-        for (const undo of undos.reverse()) await undo();
+        for (const undo of undos.toReversed()) await undo();
     };
     try {
         for (const chat of chats) undos.push(await source.regroup(c.id, chat.id, true));

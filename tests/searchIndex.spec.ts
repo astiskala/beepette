@@ -58,8 +58,9 @@ test("clears only after asking, with the keyboard alone, and search says so", as
         "empties search and Activity",
         "won't appear in either until you rebuild the index, which starts with recent messages only",
         "Your chats, drafts, unsent messages and encryption keys stay.",
-    ])
+    ]) {
         await expect(care(page)).toContainText(words);
+    }
     await expect(care(page).getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(care(page).getByRole("button", { name: "Rebuild index" })).toBeFocused();
@@ -85,7 +86,7 @@ test("clears only after asking, with the keyboard alone, and search says so", as
     await expect(search.getByRole("option").first()).toBeVisible({ timeout: 15_000 });
 });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`the question before clearing is readable and fits a phone, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width: 340, height: 640 });
@@ -96,3 +97,4 @@ for (const colorScheme of ["light", "dark"] as const)
         expect(spill).toBe(false);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
+}

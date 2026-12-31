@@ -38,7 +38,9 @@ interface Host {
 
 /** Someone as the demo names them, which is also their id. */
 const reachable = (name: string, detail?: string): Reachable => ({
-    ...{ id: participants(name).find((p) => p.role === "person")?.id ?? name, name, picture: faceOf(name) },
+    id: participants(name).find((p) => p.role === "person")?.id ?? name,
+    name,
+    picture: faceOf(name),
     ...(detail ? { detail } : {}),
 });
 
@@ -64,7 +66,10 @@ export const startersIn = ({ chats, add }: Host): Starter[] =>
                 );
                 const contacts = ways.phone ? [reachable("Maren Holt", "+15550100")] : [];
                 const people = [...new Map([...known, ...contacts].map((p) => [p.id, withChat(p)])).values()];
-                return Promise.resolve({ people: people.sort((a, b) => a.name.localeCompare(b.name)), complete: true });
+                return Promise.resolve({
+                    people: people.toSorted((a, b) => a.name.localeCompare(b.name)),
+                    complete: true,
+                });
             },
             find: (typed) => {
                 const { exact, like } = lookupFor(typed, ways);

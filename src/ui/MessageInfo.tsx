@@ -46,7 +46,8 @@ function Standing({ m, close }: { m: Message; close: () => void }) {
     if (!explained || (m.seen?.length && !isBad(standing))) return null;
     const { label, says, note, steps } = explained;
     const network = dir.networks.get(dir.accounts.get(accountId)?.networkId ?? "");
-    const Icon = standing ? STANDING_ICONS[standing] : m.body.kind === "locked" ? KeyRound : undefined;
+    const otherwise = m.body.kind === "locked" ? KeyRound : undefined;
+    const Icon = standing ? STANDING_ICONS[standing] : otherwise;
     return (
         <div className="mt-4 text-sm">
             {/* Read out again when it changes while this is open. */}

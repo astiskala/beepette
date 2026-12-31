@@ -9,8 +9,19 @@ import { useUi } from "./state.ts";
 
 const dir = { networks: new Map(), accounts: new Map([["a", { id: "a", networkId: "n", label: "A" }]]) };
 const chat = (id: string, o: Partial<Chat> = {}): Chat => ({
-    ...{ id, name: id.toUpperCase(), group: false, participants: [], capabilities: {}, preview: "", lastActivity: 1 },
-    ...{ archived: false, lowPriority: false, muted: false, unread: 0, markedUnread: false, mentions: 0 },
+    id,
+    name: id.toUpperCase(),
+    group: false,
+    participants: [],
+    capabilities: {},
+    preview: "",
+    lastActivity: 1,
+    archived: false,
+    lowPriority: false,
+    muted: false,
+    unread: 0,
+    markedUnread: false,
+    mentions: 0,
     route: { state: "clear", accountId: "a" },
     ...o,
 });
@@ -189,7 +200,7 @@ describe("changing the picked chats", () => {
         run("unread", list());
         await vi.waitFor(() => expect(asked).toHaveLength(4));
         chats = chats.map((c) => (c.id === "c4" ? { ...c, lastActivity: 9 } : c));
-        waiting.forEach((done) => done());
+        for (const done of waiting) done();
         await settled();
         expect(asked).toHaveLength(4);
         expect(toast()?.text).toBe("Marked 4 chats as read, but couldn't finish with C4. Something new arrived there.");

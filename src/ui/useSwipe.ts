@@ -34,8 +34,9 @@ interface Pull {
 /** Whether something under the finger needs sideways movement itself. */
 function hasOwnUse(target: Element, within: Element): boolean {
     if (target.closest("input, textarea, video, audio")) return true;
-    for (let el: Element | null = target; el && el !== within; el = el.parentElement)
+    for (let el: Element | null = target; el && el !== within; el = el.parentElement) {
         if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
     return false;
 }
 
@@ -82,8 +83,9 @@ export function useSwipe(find: (target: Element) => { el: HTMLElement; ways: Way
             // A second finger wants something else.
             drop();
             if (e.pointerType === "mouse" || !e.isPrimary || !(e.target instanceof Element)) return;
-            if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE || hasOwnUse(e.target, e.currentTarget))
+            if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE || hasOwnUse(e.target, e.currentTarget)) {
                 return;
+            }
             const row = find(e.target);
             if (!row || (!row.ways.left && !row.ways.right)) return;
             now.current = { id: e.pointerId, x: e.clientX, y: e.clientY, ...row, armed: undefined, sideways: false };

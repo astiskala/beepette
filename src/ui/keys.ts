@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { Source } from "../source/source.ts";
+import { arrowStep } from "./arrows.ts";
 import { canChange, open } from "./actions.ts";
 import { bulkActions } from "./bulk.ts";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
@@ -130,7 +131,8 @@ function step(source: Source, order: Conversation[], by: 1 | -1, wanted: (c: Con
     const { selected } = useUi.getState();
     const at = order.findIndex((c) => c.id === (selected ?? focusedRow()));
     // With no chat open, the row that has the focus is the next one.
-    const from = at < 0 ? 0 : !selected && by > 0 ? at : at + by;
+    const beside = !selected && by > 0 ? at : at + by;
+    const from = at < 0 ? 0 : beside;
     const next = by > 0 ? order.slice(from).find(wanted) : order.slice(0, from + 1).findLast(wanted);
     if (next) open(source, next);
 }
@@ -140,7 +142,7 @@ function step(source: Source, order: Conversation[], by: 1 | -1, wanted: (c: Con
  * Returns true when the key was used.
  */
 function onAlt(e: KeyboardEvent, source: Source, order: Conversation[]): boolean {
-    const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : undefined;
+    const by = arrowStep(e.key);
     // In a list of choices, these keys open it.
     if (!by || e.target instanceof HTMLSelectElement || isOnTop() || usePicking.getState().ids) return false;
     const writes = document.activeElement?.id === "composer";

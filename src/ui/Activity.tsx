@@ -7,13 +7,14 @@ import type { ListedThread, Why } from "../domain/threadList.ts";
 import { replyCount, threadId } from "../domain/threads.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Activity as Found } from "../source/source.ts";
+import { arrowStep } from "./arrows.ts";
 import { openAt, openThreadAt } from "./actions.ts";
 import { useActivity } from "./useActivity.ts";
 import { ConversationFace, NetworkBadge } from "./bits.tsx";
 import { placeName, useInbox, useSource } from "./data.ts";
 import { dayName, exact, listTime } from "./format.ts";
 import { MessageKind } from "./SearchHit.tsx";
-import { useUi } from "./state.ts";
+import { useUi, useParts } from "./state.ts";
 import { ReadMore } from "./ReadMore.tsx";
 import { useTask } from "./useTask.ts";
 
@@ -108,7 +109,8 @@ const Words = ({ e, sender }: { e: Entry; sender: boolean }) => (
 /** One message, and what it has to do with the person. */
 function ActivityRow({ item: { entry: e, mention, reply, fresh }, c }: { item: Happening; c: Conversation }) {
     const active = useUi((s) => s.selected === c.id);
-    const why = mention && reply ? "Mentioned and replied to you" : mention ? "Mentioned you" : "Replied to you";
+    const one = mention ? "Mentioned you" : "Replied to you";
+    const why = mention && reply ? "Mentioned and replied to you" : one;
     const Icon = mention ? AtSign : Reply;
     return (
         <Line
@@ -157,7 +159,7 @@ function ThreadRow({ t, c }: { t: ListedThread; c: Conversation }) {
 
 /** Whether to list the threads of others too. */
 function EveryThread() {
-    const { everyThread, set } = useUi();
+    const { everyThread, set } = useParts("everyThread", "set");
     return (
         <label className="flex min-h-8 items-center justify-between gap-3 px-2.5 py-1.5 text-sm touch:min-h-11">
             Include threads you aren't in
@@ -173,14 +175,16 @@ function EveryThread() {
 
 /** Says how much was looked through, so that nobody takes what is missing for an answer. */
 function reachOf({ count, since, whole: all, locked, pending, unsorted, cleared }: Found, threads: boolean): string {
-    if (cleared)
+    if (cleared) {
         return "The search index of this browser was cleared. Activity comes from it, so nothing shows here until you rebuild it.";
+    }
     const except = locked
         ? ` ${some(locked, "message", "messages")} can't be read yet and ${locked === 1 ? "isn't" : "aren't"} included.`
         : "";
     const more = pending ? ` ${some(pending, "chat is", "chats are")} still to be read again, so more may appear.` : "";
-    if (threads && unsorted)
+    if (threads && unsorted) {
         return `${some(unsorted, "chat was", "chats were")} read before Beepette kept track of threads. Rebuild the search index to find older threads.${except}`;
+    }
     if (all) return `Covers everything in these chats.${except}`;
     const back =
         since === undefined ? "" : `, the oldest from ${dayName(since).replace(/^[TY]/, (c) => c.toLowerCase())}`;
@@ -212,7 +216,7 @@ function Coverage({ found, chatIds, threads }: { found: Found; chatIds: string[]
 
 /** The arrow keys move between the messages. */
 function onArrow(e: KeyboardEvent<HTMLElement>): void {
-    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    const step = arrowStep(e.key);
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-activity]")];
     const next = step && all[all.indexOf(e.target as HTMLElement) + step];
     if (!next || !all.includes(e.target as HTMLElement)) return;
@@ -263,7 +267,13 @@ function PartList({ part, empty }: { part: Part; empty: ReactNode }) {
 /** The messages that mention the person or reply to them, and threads, in place of the chats. It shows `empty` if there are none. */
 export function Activity({ empty }: { empty: ReactNode }) {
     const { labels } = useInbox();
-    const { activity: part, everyThread, network, label, set } = useUi();
+    const {
+        activity: part,
+        everyThread,
+        network,
+        label,
+        set,
+    } = useParts("activity", "everyThread", "network", "label", "set");
     const scope = { network, label: labels.find((l) => l.id === label)?.id };
     const counts = useActivity(scope, "all", 0, everyThread).found?.counts;
     return (

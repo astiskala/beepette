@@ -31,11 +31,7 @@ export function Seeking({
             <div className="flex h-fit min-h-9 items-center gap-1 rounded-lg border border-line bg-page py-1 pr-1 pl-3 text-sm shadow-lg">
                 <div className="mr-1">
                     <p role="status">
-                        {!day
-                            ? "Going back to that message"
-                            : jump.paused
-                              ? `Still not at ${day}`
-                              : `Going back to ${day}`}
+                        {jump?.paused && day ? `Still not at ${day}` : `Going back to ${day ?? "that message"}`}
                     </p>
                     {/* Outside the status, or a screen reader would read out every step. */}
                     {jump && oldest && <p className="text-xs text-soft">Loaded back to {dateName(oldest.at)}</p>}

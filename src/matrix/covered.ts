@@ -5,6 +5,16 @@ import type { ListedThread } from "../domain/threadList.ts";
 import type { Activity } from "../source/source.ts";
 import type { Depth } from "./messageIndex.ts";
 
+/** How far back a search went in the chats it covered. */
+export interface Reach {
+    /** Everything the chats hold since then can be found. Missing when that isn't known. */
+    since?: number;
+    /** Everything they ever held can be found. */
+    whole: boolean;
+    /** How many of their messages were found but can't be read yet. */
+    locked?: number;
+}
+
 /** What is known of each message of a chat, since earlier versions kept less. */
 export const keptOf = ({ related, threaded }: Depth): Pick<Depth, "related" | "threaded"> => ({
     ...(related ? { related } : {}),

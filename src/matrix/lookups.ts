@@ -52,7 +52,7 @@ export class Lookups {
         const missing = chats
             .filter((c) => (!this.asked.has(c.id) || this.blank.has(c.id)) && this.host.wanted(c.id))
             .filter((c) => this.blank.get(c.id)?.replace(UNFINISHED, "") !== this.lastEvent(c.id));
-        for (const c of missing.sort((a, b) => Number(a.archived) - Number(b.archived) || age(b) - age(a))) {
+        for (const c of missing.toSorted((a, b) => Number(a.archived) - Number(b.archived) || age(b) - age(a))) {
             // Something was added since, so the chat may not be empty any more.
             this.blank.delete(c.id);
             this.asked.add(c.id);

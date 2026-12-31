@@ -7,7 +7,13 @@ import { chatsToSearch, narrowOf, startOf, type SearchFilter } from "./searchFil
 import type { Body, Message, Route } from "./types.ts";
 
 const message = (body: Body, o: Partial<Message> = {}): Message => ({
-    ...{ id: "1", chatId: "c", senderId: "a", senderName: "Ana", mine: false, at: 1, body },
+    id: "1",
+    chatId: "c",
+    senderId: "a",
+    senderName: "Ana",
+    mine: false,
+    at: 1,
+    body,
     ...o,
 });
 const file = { name: "a.bin", mime: "x/y" };
@@ -37,13 +43,15 @@ describe("what search keeps of a message", () => {
 describe("the filter as the person sets it", () => {
     it("covers whole days in their own time, the last one too", () => {
         const narrow = narrowOf({ from: "2026-03-01", to: "2026-03-31" });
-        expect(narrow).toEqual({ from: +new Date(2026, 2, 1), before: +new Date(2026, 3, 1) });
+        expect(narrow).toEqual({ from: new Date(2026, 2, 1).getTime(), before: new Date(2026, 3, 1).getTime() });
         expect([startOf("2026-02-30"), startOf(""), startOf("20260-01-01")]).toEqual([undefined, undefined, undefined]);
     });
     it("is off without a choice", () => {
         expect([narrowOf({}), narrowOf({ sender: "  ", from: "someday" })]).toEqual([undefined, undefined]);
         expect(narrowOf({ by: "others", sender: " Ana ", kinds: ["link"] })).toEqual({
-            ...{ mine: false, sender: "Ana", kinds: ["link"] },
+            mine: false,
+            sender: "Ana",
+            kinds: ["link"],
         });
     });
 

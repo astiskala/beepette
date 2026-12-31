@@ -94,7 +94,9 @@ export function useActivity({ network, label }: Scope, part: Part, most: number,
         [searchCare, chats, part, most, everyThread],
     );
     const { answer, error, lasts } = useIndexed({
-        ...{ ask, about: JSON.stringify([network, label, part, everyThread]), entriesIn },
+        ask,
+        about: JSON.stringify([network, label, part, everyThread]),
+        entriesIn,
         failed: "Couldn't look for activity.",
     });
     const found = answer && {

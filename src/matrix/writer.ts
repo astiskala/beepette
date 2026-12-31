@@ -12,7 +12,7 @@ import { peopleIn } from "../domain/mentions.ts";
 import { toHtml } from "../domain/rich.ts";
 import type { Media, Rich } from "../domain/types.ts";
 import type { Organise } from "../source/source.ts";
-import type { Check, GuardState, Sending } from "./guard.ts";
+import { allowing, type Check, type GuardState, type Sending } from "./guard.ts";
 import { smallOf } from "./queue.ts";
 import { fileContent, STICKER, upload, type Upload } from "./media.ts";
 import { raw } from "./rawClient.ts";
@@ -24,6 +24,13 @@ const INBOX = "/_matrix/client/unstable/com.beeper.inbox";
 /** Stops a change for a reason the person can read. */
 export class Blocked extends Error {}
 
+/**
+ * Whether a request ended without an answer. Firefox can hold one while it is offline, until it takes too long and is
+ * cut off.
+ */
+export const isCutOff = (e: unknown): boolean =>
+    e instanceof sdk.ConnectionError || (e instanceof DOMException && ["AbortError", "TimeoutError"].includes(e.name));
+
 /** What the person sees when Beeper turns something down. Never includes an address or an id. */
 export function refusal(e: unknown): string {
     if (e instanceof Blocked) return e.message;
@@ -33,9 +40,7 @@ export function refusal(e: unknown): string {
         if (e.errcode === "M_UNKNOWN_TOKEN") return "This browser is signed out.";
         return "Beeper answered with an error.";
     }
-    // Firefox can hold a request while it is offline, until it takes too long and is cut off.
-    const cutOff = e instanceof DOMException && ["AbortError", "TimeoutError"].includes(e.name);
-    if (cutOff || e instanceof sdk.ConnectionError) return "Can't reach Beeper.";
+    if (isCutOff(e)) return "Can't reach Beeper.";
     return "Something went wrong before it left this browser.";
 }
 
@@ -90,8 +95,9 @@ async function prepare(
     if (!data) return { kind: "rejected", reason: "The file is no longer here. Delete this and attach it again." };
     try {
         const limit = (await client.getMediaConfig(true))["m.upload.size"];
-        if (limit !== undefined && data.byteLength > limit)
+        if (limit !== undefined && data.byteLength > limit) {
             return { kind: "rejected", reason: `Beeper accepts files up to ${Math.floor(limit / 1_048_576)} MB.` };
+        }
         await prepareSmall(client, item, to, file);
         const pointer = await upload(client, data, media.mime, to);
         // The outbox saves this with the item, so another try doesn't upload it again.
@@ -99,8 +105,9 @@ async function prepare(
     } catch (e) {
         const reason = to.stop();
         if (reason) return { kind: "rejected", reason };
-        if (e instanceof sdk.MatrixError && e.isRateLimitError())
+        if (e instanceof sdk.MatrixError && e.isRateLimitError()) {
             return { kind: "later", ms: Math.max(1000, e.getRetryAfterMs() ?? 5000) };
+        }
         return { kind: "rejected", reason: `The file couldn't be uploaded. ${refusal(e)}` };
     }
     try {
@@ -122,7 +129,10 @@ export const UNSURE =
     "This chat holds encrypted messages, but Beeper doesn't say it is encrypted now. Reload and try again.";
 
 /** The type of event a queued message goes as, if it isn't an ordinary message. */
-const kindOf = (item: Queued) => (item.poll ? POLL : item.file?.kind === "sticker" ? STICKER : undefined);
+const kindOf = (item: Queued) => {
+    if (item.poll) return POLL;
+    return item.file?.kind === "sticker" ? STICKER : undefined;
+};
 
 /** Sends one queued message. The guard holds the request to this chat and transaction, and asks `stop` as it leaves. */
 export async function deliver(client: MatrixClient, guard: GuardState, item: Queued, io: Io): Promise<Outcome> {
@@ -147,18 +157,18 @@ export async function deliver(client: MatrixClient, guard: GuardState, item: Que
         left: false,
         stop,
     };
-    guard.sending.set(item.id, entry);
-    try {
+    const send = async () => {
         const earlier = pending(room, item.id);
         // Resending repeats the same encrypted event, so even its contents match the first try.
         if (earlier) await client.resendEvent(earlier, room);
         else await raw(client).sendEvent(item.chatId, kind ?? "m.room.message", contentOf(item, room), item.id);
+    };
+    try {
+        await allowing(guard.sending, item.id, entry, send);
         return { kind: "accepted" };
     } catch (e) {
         const stopped = entry.left ? undefined : stop();
         return stopped ? { kind: "rejected", reason: stopped } : outcomeOf(e, entry.left);
-    } finally {
-        guard.sending.delete(item.id);
     }
 }
 
@@ -228,7 +238,7 @@ function timerOf(room: Room): Json {
 
 /** What a queued message answers. In a thread it also points at the message before, for apps that don't know threads. */
 function relationOf({ thread, replyTo }: Queued): Json {
-    if (thread)
+    if (thread) {
         return {
             "m.relates_to": {
                 rel_type: "m.thread",
@@ -237,6 +247,7 @@ function relationOf({ thread, replyTo }: Queued): Json {
                 "m.in_reply_to": { event_id: thread.last },
             },
         };
+    }
     return replyTo ? { "m.relates_to": { "m.in_reply_to": { event_id: replyTo.id } } } : {};
 }
 
@@ -246,12 +257,11 @@ function contentOf(item: Queued, room: Room): Json {
     const mentions = mentioning(ids);
     if (item.poll) return { ...pollContent(item.text, item.poll.options, item.poll.most), ...mentions };
     const small = item.small && item.uploadedSmall && { ...item.small, pointer: item.uploadedSmall };
-    const words = item.file
-        ? { ...fileContent(item.file, item.text, item.uploaded ?? {}, small), ...formatted(item.rich) }
-        : item.spot
-          ? locationContent(item.text, item.spot)
-          : { msgtype: "m.text", body: item.text, ...formatted(item.rich) };
-    if (item.edits)
+    let words: Json = { msgtype: "m.text", body: item.text, ...formatted(item.rich) };
+    if (item.file) {
+        words = { ...fileContent(item.file, item.text, item.uploaded ?? {}, small), ...formatted(item.rich) };
+    } else if (item.spot) words = locationContent(item.text, item.spot);
+    if (item.edits) {
         return {
             ...words,
             // Shown by apps that don't know about edits.
@@ -261,6 +271,7 @@ function contentOf(item: Queued, room: Room): Json {
             "m.new_content": { ...words, ...mentions },
             "m.relates_to": { rel_type: "m.replace", event_id: item.edits },
         };
+    }
     return { ...words, ...mentions, ...relationOf(item), ...timerOf(room) };
 }
 
@@ -276,15 +287,14 @@ export async function react(
     const reason = stop();
     if (reason) throw new Blocked(reason);
     const id = `beepette-${crypto.randomUUID()}`;
-    guard.sending.set(id, { chatId, type: "m.reaction", left: false, stop });
+    const entry: Sending = { chatId, type: "m.reaction", left: false, stop };
     const content = { "m.relates_to": { rel_type: sdk.RelationType.Annotation as const, event_id: messageId, key } };
     try {
-        return (await client.sendEvent(chatId, sdk.EventType.Reaction, content, id)).event_id;
+        const send = () => client.sendEvent(chatId, sdk.EventType.Reaction, content, id);
+        return (await allowing(guard.sending, id, entry, send)).event_id;
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
-    } finally {
-        guard.sending.delete(id);
     }
 }
 
@@ -313,14 +323,13 @@ export async function signal(
     const reason = stop() ?? (encrypted === undefined ? UNSURE : undefined);
     if (reason) throw new Blocked(reason);
     const id = `beepette-${crypto.randomUUID()}`;
-    guard.sending.set(id, { chatId, type: encrypted ? "m.room.encrypted" : type, left: false, stop });
+    const entry: Sending = { chatId, type: encrypted ? "m.room.encrypted" : type, left: false, stop };
     try {
-        return (await raw(client).sendEvent(chatId, type, content, id)).event_id;
+        const send = () => raw(client).sendEvent(chatId, type, content, id);
+        return (await allowing(guard.sending, id, entry, send)).event_id;
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
-    } finally {
-        guard.sending.delete(id);
     }
 }
 
@@ -335,14 +344,11 @@ export async function redact(
     const reason = stop();
     if (reason) throw new Blocked(reason);
     const id = `beepette-${crypto.randomUUID()}`;
-    guard.removing.set(eventId, stop);
     try {
-        await client.redactEvent(chatId, eventId, id);
+        await allowing(guard.removing, eventId, stop, () => client.redactEvent(chatId, eventId, id));
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
-    } finally {
-        guard.removing.delete(eventId);
     }
 }
 
@@ -368,10 +374,11 @@ function muteSteps(client: MatrixClient, chatId: string, on: boolean): Step[] {
     const kind = sdk.PushRuleKind.RoomSpecific;
     const rule = async () => {
         if (on) await client.addPushRule("global", kind, chatId, { actions: [] });
-        else
+        else {
             await client.deletePushRule("global", kind, chatId).catch((e: unknown) => {
                 if (!(e instanceof sdk.MatrixError && e.httpStatus === 404)) throw e;
             });
+        }
     };
     const record = () => raw(client).setRoomAccountData(chatId, "com.beeper.mute", mute(on));
     return [rule, record];
@@ -382,12 +389,13 @@ type Step = () => Promise<unknown>;
 
 /** Runs the steps one after another. If a later one fails, the earlier ones stay, and the person has to know. */
 async function runAll(steps: Step[]): Promise<void> {
-    for (const [i, step] of steps.entries())
+    for (const [i, step] of steps.entries()) {
         try {
             await step();
         } catch (e) {
             throw i ? new Blocked(`Only a part of it was saved. ${refusal(e)}`) : e;
         }
+    }
 }
 
 /** Applies one change to one chat. Each part is written only if it was asked for. */
@@ -398,8 +406,9 @@ export async function organise(
     newest: NewestEvent | undefined,
 ): Promise<void> {
     const { archived, lowPriority, markedUnread, muted, pinned } = change;
-    if (muted === false && mutedByOverride(client, chatId))
+    if (muted === false && mutedByOverride(client, chatId)) {
         throw new Blocked("It is muted by a rule set in another app. Change it there.");
+    }
     const body: Record<string, unknown> = {};
     if (archived) body.done = newest?.order === undefined ? {} : { at_order: newest.order };
     if (markedUnread !== undefined) body.marked_unread = markedUnread;
@@ -408,8 +417,9 @@ export async function organise(
     if (Object.keys(body).length) steps.push(() => inboxState(client, chatId, body));
     if (archived === false) steps.push(() => raw(client).setRoomAccountData(chatId, "com.beeper.inbox.done", {}));
     if (muted !== undefined) steps.push(...muteSteps(client, chatId, muted));
-    if (pinned !== undefined)
+    if (pinned !== undefined) {
         steps.push(() => tag(client, chatId, "m.favourite", pinned && { order: nextPin(client) }));
+    }
     if (lowPriority !== undefined) steps.push(() => tag(client, chatId, "m.lowpriority", lowPriority && {}));
     await runAll(steps);
 }

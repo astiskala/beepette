@@ -348,12 +348,12 @@ test("project links use the build revision and open safely from the keyboard", a
         version: string;
         repository: { url: string };
     };
-    const repo = repository.url.replace(/^git\+|\.git$/g, "");
+    const repo = repository.url.replaceAll(/^git\+|\.git$/g, "");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://beepette.app/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });
     await dialog.locator("summary", { hasText: "Feedback" }).focus();
-    await expect(dialog).toContainText("Beepette " + version);
+    await expect(dialog).toContainText(`Beepette ${version}`);
     await expect(dialog).toContainText("It is not made or endorsed by Beeper");
     const check = async (name: string, path: string) => {
         const link = page.getByRole("link", { name, exact: true });
@@ -364,7 +364,7 @@ test("project links use the build revision and open safely from the keyboard", a
         await expect(link).toHaveAttribute("title", /new tab/);
     };
     await page.keyboard.press("Tab");
-    await check("Commit " + sha.slice(0, 8), "/commit/" + sha);
+    await check(`Commit ${sha.slice(0, 8)}`, `/commit/${sha}`);
     for (const [label, path] of [
         ["View source on GitHub", ""],
         ["Licence", "/blob/main/LICENSE"],

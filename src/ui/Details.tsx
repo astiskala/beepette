@@ -56,7 +56,7 @@ function closeSheet(): void {
 /** The details of a chat: beside it, or on top of it. On top, nothing underneath can be typed in or changed. */
 export function Details({ c }: { c: Conversation }) {
     const { beside } = useLayout();
-    if (beside)
+    if (beside) {
         return (
             <aside
                 aria-label="Details"
@@ -65,6 +65,7 @@ export function Details({ c }: { c: Conversation }) {
                 <Content c={c} onClose={close} />
             </aside>
         );
+    }
     return (
         <Modal
             label="Details"

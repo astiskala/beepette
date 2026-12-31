@@ -210,7 +210,8 @@ export function MessageRow(props: RowProps) {
 function bubbleOf({ body, mine, replyTo }: Message): string {
     if (body.kind === "sticker" && !replyTo && !body.caption) return "p-1!";
     const outlined = ["deleted", "locked", "unsupported", "call"].includes(body.kind);
-    const fill = outlined ? "border border-line" : mine ? "bg-tint" : "bg-bubble";
+    const color = mine ? "bg-tint" : "bg-bubble";
+    const fill = outlined ? "border border-line" : color;
     return body.kind === "image" || body.kind === "video" ? `${fill} p-1!` : fill;
 }
 

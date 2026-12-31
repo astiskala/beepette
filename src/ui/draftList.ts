@@ -32,7 +32,7 @@ useUi.subscribe((now, before) => {
 export const draftIds = (s: Written): string[] =>
     [...new Set([...Object.keys(s.drafts), ...Object.keys(s.attached)])]
         .filter((id) => hasDraft(s, id))
-        .sort((a, b) => (s.draftedAt[b] ?? 0) - (s.draftedAt[a] ?? 0));
+        .toSorted((a, b) => (s.draftedAt[b] ?? 0) - (s.draftedAt[a] ?? 0));
 
 /** Those of these drafts that belong to a conversation, in its chat or in its threads. */
 export const draftsOf = (c: Conversation, ids: string[]): string[] => ids.filter((id) => isOf(c, id));
@@ -97,8 +97,12 @@ export function discardDrafts(list: Conversation[], next?: string): void {
     const ids = [...new Set([...list.map((c) => c.id), ...drafted])];
     const without = <T>(all: Record<string, T>) => ids.reduce(omit, all);
     useUi.setState({
-        ...{ drafts: without(old.drafts), draftedAt: without(old.draftedAt), people: without(old.people) },
-        ...{ replies: without(old.replies), attached: without(old.attached), held: without(old.held) },
+        drafts: without(old.drafts),
+        draftedAt: without(old.draftedAt),
+        people: without(old.people),
+        replies: without(old.replies),
+        attached: without(old.attached),
+        held: without(old.held),
         landing: { id: next },
     });
     let undone = false;

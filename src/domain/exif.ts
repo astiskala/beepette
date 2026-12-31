@@ -5,6 +5,10 @@ type Bytes = Uint8Array<ArrayBuffer>;
 
 /** The EXIF tag of the entry that points to the list with the place. */
 const GPS = 0x8825;
+/** The tags of XMP, IPTC and Photoshop's records in a TIFF file, which can hold the place as text. */
+const TEXTS = [700, 33723, 34377];
+/** The TIFF tag of the entry that points to further lists, such as those of a raw photo's full picture. */
+const BELOW = 330;
 /** Bytes per value for each EXIF type, starting at type 1. */
 const SIZES = [1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
 
@@ -31,6 +35,35 @@ export function blankPlace(tiff: Bytes): boolean {
         if (found) tiff.fill(0);
     }
     return found;
+}
+
+/**
+ * Whether a TIFF file may say where it was made: it has a list with the place or a record that can hold it as text, or
+ * a part of it can't be followed.
+ */
+export function mayHoldPlace(tiff: Bytes): boolean {
+    try {
+        const { u16, u32 } = reader(tiff);
+        const lists = new Set([u32(4)]);
+        // A set also gives what is added to it on the way, and each list only once.
+        for (const list of lists) {
+            if (!list) continue;
+            const end = list + 2 + u16(list) * 12;
+            for (let entry = list + 2; entry < end; entry += 12) {
+                const tag = u16(entry);
+                if (tag === GPS || TEXTS.includes(tag)) return true;
+                if (tag !== BELOW) continue;
+                const count = u32(entry + 4);
+                const from = count > 1 ? u32(entry + 8) : entry + 8;
+                for (let i = 0; i < count; i++) lists.add(u32(from + i * 4));
+            }
+            lists.add(u32(end));
+        }
+        return false;
+    } catch (e) {
+        if (!(e instanceof RangeError)) throw e;
+        return true;
+    }
 }
 
 /** Overwrites one list of EXIF entries with zeros, along with the values they point to. */

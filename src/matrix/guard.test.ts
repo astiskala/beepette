@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { expect, it, vi } from "vitest";
-import { bridgeAddress, decide, guardedFetch, newGuard, settingOf } from "./guard.ts";
+import { allowing, bridgeAddress, decide, guardedFetch, newGuard, settingOf, type GuardState } from "./guard.ts";
 
 const off = newGuard();
 const ok = (method: string, path: string, state = off) => decide(method, `/_matrix/client/v3${path}`, state).allow;
@@ -14,8 +14,9 @@ it("allows reading, signing in and this browser's own keys", () => {
         ["POST", "/keys/upload"],
         ["POST", "/keys/query"],
         ["PUT", "/sendToDevice/m.room_key_request/1"],
-    ] as const)
+    ] as const) {
         expect([p, ok(m, p)]).toEqual([p, true]);
+    }
 });
 it("refuses everything that would change the account until changes are on", () => {
     for (const [m, p] of [
@@ -32,8 +33,9 @@ it("refuses everything that would change the account until changes are on", () =
         ["POST", "/logout/all"],
         ["DELETE", "/devices/x"],
         ["PUT", "/sendToDevice/m.room_key/1"],
-    ] as const)
+    ] as const) {
         expect([p, ok(m, p)]).toEqual([p, false]);
+    }
 });
 it("with changes on, allows only the listed ones", () => {
     const on = { ...newGuard(), changes: true };
@@ -61,8 +63,9 @@ it("with changes on, allows only the listed ones", () => {
         ["PUT", "/rooms/!a/state/m.room.name/", false],
         ["POST", "/rooms/!a/leave", false],
         ["POST", "/keys/device_signing/upload", false],
-    ] as const)
+    ] as const) {
         expect([m, p, ok(m, p, on)]).toEqual([m, p, allowed]);
+    }
 });
 it("lets a message leave only for the chat it was written for, and notes that it left", async () => {
     const state = { ...newGuard(), changes: true };
@@ -120,7 +123,7 @@ it.each(["request", "start", "accept", "key", "mac", "done", "cancel"])(
         expect(
             decide("PUT", path, active, JSON.stringify({ messages: { ...own, "@other:example.test": {} } })).allow,
         ).toBe(false);
-        expect(decide("PUT", path.replace(step + "/1", "ready/1"), active, body).allow).toBe(false);
+        expect(decide("PUT", path.replace(`${step}/1`, "ready/1"), active, body).allow).toBe(false);
     },
 );
 it("reports which emoji verification the server has this browser's word for, and only once it does", async () => {
@@ -235,9 +238,11 @@ it("changes a merged chat only in the way the person asked for, once changes are
         ["POST", "/rooms/!m%3Ax/leave"],
         ["POST", "/rooms/!m%3Ax/forget"],
     ] as const;
-    expect(requests.map(([m, p]) => ok(m, p, on))).toEqual([true, true, true, true]);
-    expect(requests.map(([m, p]) => ok(m, p, { ...on, changes: false }))).toEqual([false, false, false, false]);
-    expect(requests.map(([m, p]) => ok(m, p, { ...on, merging: new Set() }))).toEqual([false, false, false, false]);
+    const room = JSON.stringify({ preset: "private_chat", visibility: "private" });
+    const all = (state: GuardState) => requests.map(([m, p]) => decide(m, `/_matrix/client/v3${p}`, state, room).allow);
+    expect(all(on)).toEqual([true, true, true, true]);
+    expect(all({ ...on, changes: false })).toEqual([false, false, false, false]);
+    expect(all({ ...on, merging: new Set() })).toEqual([false, false, false, false]);
     for (const [m, p] of [
         ["PUT", "/rooms/!m%3Ax/state/m.space.child/!b%3Ax"],
         ["PUT", "/rooms/!a%3Ax/state/m.space.child/!a%3Ax"],
@@ -245,8 +250,9 @@ it("changes a merged chat only in the way the person asked for, once changes are
         ["POST", "/rooms/!a%3Ax/leave"],
         ["POST", "/rooms/!a%3Ax/forget"],
         ["POST", "/rooms/!m%3Ax/invite"],
-    ] as const)
+    ] as const) {
         expect([p, ok(m, p, on)]).toEqual([p, false]);
+    }
 });
 
 it("changes a chat's timer only while the person asks for it, and only that", () => {
@@ -288,6 +294,44 @@ it("tells others that the person is typing only in the chat it was asked for", (
     expect(ok("PUT", path, state)).toBe(false);
 });
 
+it("makes a room for a merged chat only if it is private and invites nobody", () => {
+    const state = { ...newGuard(), changes: true };
+    state.merging.add("create");
+    const make = (body: object) => decide("POST", "/_matrix/client/v3/createRoom", state, JSON.stringify(body)).allow;
+    const plain = { preset: "private_chat", visibility: "private", creation_content: {}, initial_state: [] };
+    expect(make(plain)).toBe(true);
+    expect(make({ ...plain, invite: ["@eve:x"] })).toBe(false);
+    expect(make({ ...plain, preset: "public_chat" })).toBe(false);
+    expect(make({ ...plain, visibility: "public" })).toBe(false);
+});
+it("never lets the same announced message leave twice", async () => {
+    const state = { ...newGuard(), changes: true };
+    state.sending.set("t1", { chatId: "!a:x", type: "m.room.message", left: false, stop: () => undefined });
+    const inner = vi.fn(() => Promise.resolve(new Response("{}")));
+    const send = () =>
+        guardedFetch(
+            "https://m.x",
+            state,
+            undefined,
+            inner,
+        )("https://m.x/_matrix/client/v3/rooms/!a:x/send/m.room.message/t1", { method: "PUT" });
+    await send();
+    expect([(await send()).status, inner.mock.calls.length]).toEqual([403, 1]);
+});
+it("withdraws a permission when its request is over, but not one given for the same thing since", async () => {
+    const now = new Map<string, number>();
+    let end: () => void = () => undefined;
+    const first = allowing(now, "a", 1, () => new Promise<void>((r) => (end = r)));
+    const second = allowing(now, "a", 2, async () => {
+        end();
+        await first;
+        expect(now.get("a")).toBe(2);
+        throw new Error("lost");
+    });
+    await expect(second).rejects.toThrow("lost");
+    expect(now.size).toBe(0);
+});
+
 it("starts a chat only with the person who was asked for, in a room that does nothing else", () => {
     const state = { ...newGuard(), changes: true };
     state.starting.set("@dana:x", () => undefined);
@@ -298,6 +342,10 @@ it("starts a chat only with the person who was asked for, in a room that does no
     expect(make({ ...plain, invite: ["@eve:x"] })).toBe(false);
     expect(make({ ...plain, invite: ["@dana:x", "@eve:x"] })).toBe(false);
     expect(make({ ...plain, creation_content: { type: "com.beeper.union" } })).toBe(false);
+    const locked = { type: "m.room.encryption", state_key: "", content: { algorithm: "m.megolm.v1.aes-sha2" } };
+    expect(make({ ...plain, initial_state: [locked] })).toBe(true);
+    expect(make({ ...plain, initial_state: [locked, { ...locked, type: "m.room.name" }] })).toBe(false);
+    expect(make({ ...plain, preset: "public_chat" })).toBe(false);
     expect(make({ preset: "private_chat" })).toBe(false);
     expect(make(plain, { ...state, changes: false })).toBe(false);
     state.starting.set("@dana:x", () => "They left.");
@@ -310,10 +358,12 @@ const asking = (method: string, path: string, state = off, body?: string, query 
     decide(method, path, state, body, query).allow;
 
 it("reads only what new chats need from a bridge", () => {
-    for (const path of ["capabilities", "logins", "contacts", "resolve_identifier/%2B15550100"])
+    for (const path of ["capabilities", "logins", "contacts", "resolve_identifier/%2B15550100"]) {
         expect([path, asking("GET", `${BRIDGE}/${path}`)]).toEqual([path, true]);
-    for (const path of ["login/flows", "whoami", "contacts/x", "resolve_identifier/", "logout/one", ""])
+    }
+    for (const path of ["login/flows", "whoami", "contacts/x", "resolve_identifier/", "logout/one", ""]) {
         expect([path, asking("GET", `${BRIDGE}/${path}`)]).toEqual([path, false]);
+    }
     expect(asking("GET", "/_matrix/client/unstable/com.beeper.bridge/whatsapp/other")).toBe(false);
 });
 it("lets a bridge be asked once, for exactly what was announced", () => {

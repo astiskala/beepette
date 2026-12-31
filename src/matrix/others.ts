@@ -39,9 +39,9 @@ export function withReaders(room: Room, messages: Message[], me: string): Messag
     let names: string[] = [];
     for (const e of room.getLiveTimeline().getEvents().toReversed()) {
         const fresh = room.getUsersReadUpTo(e).filter((id) => !known.has(id));
-        fresh.forEach((id) => known.add(id));
+        for (const id of fresh) known.add(id);
         const more = fresh.flatMap(nameOf);
-        if (more.length) names = [...names, ...more].sort((a, b) => a.localeCompare(b));
+        if (more.length) names = [...names, ...more].toSorted((a, b) => a.localeCompare(b));
         const id = e.getId();
         if (id && names.length) seen.set(id, names);
     }

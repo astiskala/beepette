@@ -1,6 +1,6 @@
 /** @file Downloads, unlocks, locks and uploads the files of messages, and writes the content that points to them. */
 
-import type { Check, GuardState } from "./guard.ts";
+import { allowing, type Check, type GuardState } from "./guard.ts";
 import { Attachment, EncryptedAttachment } from "@matrix-org/matrix-sdk-crypto-wasm";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient } from "matrix-js-sdk";
@@ -18,8 +18,9 @@ const SHOWN = /^(?:image\/(?:jpeg|png|gif|webp|avif|bmp)|(?:audio|video)\/[\w.+-
 
 /** Puts a failed download into words. The library's own name an address, which says nothing to a person. */
 function explain(e: unknown): Error {
-    if (!(e instanceof sdk.MatrixError))
+    if (!(e instanceof sdk.MatrixError)) {
         return new Error("Couldn't get this file. Check your connection, then try again.");
+    }
     return new Error(
         e.httpStatus === 404
             ? "Beeper no longer has this file."
@@ -111,13 +112,16 @@ export async function load(client: MatrixClient, content: Json, part: Part, with
     const small = part === "preview";
     const locked = small ? info.thumbnail_file : content.file;
     const mime = str(small ? obj(info.thumbnail_info).mimetype : info.mimetype)?.replace(/;.*/, "") ?? "";
-    const type = SHOWN.test(mime) ? mime : small ? "image/jpeg" : "application/octet-stream";
-    if (locked === undefined)
+    const otherwise = small ? "image/jpeg" : "application/octet-stream";
+    const type = SHOWN.test(mime) ? mime : otherwise;
+    if (locked === undefined) {
         return new Blob([await download(client, str(small ? info.thumbnail_url : content.url) ?? "", within)], {
             type,
         });
-    if (FLOE.includes(str(obj(locked).v) ?? ""))
+    }
+    if (FLOE.includes(str(obj(locked).v) ?? "")) {
         return new Blob([await loadFloe(client, obj(locked), within)], { type });
+    }
     const { url, ...keys } = obj(locked);
     if (!str(obj(keys.hashes).sha256)) throw new Error("This file has no integrity hash.");
     const data = new Uint8Array(await (await download(client, str(url) ?? "", within)).arrayBuffer());
@@ -154,19 +158,11 @@ export async function upload(
     { guard, encrypt, stop }: Upload,
 ): Promise<Json> {
     const put = async (body: BodyInit, type: string) => {
-        guard.uploading.set(body, stop);
-        try {
-            const r = await client.http.authedRequest<{ content_uri: string }>(
-                sdk.Method.Post,
-                "/upload",
-                undefined,
-                body,
-                { prefix: "/_matrix/media/v3", headers: { "Content-Type": type }, localTimeoutMs: LIMIT },
-            );
-            return r.content_uri;
-        } finally {
-            guard.uploading.delete(body);
-        }
+        const options = { prefix: "/_matrix/media/v3", headers: { "Content-Type": type }, localTimeoutMs: LIMIT };
+        const r = await allowing(guard.uploading, body, stop, () =>
+            client.http.authedRequest<{ content_uri: string }>(sdk.Method.Post, "/upload", undefined, body, options),
+        );
+        return r.content_uri;
     };
     if (!encrypt) return { url: await put(data, mime) };
     const locked = Attachment.encrypt(new Uint8Array(data));

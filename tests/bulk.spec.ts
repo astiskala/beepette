@@ -124,10 +124,11 @@ test("the menu of a picked chat is for all that are picked", async ({ page }) =>
     await expect(row(page, "kavya")).toHaveCount(0);
 });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`is readable while chats are picked, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await row(page, "studio").click({ modifiers: [mod(page)] });
         await row(page, "family").click();
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
+}

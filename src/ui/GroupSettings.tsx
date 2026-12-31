@@ -22,11 +22,12 @@ function Edit({ chat, rules, onDone }: { chat: Chat; rules: GroupRules; onDone: 
             className="mt-3 space-y-2 text-sm font-medium"
             onSubmit={(e) => {
                 e.preventDefault();
-                if (ready)
+                if (ready) {
                     run(async () => {
                         await source.editGroup(chat.id, change);
                         onDone();
                     });
+                }
             }}
         >
             {rules.name && (

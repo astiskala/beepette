@@ -3,7 +3,6 @@
  * about when that is allowed are in merging.ts.
  */
 
-import * as sdk from "matrix-js-sdk";
 import type { MatrixClient } from "matrix-js-sdk";
 import {
     isFamiliarMerge,
@@ -15,9 +14,9 @@ import {
     type Json,
     type StateRecord,
 } from "../beeper/formats.ts";
-import type { GuardState } from "./guard.ts";
+import { during, type GuardState } from "./guard.ts";
 import { raw } from "./rawClient.ts";
-import { Blocked } from "./writer.ts";
+import { Blocked, isCutOff } from "./writer.ts";
 
 const CHILD = "m.space.child";
 /** Beeper reads this many chats from one merged chat. */
@@ -35,16 +34,6 @@ const AUTOMATIC = [
 /** A state event to put in a new merged chat. */
 export type NewRecord = Omit<StateRecord, "sender">;
 
-/** Lets one step past the guard while it runs. */
-export async function during<T>(guard: GuardState, step: string, run: () => Promise<T>): Promise<T> {
-    guard.merging.add(step);
-    try {
-        return await run();
-    } finally {
-        guard.merging.delete(step);
-    }
-}
-
 /**
  * Reads a merged chat's records from the server, because another app may have changed it since the last sync. Throws if
  * its form is unfamiliar.
@@ -56,8 +45,9 @@ async function current(client: MatrixClient, id: string): Promise<StateRecord[]>
         sender: e.sender,
         content: obj(e.content),
     }));
-    if (!isFamiliarMerge(state, client.getSafeUserId()))
+    if (!isFamiliarMerge(state, client.getSafeUserId())) {
         throw new Blocked("This merged chat is in a form Beepette doesn't know, so it was left alone.");
+    }
     return state;
 }
 
@@ -72,7 +62,7 @@ const membersIn = (state: StateRecord[]): string[] =>
 const text = (v: Json): string =>
     JSON.stringify(v, (_key, x: unknown) =>
         x && typeof x === "object" && !Array.isArray(x)
-            ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+            ? Object.fromEntries(Object.entries(x).toSorted(([a], [b]) => (a < b ? -1 : 1)))
             : x,
     );
 
@@ -93,18 +83,19 @@ export function describe(client: MatrixClient, name: string, chatIds: string[], 
 /** Makes the room of a merged chat. If no answer comes it may exist all the same, so the error says that. */
 export async function create(client: MatrixClient, guard: GuardState, records: NewRecord[]): Promise<string> {
     try {
-        const { room_id } = await during(guard, "create", () => client.createRoom(newMerge(records)));
+        const { room_id } = await during(guard.merging, "create", () => client.createRoom(newMerge(records)));
         return room_id;
     } catch (e) {
-        if (e instanceof sdk.ConnectionError)
+        if (isCutOff(e)) {
             throw new Blocked("Beeper didn't answer, so it may have been made. Wait a moment before you try again.");
+        }
         throw e;
     }
 }
 
 /** Writes the record that links or unlinks a chat, and allows only that one request. */
 const putChild = (client: MatrixClient, guard: GuardState, id: string, chatId: string, content: Json) =>
-    during(guard, `child ${id} ${chatId}`, () => raw(client).sendStateEvent(id, CHILD, content, chatId));
+    during(guard.merging, `child ${id} ${chatId}`, () => raw(client).sendStateEvent(id, CHILD, content, chatId));
 
 /** Throws if no more chat fits, or none can be taken out. */
 function checkSize(members: string[], adding: boolean): void {
@@ -138,9 +129,9 @@ export async function setMember(
 /** Leaves the merged chat's own room, which ends it. Returns what is needed to make it again. */
 export async function end(client: MatrixClient, guard: GuardState, id: string): Promise<NewRecord[]> {
     const state = await current(client, id);
-    await during(guard, `leave ${id}`, () => client.leave(id));
+    await during(guard.merging, `leave ${id}`, () => client.leave(id));
     // Once left, the merged chat is gone. Forgetting only tidies up.
-    await during(guard, `forget ${id}`, () => client.forget(id)).catch(() => undefined);
+    await during(guard.merging, `forget ${id}`, () => client.forget(id)).catch(() => undefined);
     return state
         .filter((e) => !AUTOMATIC.includes(e.type) && !(e.type === CHILD && !("via" in e.content)))
         .map(({ type, key, content }) => ({ type, key, content }));

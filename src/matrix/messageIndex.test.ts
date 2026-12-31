@@ -68,6 +68,31 @@ describe("the saved search index", () => {
         await reopen();
         expect([await texts("old"), await texts("new")]).toEqual([["old"], ["new"]]);
     });
+    it("keeps the saved messages of a chat that starts afresh before they have loaded", async () => {
+        await desk.open();
+        desk.change({ ...noChange(), put: [entry("1", "old")], depth: { "!a:s": depth } });
+        await desk.close();
+        desk = new MessageIndex(await Records.join(vault.key));
+        const opening = desk.open();
+        desk.change({ ...noChange(), depth: { "!a:s": null } });
+        expect(await opening).toEqual({});
+        expect(await texts("old")).toEqual(["old"]);
+        expect(await reopen()).toEqual({});
+        expect(await texts("old")).toEqual(["old"]);
+    });
+    it("drops a chat that is left before the saved messages have loaded, on disk too", async () => {
+        await desk.open();
+        desk.change({ ...noChange(), put: [entry("1", "old")], depth: { "!a:s": depth } });
+        await desk.close();
+        desk = new MessageIndex(await Records.join(vault.key));
+        const opening = desk.open();
+        desk.change({ ...noChange(), forget: ["!a:s"] });
+        expect(await opening).toEqual({});
+        await reopen();
+        const records = await Records.join(vault.key);
+        expect(await records.get(`index ${partOf("!a:s")}`)).toEqual([]);
+        records.close();
+    });
     it("deletes a disappearing message from disk once its time is up", async () => {
         await desk.open();
         desk.change({ ...noChange(), put: [entry("1", "secret", { until: Date.now() + 40 }), entry("2", "plain")] });

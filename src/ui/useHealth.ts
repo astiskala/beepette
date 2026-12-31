@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { healthOf, type Check } from "../domain/health.ts";
-import type { Coverage, Status } from "../source/source.ts";
+import { isVerified, type Coverage, type Status } from "../source/source.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { useVerification } from "./session.ts";
 import { useIndexed } from "./useIndexed.ts";
@@ -58,10 +58,13 @@ export function useHealth(): Health {
         const { usage, quota } = space;
         return healthOf({
             connection: {
-                ...{ kind: status.kind, syncing: !!status.syncing, stuck: !!status.stuck },
-                ...{ ended: changes === "ended", online },
+                kind: status.kind,
+                syncing: !!status.syncing,
+                stuck: !!status.stuck,
+                ended: changes === "ended",
+                online,
             },
-            verified: changes === "on" ? true : changes === "unverified" ? false : undefined,
+            verified: isVerified(changes),
             backupLocked,
             storage: { failing: !!status.trouble, used: usage !== undefined && quota ? usage / quota : undefined },
             index,

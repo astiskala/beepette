@@ -81,10 +81,16 @@ function DoubleClick() {
 
 /** The parts of the settings, by their titles and in their order. The demo has nothing to lock. */
 const partsOf = (phone: boolean, signedIn: boolean): string[] => [
-    ...["Notifications", "Display", "Writing", "Chats", "Photos and GIFs", "Emoji and reactions"],
+    "Notifications",
+    "Display",
+    "Writing",
+    "Chats",
+    "Photos and GIFs",
+    "Emoji and reactions",
     ...(phone ? [] : ["Keyboard"]),
     ...(signedIn ? ["Passphrase lock"] : []),
-    ...["Troubleshooting", "Feedback"],
+    "Troubleshooting",
+    "Feedback",
 ];
 
 /** The dialog with the person's settings. Where there is room, a list beside them leads to each part. */

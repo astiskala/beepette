@@ -104,8 +104,9 @@ test("collects mentions and replies without marking anything as read, and follow
     const user = world.owner.getSafeUserId();
     const writes: string[] = [];
     const note = (r: Request) => {
-        if (/receipt|read_markers|inbox_state|marked_unread/.test(r.url()) && r.method() !== "GET")
+        if (/receipt|read_markers|inbox_state|marked_unread/.test(r.url()) && r.method() !== "GET") {
             writes.push(r.url());
+        }
     };
     const activity = page.getByRole("navigation").getByRole("button", { name: /^Activity/ });
     const items = page.getByRole("list", { name: "Activity" }).getByRole("listitem");

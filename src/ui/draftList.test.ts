@@ -12,8 +12,15 @@ const convo = (id: string) => ({ id, name: id.toUpperCase(), chats: [{ id }] }) 
 const file = (id: string) => ({ id, url: `blob:${id}` }) as Attached;
 const reply = { id: "$m", chatId: "a", body: { kind: "text", text: "" } } as Message;
 const nothing = {
-    ...{ drafts: {}, draftedAt: {}, people: {}, replies: {}, attached: {} },
-    ...{ routes: {}, held: {}, preferred: {}, toast: undefined },
+    drafts: {},
+    draftedAt: {},
+    people: {},
+    replies: {},
+    attached: {},
+    routes: {},
+    held: {},
+    preferred: {},
+    toast: undefined,
 };
 const type = (id: string, text: string, at: number) => {
     vi.setSystemTime(at);
@@ -65,8 +72,12 @@ describe("discarding drafts", () => {
         type("b", "Two", 1000);
         const edits = { a: { message: reply, text: "Edit", people: [] } };
         useUi.setState({
-            ...{ people: { a: [{ id: "@d", name: "Dana" }] }, replies: { a: reply }, held: { a: "x", b: "y" } },
-            ...{ routes: { a: "z" }, preferred: { a: "p" }, edits },
+            people: { a: [{ id: "@d", name: "Dana" }] },
+            replies: { a: reply },
+            held: { a: "x", b: "y" },
+            routes: { a: "z" },
+            preferred: { a: "p" },
+            edits,
         });
         discardDrafts([convo("a")], "b");
         expect(ui()).toMatchObject({ landing: { id: "b" }, routes: { a: "z" }, preferred: { a: "p" }, edits });

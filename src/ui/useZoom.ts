@@ -155,8 +155,9 @@ export function useZoom(stage: RefObject<HTMLElement | null>, onLeave: () => voi
         document.addEventListener("keydown", onKey, { signal });
         el.addEventListener("click", onClick, { signal });
         el.addEventListener("wheel", onWheel, { signal, passive: false });
-        for (const type of ["gesturestart", "gesturechange"])
+        for (const type of ["gesturestart", "gesturechange"]) {
             el.addEventListener(type, onPinch, { signal, passive: false });
+        }
         return () => off.abort();
     });
     return { zoom, drop, glides, ...controls };

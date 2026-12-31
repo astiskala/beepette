@@ -6,7 +6,7 @@
 import { Method, type MatrixClient } from "matrix-js-sdk";
 import { num, obj, str, type Json } from "../beeper/formats.ts";
 import type { GroupLimits, Reachable, Ways } from "../domain/newChats.ts";
-import type { BridgeCall, Check, GuardState } from "./guard.ts";
+import { during, type BridgeCall, type Check, type GuardState } from "./guard.ts";
 import { Blocked } from "./writer.ts";
 
 /** How long a bridge may take to read something, in milliseconds. */
@@ -55,16 +55,9 @@ async function ask({ client, guard, prefix, login, stop }: Desk, path: string, b
         body: body && JSON.stringify(body),
         stop,
     };
-    guard.bridging.add(call);
-    try {
-        return await client.http.authedRequest<Json>(Method.Post, path, query, body, {
-            ...APART,
-            prefix,
-            localTimeoutMs: ASKING,
-        });
-    } finally {
-        guard.bridging.delete(call);
-    }
+    return during(guard.bridging, call, () =>
+        client.http.authedRequest<Json>(Method.Post, path, query, body, { ...APART, prefix, localTimeoutMs: ASKING }),
+    );
 }
 
 /** What a network allows for new chats. */

@@ -28,8 +28,11 @@ const bridge = (login?: string, kind = "dm", name = "whatsapp") =>
         "bridge",
     );
 const withEve = (login?: string, name?: string) => [
-    ...[member(ME, "Me"), member(EVE, "Eve"), member(BOT, "bot")],
-    ...[bridge(login, "dm", name), text(EVE, "hello")],
+    member(ME, "Me"),
+    member(EVE, "Eve"),
+    member(BOT, "bot"),
+    bridge(login, "dm", name),
+    text(EVE, "hello"),
 ];
 const group = (login?: string) => [...people(), member(EVE, "Eve"), bridge(login, "group"), text(EVE, "hi all")];
 

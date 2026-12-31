@@ -27,8 +27,9 @@ test.afterEach(() => expect(problems).toEqual([]));
 test("shows how each part is doing, and leads to the outbox", async ({ page }) => {
     await open(page);
     await expect(health(page).getByRole("status")).toHaveText("Something needs your attention");
-    for (const name of ["Connection to Beeper", "Encryption", "Storage in this browser", "Search and Activity"])
+    for (const name of ["Connection to Beeper", "Encryption", "Storage in this browser", "Search and Activity"]) {
         await expect(condition(page, name)).toHaveAccessibleName("Working");
+    }
     await expect(condition(page, "Outbox")).toHaveAccessibleName("Needs attention");
     await expect(area(page, "Outbox")).toContainText("1 message not sent, 1 message may not be sent");
     await area(page, "Search and Activity").getByText("Details").click();

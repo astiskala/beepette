@@ -95,11 +95,11 @@ export function fitFile(file: Media, can: Capabilities, place: string): Fit {
     for (const kind of new Set(ways)) {
         const rule = can.files[kind];
         if (!rule || !accepts(rule, file.mime)) continue;
-        if (rule.maxBytes !== undefined && (file.bytes ?? 0) > rule.maxBytes)
+        if (rule.maxBytes !== undefined && (file.bytes ?? 0) > rule.maxBytes) {
             reason = `${place} accepts files up to ${size(rule.maxBytes)}.`;
-        else if (rule.maxSeconds !== undefined && (file.seconds ?? 0) > rule.maxSeconds)
+        } else if (rule.maxSeconds !== undefined && (file.seconds ?? 0) > rule.maxSeconds) {
             reason = `${place} accepts recordings up to ${Math.round(rule.maxSeconds)} seconds.`;
-        else return { ok: true, kind, rule };
+        } else return { ok: true, kind, rule };
     }
     return { ok: false, reason };
 }

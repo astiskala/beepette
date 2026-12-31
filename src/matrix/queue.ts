@@ -188,8 +188,8 @@ export const queuedMessage = (q: Queued, me: string): Message => ({
 /** What the chat list says about a message that is stuck. */
 export const stuckPreview = (q: Queued): string => {
     const text = bodyText(queuedMessage(q, "").body);
-    const what = q.edits ? "Edit not sent" : "Not sent";
-    return `${q.state === "failed" ? what : q.edits ? "Edit may not be sent" : "May not be sent"}: ${text}`;
+    const [failed, unsure] = q.edits ? ["Edit not sent", "Edit may not be sent"] : ["Not sent", "May not be sent"];
+    return `${q.state === "failed" ? failed : unsure}: ${text}`;
 };
 
 /** Adds what this browser still holds: new messages at the end, and edits on the messages they change. */

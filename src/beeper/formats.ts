@@ -49,8 +49,9 @@ export interface StateRecord {
 /** Whether a merged chat has the form Beeper makes. Anything else is only read, never changed. */
 export function isFamiliarMerge(state: StateRecord[], me: string): boolean {
     const create = state.find((e) => e.type === "m.room.create");
-    if (create?.sender !== me || roomKind(create.content) !== "merged" || create.content["com.beeper.union"] !== true)
+    if (create?.sender !== me || roomKind(create.content) !== "merged" || create.content["com.beeper.union"] !== true) {
         return false;
+    }
     return state.every(({ type, key, content }) => {
         if (type === "m.room.tombstone") return false;
         if (type === "m.room.member") return key === me || content.membership !== "join";
@@ -133,7 +134,7 @@ const networkIdFrom = (id: string): string => id.replace(/^gmessages-(?:sms|rcs)
 /** Reads `m.bridge` state, newest first. An empty record means the bridge has gone. */
 export function bridgeRecords(events: { at: number; content: Json }[]): BridgeRecord[] {
     return [...events]
-        .sort((a, b) => b.at - a.at)
+        .toSorted((a, b) => b.at - a.at)
         .flatMap(({ content }) => {
             const protocol = obj(content.protocol);
             const id = str(protocol.id);
@@ -175,8 +176,9 @@ export function hiddenByRule(rules: Json, places: string[], group: boolean): boo
 export function routeOf(records: BridgeRecord[]): Route {
     const [first] = records;
     if (!first || !records.every((r) => r.certain)) return { state: "unknown" };
-    if (new Set(records.map((r) => r.networkId)).size > 1)
-        return { state: "conflict", names: [...new Set(records.map((r) => r.name))].sort() };
+    if (new Set(records.map((r) => r.networkId)).size > 1) {
+        return { state: "conflict", names: [...new Set(records.map((r) => r.name))].toSorted() };
+    }
     const logins = new Set(records.flatMap((r) => r.login ?? []));
     if (logins.size > 1 || (logins.size && !first.login)) return { state: "conflict", names: [first.name] };
     return { state: "clear", accountId: first.networkId };
@@ -273,7 +275,7 @@ const KNOWN: [RegExp, string, string, number][] = [
 export function networkFrom(id: string, name: string): Network {
     const known = KNOWN.find(([re]) => re.test(id)) ?? KNOWN.find(([re]) => re.test(name));
     if (known) return { id, name: known[1], short: known[2], hue: known[3] };
-    const letters = Array.from(name.replace(/[^\p{L}\p{N}]/gu, ""));
+    const letters = Array.from(name.replaceAll(/[^\p{L}\p{N}]/gu, ""));
     return {
         id,
         name,

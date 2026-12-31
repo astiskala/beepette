@@ -61,12 +61,12 @@ export function useJump(c: Conversation, page: Page & Pick<Loaded, "loadOlder">)
             page.loadOlder();
         } else if (step === "pause") useUi.setState({ jump: { ...jump, paused: true } });
         else if (step === "empty") stop({ text: "There are no messages in this chat." });
-        else if (step === "failed")
+        else if (step === "failed") {
             stop({
                 text: `Couldn't load the messages back to ${dateName(day.from)}.`,
                 again: () => goToDay(c, day),
             });
-        else if (step !== "wait") {
+        } else if (step !== "wait") {
             const { message, fits } = step;
             const text = NOTES[fits]?.(dateName(day.from), dateName(message.at));
             openAt(c, { chatId: message.chatId, id: message.id });

@@ -23,9 +23,10 @@ export function ReadMore({
         setRebuilding(cleared);
         run(cleared ? () => searchCare.rebuild() : further);
     };
+    const label = cleared ? "Rebuild the index" : "Look further back";
     return (
         <button type="button" disabled={busy} onClick={press} className={className}>
-            {busy ? waiting : cleared ? "Rebuild the index" : "Look further back"}
+            {busy ? waiting : label}
         </button>
     );
 }

@@ -243,6 +243,11 @@ export class DemoSource implements Source {
         }
         const at = Math.max(Date.now(), this.now);
         const caption = text ? { caption: text, ...(rich ? { rich } : {}) } : {};
+        const bodyFor = (): Message["body"] => {
+            if (poll) return changes.asked(text, poll);
+            if (spot) return { kind: "location", text, at: spot };
+            return file ? { ...file.info, ...caption } : { kind: "text", ...words };
+        };
         const message: Message = {
             id: `local-${this.next++}`,
             chatId: id,
@@ -250,13 +255,7 @@ export class DemoSource implements Source {
             senderName: "You",
             mine: true,
             at,
-            body: poll
-                ? changes.asked(text, poll)
-                : spot
-                  ? { kind: "location", text, at: spot }
-                  : file
-                    ? { ...file.info, ...caption }
-                    : { kind: "text", ...words },
+            body: bodyFor(),
             delivery: "sending",
             ...changes.related(draft),
         };
@@ -400,7 +399,7 @@ export class DemoSource implements Source {
     private progress(sent: Message): void {
         const attempt = {};
         this.attempts.set(sent.id, attempt);
-        (["sent", "delivered"] as const).forEach((delivery, i) =>
+        for (const [i, delivery] of (["sent", "delivered"] as const).entries()) {
             setTimeout(
                 () => {
                     // It may have been changed, deleted or tried again since.
@@ -410,8 +409,8 @@ export class DemoSource implements Source {
                     this.goOn(sent.chatId);
                 },
                 500 + i * 900,
-            ),
-        );
+            );
+        }
     }
 
     /** Tries a message that failed once more. */

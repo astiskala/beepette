@@ -21,7 +21,7 @@ let loaded: Promise<Emoji[]> | undefined;
 /** Loads every emoji, in the usual order. That happens the first time someone looks for one. */
 const loadAll = () =>
     (loaded ??= import("emojibase-data/en/compact.json").then((m) =>
-        (m.default as Emoji[]).filter((e) => e.order !== undefined).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+        (m.default as Emoji[]).filter((e) => e.order !== undefined).toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0)),
     ));
 
 /**

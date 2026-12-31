@@ -206,7 +206,7 @@ export function history(id: string, names: string[], end: number, count: number)
         });
         at -= (r() < 0.6 ? r() * 4 : r() * 400) * MIN;
     }
-    return out.reverse();
+    return out.toReversed();
 }
 
 /** What someone set in Beeper's own apps. */

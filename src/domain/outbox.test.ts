@@ -5,13 +5,13 @@ const item = (id: string, chatId = "a") => ({ id, chatId, accountId: "wa", text:
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("outbox", () => {
-    let sent: string[],
-        saved: Queued[],
-        answers: Outcome[],
-        box: Outbox,
-        failSave: boolean,
-        unkept: Set<string>,
-        finished: string[];
+    let sent: string[];
+    let saved: Queued[];
+    let answers: Outcome[];
+    let box: Outbox;
+    let failSave: boolean;
+    let unkept: Set<string>;
+    let finished: string[];
     const states = (chat = "a") => box.in(chat).map((i) => `${i.id} ${i.state}`);
     const make = (onSave?: (items: Queued[]) => void) =>
         new Outbox({
@@ -132,6 +132,40 @@ describe("outbox", () => {
         box.confirm("1");
         await settle();
         expect([sent, states()]).toEqual([["a/1", "a/2"], []]);
+    });
+    describe("a message that may have been sent already", () => {
+        const doubtful = async () => {
+            answers = [{ kind: "unknown" }];
+            box.add(item("1"));
+            await settle();
+        };
+        it("is still in doubt when another try is turned down", async () => {
+            await doubtful();
+            answers = [{ kind: "rejected", reason: "No." }];
+            box.retry("1");
+            await settle();
+            expect(box.in("a")).toMatchObject([{ state: "unknown", problem: "No." }]);
+        });
+        it("is still in doubt when another try can't be saved", async () => {
+            await doubtful();
+            failSave = true;
+            box.retry("1");
+            await settle();
+            expect(box.in("a")).toMatchObject([
+                { state: "unknown", problem: expect.stringMatching(/couldn't save/) as string },
+            ]);
+        });
+        it("is still in doubt when the page closes before another try", async () => {
+            await doubtful();
+            box.setOnline(false);
+            box.retry("1");
+            await settle();
+            expect(saved).toMatchObject([{ state: "waiting" }]);
+            const left = saved;
+            box = make();
+            box.restore(left);
+            expect(states()).toEqual(["1 unknown"]);
+        });
     });
     it("waits while offline, then sends", async () => {
         box.setOnline(false);

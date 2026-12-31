@@ -19,7 +19,10 @@ const arrives = (m: MergedChat[]) => {
 };
 const chat = (id: string) =>
     ({
-        ...{ id, name: id, group: false, route: { state: "clear" } },
+        id,
+        name: id,
+        group: false,
+        route: { state: "clear" },
         ...(pinned ? { pinOrder: 1 } : {}),
         ...(id === "!plain:s" ? {} : { picture: `mxc://s/${id}` }),
     }) as unknown as Chat;

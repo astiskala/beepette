@@ -16,10 +16,12 @@ describe("reading a message's HTML", () => {
     });
     it("keeps only links that lead to a page or an address, and names people instead of linking them", () => {
         const link = (href: string) => richFrom(`<a href="${href}">x</a>`);
-        for (const bad of ["javascript:alert(1)", "data:text/html,x", "//evil.example", "http://", " java\nscript:x"])
+        for (const bad of ["javascript:alert(1)", "data:text/html,x", "//evil.example", "http://", " java\nscript:x"]) {
             expect(link(bad)).toEqual(["x"]);
-        for (const good of ["https://a.example/", "mailto:a@b.example"])
+        }
+        for (const good of ["https://a.example/", "mailto:a@b.example"]) {
             expect(link(good)).toEqual([{ tag: "a", href: good, children: ["x"] }]);
+        }
         expect(link("https://matrix.to/#/@a:b")).toEqual([{ tag: "mention", person: "@a:b", children: ["x"] }]);
         expect(link("https://matrix.to/#/%40a%3Ab?via=x")).toEqual([
             { tag: "mention", person: "@a:b", children: ["x"] },

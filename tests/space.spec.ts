@@ -21,7 +21,7 @@ for (const [width, height] of [
     [640, 400],
     [800, 500],
     [320, 568],
-] as const)
+] as const) {
     test(`many files leave the chat, its account and Send in view at ${width} by ${height}`, async ({ page }) => {
         await row(page, "studio").click();
         await page.setViewportSize({ width, height });
@@ -43,6 +43,7 @@ for (const [width, height] of [
         await last.click();
         await expect(tray(page).getByRole("listitem")).toHaveCount(11);
     });
+}
 
 test("a long file name keeps its number and type", async ({ page }) => {
     await row(page, "studio").click();
@@ -105,7 +106,7 @@ const markContrast = (page: Page, selector: string) =>
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`what is chosen can be seen, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await row(page, "studio").click();
@@ -119,6 +120,7 @@ for (const colorScheme of ["light", "dark"] as const)
             await expect(page.locator("[role=option][aria-selected=true]")).toHaveAttribute("id", active ?? "");
         }
     });
+}
 
 test("shows pinned names whole at the usual width, without pushing the chats below out of place", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });

@@ -111,7 +111,10 @@ function queueWith(...items: Pick<Queued, "id" | "state">[]) {
             sent.push(id);
             return new Promise((done) => answers.push(done));
         },
-        ...{ dropped: nothing, finished: nothing, changed: nothing, trouble: nothing },
+        dropped: nothing,
+        finished: nothing,
+        changed: nothing,
+        trouble: nothing,
     });
     const restored = items.map((i): Queued => ({ chatId: CHAT, accountId: "wa", text: i.id, at: 1, ...i }));
     box.restore(restored);

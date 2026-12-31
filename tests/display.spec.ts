@@ -143,9 +143,9 @@ const LOOKS = [
     { name: "small and compact", size: "Small", spacing: "Compact", contrast: "Same as device" },
     { name: "large, spacious and strong", size: "Extra large", spacing: "Spacious", contrast: "Higher" },
 ];
-for (const look of LOOKS)
-    for (const colorScheme of ["light", "dark"] as const)
-        for (const width of [320, 820, 1440])
+for (const look of LOOKS) {
+    for (const colorScheme of ["light", "dark"] as const) {
+        for (const width of [320, 820, 1440]) {
             test(`nothing overlaps or is cut off, ${look.name}, ${colorScheme}, ${width} wide`, async ({ page }) => {
                 await page.emulateMedia({ colorScheme });
                 await page.setViewportSize({ width, height: 740 });
@@ -167,3 +167,6 @@ for (const look of LOOKS)
                     (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations,
                 ).toEqual([]);
             });
+        }
+    }
+}

@@ -245,8 +245,9 @@ export class Vault extends Records {
     async setPassphrase(next: string | undefined, current?: string): Promise<void> {
         const saved = await this.use(savedKey);
         if (saved && "salt" in saved) await unwrap(saved, current ?? "");
-        if (next !== undefined && next.length < SHORTEST)
+        if (next !== undefined && next.length < SHORTEST) {
             throw new Error(`Use a passphrase of at least ${SHORTEST} characters.`);
+        }
         const key = next === undefined ? await wrapFreely(this.raw) : await wrapWith(this.raw, next);
         await this.use((db) => saveKey(db, key));
         this.locked = next !== undefined;

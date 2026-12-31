@@ -83,8 +83,12 @@ function useRemedies(): Partial<Record<Remedy, { label: string; run: () => void 
             label: "Open the outbox",
             run: () =>
                 set({
-                    ...{ dialog: undefined, view: "outbox", filter: {} },
-                    ...{ network: undefined, label: undefined, selected: undefined },
+                    dialog: undefined,
+                    view: "outbox",
+                    filter: {},
+                    network: undefined,
+                    label: undefined,
+                    selected: undefined,
                 }),
         },
     };

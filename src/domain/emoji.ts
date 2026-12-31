@@ -26,4 +26,4 @@ export function toned(emoji: string, tone: Tone, skins: string[] = []): string {
 }
 
 /** An emoji without the mark that asks for colour, to compare it. Two apps can send the same one with or without. */
-export const bare = (emoji: string): string => emoji.replace(/\uFE0F/g, "");
+export const bare = (emoji: string): string => emoji.replaceAll("\uFE0F", "");

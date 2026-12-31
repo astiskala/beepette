@@ -31,6 +31,10 @@ import type {
  */
 export type Changes = "on" | "starting" | "unverified" | "ended";
 
+/** Whether the account has verified this browser. Undefined while that isn't known. */
+export const isVerified = (changes: Changes): boolean | undefined =>
+    changes === "on" || (changes === "unverified" ? false : undefined);
+
 /** The settings of a chat that the person can change from the list. */
 export type Organise = Partial<Pick<Chat, "archived" | "lowPriority" | "markedUnread" | "muted">> & {
     pinned?: boolean;

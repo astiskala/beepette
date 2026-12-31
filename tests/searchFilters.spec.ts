@@ -97,7 +97,7 @@ test("narrows a merged chat to one of its networks", async ({ page }) => {
     const count = async (name: string) => {
         await network.selectOption(name);
         await expect(status).toContainText(/result/);
-        return parseInt((await status.textContent()) ?? "");
+        return parseInt((await status.textContent()) ?? "", 10);
     };
     // The network is enough by itself, and leaves out what came through the other one.
     const own = [await count("WhatsApp"), await count("Signal")];
@@ -127,8 +127,8 @@ test("works from the keyboard", async ({ page }) => {
     await expect(filters(page)).toHaveAccessibleName("Filters, 1 active");
 });
 
-for (const colorScheme of ["light", "dark"] as const)
-    for (const width of [1280, 390])
+for (const colorScheme of ["light", "dark"] as const) {
+    for (const width of [1280, 390]) {
         test(`the filters are readable, ${colorScheme}, ${width} px wide`, async ({ page }) => {
             await page.emulateMedia({ colorScheme });
             await page.setViewportSize({ width, height: 800 });
@@ -140,3 +140,5 @@ for (const colorScheme of ["light", "dark"] as const)
             expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
             expect(await dialog(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
         });
+    }
+}

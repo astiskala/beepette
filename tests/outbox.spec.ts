@@ -118,7 +118,7 @@ test("works from the keyboard", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 2 })).toContainText("Osei Dental");
 });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`is readable and fits a phone, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -137,3 +137,4 @@ for (const colorScheme of ["light", "dark"] as const)
         await page.getByRole("button", { name: "Back to chats" }).click();
         await expect(list(page)).toBeVisible();
     });
+}

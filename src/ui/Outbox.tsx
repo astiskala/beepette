@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type Reac
 import { bodyText } from "../domain/preview.ts";
 import { isBad, labelOf } from "../domain/standing.ts";
 import type { Source } from "../source/source.ts";
+import { arrowStep } from "./arrows.ts";
 import { openAt } from "./actions.ts";
 import { ConversationFace, Face, NetworkBadge } from "./bits.tsx";
 import { accountName, useInbox, useOutbox, useSource, type OutboxRow } from "./data.ts";
@@ -102,7 +103,7 @@ function useFocus(rows: OutboxRow[], box: RefObject<HTMLElement | null>, otherwi
         // Only the person moving away ends up here, not a button that is taken off the page.
         onBlur: () => (last.current = undefined),
         onKeyDown: (e: KeyboardEvent) => {
-            const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+            const step = arrowStep(e.key);
             const next = step && last.current && buttons()[last.current.index + step];
             if (!next) return;
             e.preventDefault();

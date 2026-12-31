@@ -22,20 +22,22 @@ export function monitor(): void {
         navigator.sendBeacon(path, kind);
     });
     window.addEventListener("error", (event) => {
-        if (event.filename.startsWith(location.origin + "/assets/")) fault("script");
+        if (event.filename.startsWith(`${location.origin}/assets/`)) fault("script");
     });
     window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
         if (
             event.reason instanceof DOMException &&
             ["AbortError", "NotAllowedError", "NotFoundError"].includes(event.reason.name)
-        )
+        ) {
             return;
+        }
         fault("rejection");
     });
     window.addEventListener("vite:preloadError", () => fault("import"));
     setTimeout(() => {
-        if (document.visibilityState === "visible" && !document.getElementById("root")?.childElementCount)
+        if (document.visibilityState === "visible" && !document.getElementById("root")?.childElementCount) {
             fault("startup");
+        }
     }, 30000);
 }
 

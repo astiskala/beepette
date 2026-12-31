@@ -31,8 +31,9 @@ async function bridge(request: Asked): Promise<{ status?: number; body: unknown 
     if (path === "logins") return { body: { login_ids: [`${name}-login`] } };
     if (path === "contacts") return { body: { contacts: [someone] } };
     if (path === "resolve_identifier/+15550105") return { body: someone };
-    if (path === "create_dm/5")
+    if (path === "create_dm/5") {
         return { body: { dm_room_mxid: await bridged(world, { name: "Priya", network: "Signal" }) } };
+    }
     if (path !== "create_group/group") return { status: 404, body: { errcode: "M_NOT_FOUND" } };
     if (next === "refuse") return { status: 403, body: { errcode: "M_FORBIDDEN", error: "No" } };
     const title = (request.body as { name: { name: string } }).name.name;
@@ -107,7 +108,10 @@ test("creates a group once, opens it, and says who was left out", async () => {
     await expect(page.getByText("Not added: Priya.")).toBeVisible();
     expect(asked).toEqual([
         {
-            ...{ method: "POST", bridge: "whatsapp", path: "create_group/group", login: "whatsapp-login" },
+            method: "POST",
+            bridge: "whatsapp",
+            path: "create_group/group",
+            login: "whatsapp-login",
             body: { participants: ["5"], name: { name: "Harbour trip" } },
         },
     ]);

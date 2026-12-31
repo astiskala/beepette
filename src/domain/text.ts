@@ -11,7 +11,7 @@ export function hueOf(text: string): number {
 export const firstLetter = (word: string): string => (Array.from(word)[0] ?? "").toLocaleUpperCase();
 
 /** Text for comparing words: without accents, and in lower case. */
-export const fold = (s: string): string => s.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+export const fold = (s: string): string => s.normalize("NFKD").replaceAll(/\p{M}/gu, "").toLocaleLowerCase();
 
 const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 

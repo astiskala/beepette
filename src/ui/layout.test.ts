@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { layoutFor, LIST } from "./layout.ts";
 
 it("always leaves the chat room for its name and account", () => {
-    for (const width of [768, 769, 800, 1023, 1024, 1025, 1280, 1440, 1920])
+    for (const width of [768, 769, 800, 1023, 1024, 1025, 1280, 1440, 1920]) {
         for (const wanted of [100, LIST.min, 312, LIST.max, 900]) {
             const l = layoutFor(width, wanted);
             expect(l.split).toBe(true);
@@ -12,6 +12,7 @@ it("always leaves the chat room for its name and account", () => {
             expect(width - 56 - l.list - (l.beside ? Math.max(288, l.thread) : 0)).toBeGreaterThanOrEqual(360);
             expect(l.thread).toBeLessThanOrEqual(400);
         }
+    }
 });
 
 it("shows one thing at a time below the width where two fit", () => {

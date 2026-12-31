@@ -48,7 +48,6 @@ export class SearchIndex {
     private readonly chats = new Map<string, Map<string, Kept>>();
     /** The newest edit by each person of a message that hasn't been read yet. */
     private readonly edits = new Map<string, Edit>();
-    private count = 0;
     /** Newest first. Made again when it is needed after a change. */
     private order: Kept[] | undefined;
     private gone: Set<string> | undefined = new Set();
@@ -63,8 +62,7 @@ export class SearchIndex {
         if (!chat) this.chats.set(e.chatId, (chat = new Map<string, Kept>()));
         const old = chat.get(e.id);
         if (old && same(old, e)) return false;
-        if (!old) this.count++;
-        chat.set(e.id, { ...e, folded: fold(e.text).replace(/\s+/g, " ") });
+        chat.set(e.id, { ...e, folded: fold(e.text).replaceAll(/\s+/g, " ") });
         this.order = undefined;
         return true;
     }
@@ -76,8 +74,9 @@ export class SearchIndex {
         this.edits.delete(key);
         const old = this.chats.get(e.chatId)?.get(e.id);
         const at = e.edit?.at ?? -Infinity;
-        if (waiting && waiting.at > at)
+        if (waiting && waiting.at > at) {
             return reworded(e, waiting.text, waiting.names, { id: waiting.edit, at: waiting.at });
+        }
         return old?.edit && old.edit.at > at ? reworded(e, old.text, old.names, old.edit) : e;
     }
 
@@ -104,8 +103,9 @@ export class SearchIndex {
     /** Taking back an edit removes its words. The ones before it return once the message is read again. */
     private takeBack(chatId: string, edit: string): boolean {
         let changed = false;
-        for (const [key, x] of this.edits)
+        for (const [key, x] of this.edits) {
             if (x.chatId === chatId && x.edit === edit) changed = this.edits.delete(key) || changed;
+        }
         const from = [...(this.chats.get(chatId)?.values() ?? [])].find((e) => e.edit?.id === edit);
         return from ? this.drop(chatId, from.id) : changed;
     }
@@ -116,8 +116,9 @@ export class SearchIndex {
      */
     remove(chatId: string, id: string): boolean {
         let changed = this.takeBack(chatId, id);
-        for (const [key, x] of this.edits)
+        for (const [key, x] of this.edits) {
             if (x.chatId === chatId && x.id === id) changed = this.edits.delete(key) || changed;
+        }
         return this.drop(chatId, id) || changed;
     }
 
@@ -131,18 +132,17 @@ export class SearchIndex {
         this.gone?.add(`${chatId}\n${id}`);
         const chat = this.chats.get(chatId);
         if (!chat?.delete(id)) return false;
-        this.count--;
         if (!chat.size) this.chats.delete(chatId);
         this.order = undefined;
         return true;
     }
 
-    /** Drops every message of a chat. Returns whether there were any. */
+    /** Drops every message of a chat, and the edits that wait there. Returns whether there were any. */
     forget(chatId: string): boolean {
-        for (const [key, x] of this.edits) if (x.chatId === chatId) this.edits.delete(key);
+        let changed = false;
+        for (const [key, x] of this.edits) if (x.chatId === chatId) changed = this.edits.delete(key) || changed;
         const chat = this.chats.get(chatId);
-        if (!chat) return false;
-        this.count -= chat.size;
+        if (!chat) return changed;
         this.chats.delete(chatId);
         this.order = undefined;
         return true;
@@ -169,9 +169,11 @@ export class SearchIndex {
     /** Drops messages whose time is up, and names their chats. */
     expire(now: number): string[] {
         const changed = new Set<string>();
-        for (const [chatId, chat] of [...this.chats])
-            for (const e of [...chat.values()])
+        for (const [chatId, chat] of this.chats) {
+            for (const e of chat.values()) {
                 if (e.until !== undefined && e.until <= now && this.remove(chatId, e.id)) changed.add(chatId);
+            }
+        }
         return [...changed];
     }
 
@@ -230,7 +232,9 @@ export class SearchIndex {
 
     /** Every message with the newest first. Sorted once, and again only after a change. */
     private newestFirst(): Kept[] {
-        return (this.order ??= [...this.chats.values()].flatMap((c) => [...c.values()]).sort((a, b) => b.at - a.at));
+        return (this.order ??= [...this.chats.values()]
+            .flatMap((c) => [...c.values()])
+            .toSorted((a, b) => b.at - a.at));
     }
 }
 
@@ -288,11 +292,13 @@ function foldWithPlaces(text: string): { folded: string; from: number[]; to: num
 function matches(text: string, query: string): [number, number][] {
     const { folded, from, to } = foldWithPlaces(text);
     const found: [number, number][] = [];
-    for (const w of termsOf(query))
-        for (let at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + w.length))
+    for (const w of termsOf(query)) {
+        for (let at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + w.length)) {
             found.push([from[at] ?? 0, to[at + w.length - 1] ?? text.length]);
+        }
+    }
     const joined: [number, number][] = [];
-    for (const [start, end] of found.sort((a, b) => a[0] - b[0])) {
+    for (const [start, end] of found.toSorted((a, b) => a[0] - b[0])) {
         const last = joined.at(-1);
         if (last && start <= last[1]) last[1] = Math.max(last[1], end);
         else joined.push([start, end]);
@@ -313,7 +319,7 @@ export interface Piece {
 
 /** The part of a message around the first match, on one line, with the matches marked. */
 export function snippet(text: string, query: string): Piece[] {
-    const line = text.replace(/\s+/g, " ").trim();
+    const line = text.replaceAll(/\s+/g, " ").trim();
     const found = matches(line, query);
     const first = found[0]?.[0] ?? 0;
     const cut = first > BEFORE * 2 ? first - BEFORE : 0;

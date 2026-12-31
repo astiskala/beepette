@@ -156,7 +156,7 @@ test("a name in a group leads to a chat with only that person", async ({ page })
     await expect(page.locator('[data-chat^="direct-"]')).toHaveCount(1);
 });
 
-for (const width of [360, 1280])
+for (const width of [360, 1280]) {
     test(`actions and avatars align with the bubble at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await row(page, "family").click();
@@ -179,3 +179,4 @@ for (const width of [360, 1280])
             expect(Math.abs(rect.y + rect.height - avatar.y - avatar.height)).toBeLessThan(1);
         }
     });
+}

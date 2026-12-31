@@ -7,12 +7,13 @@ import { ChatList } from "./ChatList.tsx";
 import { Conversation } from "./Conversation.tsx";
 import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { Details } from "./Details.tsx";
+import { useDraftsFollow } from "./draftMoves.ts";
 import { FirstLoad } from "./FirstLoad.tsx";
 import { MOD, useShortcuts } from "./keys.ts";
 import { fitsBeside, useLayout } from "./layout.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
-import { useUi } from "./state.ts";
+import { useUi, useParts } from "./state.ts";
 import { ThreadPanel } from "./ThreadPanel.tsx";
 import { backWithin, goBack, useBrowserHistory, useHasBefore } from "./trail.ts";
 import { useActivityFeed } from "./useActivity.ts";
@@ -41,7 +42,7 @@ function Shell() {
     const inbox = useInbox();
     const { first } = useSnapshot();
     const { pinned, rest } = useList();
-    const { selected, details, thread, set } = useUi();
+    const { selected, details, thread, set } = useParts("selected", "details", "thread", "set");
     const { split } = useLayout();
     useEffect(() => {
         // Left open the last time, they would cover the first chat that is opened.
@@ -52,6 +53,7 @@ function Shell() {
     useAlerts(inbox);
     useActivityFeed();
     useArchiveOnReply(inbox, order);
+    useDraftsFollow(inbox.all);
     useNoStrayDrop();
     const c = selected ? inbox.byId.get(selected) : undefined;
     useBackButton();
