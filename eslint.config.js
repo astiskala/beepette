@@ -59,7 +59,8 @@ const RESERVED = [
     {
         files: ["src/ui/health.ts"],
         selector: "MemberExpression[property.name='sendBeacon']",
-        message: "Only fault reports may leave outside the request guard, through src/ui/health.ts.",
+        message:
+            "Only fault reports and optional feature counts may leave outside the request guard, through src/ui/health.ts.",
     },
     {
         files: [

@@ -386,12 +386,14 @@ describe("leaving", () => {
         const session = await opened();
         await session.signIn("me", "invented");
         localStorage.setItem("beepette-ui", "{}");
+        localStorage.setItem("beepette-share-usage", "no");
         fake.changed?.();
         fake.signOut.mockResolvedValueOnce(told);
         await session.signOut();
         document.dispatchEvent(new Event("visibilitychange"));
         expect(await indexedDB.databases()).toEqual([]);
         expect(localStorage.getItem("beepette-ui")).toBeNull();
+        expect(localStorage.getItem("beepette-share-usage")).toBe("no");
         expect(sessionStorage.getItem("beepette-notice")).toContain(words);
         expect(reload).toHaveBeenCalledOnce();
     });

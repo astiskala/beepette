@@ -314,3 +314,37 @@ export function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
 /** Reads these parts of the page's state in a component. Any other part, such as a draft, changes without drawing it. */
 export const useParts = <K extends keyof UiState>(...parts: K[]): Pick<UiState, K> =>
     useUi(useShallow((s) => pick(s, parts)));
+
+/** Stored separately so an unrelated settings change in another tab can't undo an opt-out. */
+const USAGE_KEY = "beepette-share-usage";
+
+/**
+ * On until the person turns it off, unless their browser asks sites not to share data. Off when the choice can't be read.
+ */
+function sharingEnabled(): boolean {
+    try {
+        const choice = localStorage.getItem(USAGE_KEY);
+        if (choice) return choice === "yes";
+        return !("globalPrivacyControl" in navigator && navigator.globalPrivacyControl);
+    } catch {
+        return false;
+    }
+}
+
+/** The browser's choice, including changes and clearing storage in another tab. */
+export const useSharing = create<boolean>(() => sharingEnabled());
+if (typeof window !== "undefined") {
+    window.addEventListener("storage", (event) => {
+        if (!event.key || event.key === USAGE_KEY) useSharing.setState(sharingEnabled());
+    });
+}
+
+/** Applies the choice immediately, even when the browser can't remember it. */
+export function shareUsage(on: boolean): void {
+    useSharing.setState(on);
+    try {
+        localStorage.setItem(USAGE_KEY, on ? "yes" : "no");
+    } catch {
+        // This tab still honours the choice.
+    }
+}

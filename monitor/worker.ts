@@ -1,6 +1,5 @@
 /**
- * @file The Worker behind the fault reports of beepette.app. It takes reports, checks the site every few minutes, and
- * sends alerts. The rules are in events.ts.
+ * @file Checks beepette.app and alerts on faults. Optional feature counts go to a separate object without alerts.
  */
 
 import { DurableObject } from "cloudflare:workers";
@@ -15,12 +14,15 @@ import {
     record,
     releaseOf,
     take,
+    usage,
+    type Count,
     type Counters,
     type Report,
 } from "./events.ts";
 
 /** What Cloudflare gives this Worker, as its configuration names it. */
 interface Bindings {
+    USAGE: DurableObjectNamespace<Usage>;
     INCIDENTS: DurableObjectNamespace<Incidents>;
     LIMIT: RateLimit;
 }
@@ -105,7 +107,47 @@ export class Incidents extends DurableObject<Bindings> {
     }
 }
 
-/** The one object that holds the counters. */
+/** Milliseconds in a UTC day. */
+const DAY = 86400000;
+
+/** Only daily sums survive a request. Read them in Cloudflare Data Studio. */
+export class Usage extends DurableObject<Bindings> {
+    /** Creates the table first, so that the alarm can rely on it as well. */
+    constructor(ctx: DurableObjectState, env: Bindings) {
+        super(ctx, env);
+        ctx.storage.sql.exec(
+            "CREATE TABLE IF NOT EXISTS usage (day INTEGER, feature TEXT, uses INTEGER, reach INTEGER, PRIMARY KEY(day,feature))",
+        );
+    }
+
+    /** Adds all counters together, scheduling expiry even if nobody reports again. */
+    async add(rows: Count[]): Promise<void> {
+        const store = this.ctx.storage;
+        const day = Math.floor(Date.now() / DAY);
+        if ((await store.getAlarm()) === null) await store.setAlarm((day + 1) * DAY);
+        store.transactionSync(() => {
+            for (const [key, uses, first] of rows) {
+                store.sql.exec(
+                    "INSERT INTO usage VALUES (?, ?, ?, ?) ON CONFLICT(day,feature) DO UPDATE SET uses=uses+excluded.uses, reach=reach+excluded.reach",
+                    day,
+                    key,
+                    uses,
+                    first,
+                );
+            }
+        });
+    }
+
+    /** Retains today and the previous 89 UTC days. */
+    override async alarm(): Promise<void> {
+        const store = this.ctx.storage;
+        const day = Math.floor(Date.now() / DAY);
+        store.sql.exec("DELETE FROM usage WHERE day <= ?", day - 90);
+        if (store.sql.exec("SELECT 1 FROM usage LIMIT 1").toArray().length) await store.setAlarm((day + 1) * DAY);
+    }
+}
+
+/** The object that holds fault counters. */
 function counter(env: Bindings) {
     return env.INCIDENTS.getByName("production");
 }
@@ -154,6 +196,12 @@ export default {
         if (request.method !== "POST") return new Response(null, { status: 405 });
         const limit = await env.LIMIT.limit({ key: limitKey(request) });
         if (!limit.success) return new Response(null, { status: 429 });
+        if (request.url === `${origin}/_reports/usage`) {
+            const rows = await usage(request).catch(() => []);
+            if (!rows.length) return new Response(null, { status: 400 });
+            await env.USAGE.getByName("production").add(rows);
+            return new Response(null, { status: 204 });
+        }
         const events = await parse(request).catch(() => []);
         if (!events.length) return new Response(null, { status: 400 });
         for (const event of events) console.info(event);

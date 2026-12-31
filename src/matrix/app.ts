@@ -375,7 +375,7 @@ export class MatrixSession implements Session {
         await this.connection.verifyWithEmoji(compare, signal);
     }
 
-    /** Signs out and erases everything that was stored in this browser. */
+    /** Signs out and erases what was stored in this browser, except the choice to share feature counts. */
     async signOut(): Promise<void> {
         const { connection, vault } = this;
         const over = this.now.kind === "ended";

@@ -1,5 +1,5 @@
 /**
- * @file The rules of the fault monitor for beepette.app: what a report may say, how reports are counted, and when they
+ * @file The rules for feature counts and faults on beepette.app: what a report may say, how reports are counted, and when they
  * cause an alert. Nothing here depends on Cloudflare.
  */
 
@@ -9,6 +9,8 @@ export interface Report {
     release: string;
     browser: string;
     os: string;
+    connection?: string;
+    policy?: string;
 }
 
 /** How often one kind of fault was reported from one build. */
@@ -45,7 +47,7 @@ const obj = (value: unknown): Json | undefined =>
     typeof value === "object" && value !== null ? (value as Json) : undefined;
 
 /**
- * The faults that the app reports. With `directives` this is the entire vocabulary that can leave the request handler.
+ * The faults that the app reports. Policy reports have their own categories below.
  * Never copy a URL, error or sample.
  */
 const app = new Set([
@@ -104,22 +106,57 @@ function destination(value: unknown): string | null {
     }
 }
 
+/** A policy report must name a document served here. */
+function ownDocument(value: unknown): boolean {
+    try {
+        return typeof value === "string" && new URL(value).origin === origin;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Reduces a browser's report of something blocked to the rule and the kind of place. Null if it isn't about this site.
  */
-function csp(value: unknown): string | null {
+function csp(value: unknown): Pick<Report, "kind" | "connection" | "policy"> | null {
     const item = obj(value);
     const body = obj(item?.["csp-report"] ?? (item?.type === "csp-violation" ? item.body : null));
     if (!body || body.disposition === "report") return null;
-    const doc = body.documentURL ?? body["document-uri"] ?? item?.url;
-    try {
-        if (typeof doc !== "string" || new URL(doc).origin !== origin) return null;
-    } catch {
-        return null;
-    }
+    if (!ownDocument(body.documentURL ?? body["document-uri"] ?? item?.url)) return null;
     const directive = body.effectiveDirective ?? body["effective-directive"];
-    const target = destination(body.blockedURL ?? body["blocked-uri"]);
-    return typeof directive === "string" && directives.has(directive) && target ? `${directive}/${target}` : null;
+    const blocked = body.blockedURL ?? body["blocked-uri"];
+    const target = destination(blocked);
+    if (typeof directive !== "string" || !directives.has(directive) || !target) return null;
+    const kind = `${directive}/${target}`;
+    if (kind !== "connect-src/homeserver" || typeof blocked !== "string") return { kind };
+    return {
+        kind,
+        connection: connection(new URL(blocked)),
+        policy: policyOf(body.originalPolicy ?? body["original-policy"]),
+    };
+}
+
+/** Does the reported policy explicitly list the expected homeserver? */
+function policyOf(policy: unknown): string {
+    const sources =
+        typeof policy === "string"
+            ? policy
+                  .split(";")
+                  .map((rule) => rule.trim().split(/\s+/))
+                  .find((rule) => rule[0] === "connect-src")
+            : undefined;
+    if (!sources) return "unknown";
+    return sources.includes("https://matrix.beeper.com") ? "listed" : "unlisted";
+}
+
+/** Cross-origin reports often give just the origin. Never infer a route from that. */
+function connection(url: URL): string {
+    if (url.origin !== "https://matrix.beeper.com") return "unexpected-origin";
+    if (url.pathname === "/") return "origin-only";
+    if (/^\/_matrix\/client\/[^/]+\/sync$/.test(url.pathname)) return "sync";
+    if (/^\/_matrix\/(?:media|client\/[^/]+\/media)\//.test(url.pathname)) return "media";
+    if (url.pathname.startsWith("/_matrix/client/")) return "client";
+    return "other";
 }
 
 /** The browser with its main version, and the system, from what the browser says about itself. */
@@ -132,11 +169,13 @@ function platform(ua: string): Pick<Report, "browser" | "os"> {
 
 /**
  * What a request counts towards when requests are limited: its address and its kind. A burst of policy reports must
- * leave room for faults of the app from the same address.
+ * leave room for faults of the app from the same address, and so must feature counts.
  */
 export function limitKey(request: Request): string {
     const path = new URL(request.url).pathname;
-    const group = /^\/_reports\/app\/[a-f0-9]{8}$/.test(path) ? "app" : "csp";
+    let group = "csp";
+    if (path === "/_reports/usage") group = "usage";
+    else if (/^\/_reports\/app\/[a-f0-9]{8}$/.test(path)) group = "app";
     return `${group}:${request.headers.get("cf-connecting-ip") ?? "unknown"}`;
 }
 
@@ -157,25 +196,24 @@ export async function parse(request: Request): Promise<Report[]> {
     ) {
         return [];
     }
-    if (!request.body || Number(request.headers.get("content-length")) > 16384) return [];
-    let data = "";
-    const decoder = new TextDecoder();
-    let bytes = 0;
-    for await (const chunk of request.body as ReadableStream<Uint8Array>) {
-        bytes += chunk.byteLength;
-        if (bytes > 16384) return [];
-        data += decoder.decode(chunk, { stream: true });
-    }
-    data += decoder.decode();
-    let keys: string[];
-    if (internal) keys = app.has(data) ? [data] : [];
+    const data = await readBody(request, 16384);
+    if (!data) return [];
+    const info = platform(request.headers.get("user-agent") ?? "");
+    let keys: Pick<Report, "kind" | "connection" | "policy">[];
+    if (internal) keys = app.has(data) ? [{ kind: data }] : [];
     else {
         const value: unknown = JSON.parse(data);
         const items: unknown[] = Array.isArray(value) ? value.slice(0, 8) : [value];
-        keys = [...new Set(items.map(csp).filter((key) => key !== null))];
+        keys = [
+            ...new Map(
+                items
+                    .map(csp)
+                    .filter((key) => key !== null)
+                    .map((k) => [k.kind, k]),
+            ).values(),
+        ];
     }
-    const info = platform(request.headers.get("user-agent") ?? "");
-    return keys.map((kind) => ({ kind, release, ...info }));
+    return keys.map((key) => ({ ...key, release, ...info }));
 }
 
 /** In milliseconds. */
@@ -222,7 +260,7 @@ export function record(state: Counters, event: Report, now: number): void {
     const entry = state.groups[group] ?? { recent: [], last: null, total: 0, detail: "" };
     state.groups[group] = entry;
     entry.total++;
-    entry.detail = [kind, release, browser, os].filter(Boolean).join(" | ");
+    entry.detail = [kind, release, browser, os, event.connection, event.policy].filter(Boolean).join(" | ");
     entry.recent = entry.recent.filter((t) => t > now - 10 * minute).slice(-4);
     entry.recent.push(now);
     // Browser extensions add styles to any page. The policy has already blocked them, so the daily summary will do.
@@ -303,4 +341,75 @@ export function probe(state: Counters, healthy: boolean, now: number): void {
  */
 export function fresh(state: Counters | undefined, now: number): boolean {
     return state?.checked !== undefined && now - state.checked < 15 * minute && !state.down;
+}
+
+/** The entire vocabulary accepted by the usage counter. */
+const features = new Set([
+    "active",
+    "search",
+    "result",
+    "palette",
+    "settings",
+    "newChat",
+    "activity",
+    "outbox",
+    "archive",
+    "thread",
+    "date",
+    "forward",
+    "merge",
+    "reactions",
+    "photo",
+    "details",
+    "theme",
+    "density",
+]);
+
+/** A feature, its uses and whether this was the tab's first use today. */
+export type Count = [string, number, number];
+
+/** Reject the whole batch on any unknown key or out-of-range value. */
+export async function usage(request: Request): Promise<Count[]> {
+    if (
+        request.headers.get("origin") !== origin ||
+        request.headers.get("content-type")?.split(";")[0] !== "text/plain"
+    ) {
+        return [];
+    }
+    const raw = await readBody(request, 1024);
+    if (!raw) return [];
+    const batch = obj(JSON.parse(raw));
+    if (!batch) return [];
+    const rows: Count[] = [];
+    for (const [key, pair] of Object.entries(batch)) {
+        if (!features.has(key) || !Array.isArray(pair) || pair.length !== 2) return [];
+        const [uses, first] = pair as unknown[];
+        if (
+            typeof uses !== "number" ||
+            !Number.isInteger(uses) ||
+            uses < 1 ||
+            uses > 255 ||
+            (first !== 0 && first !== 1)
+        ) {
+            return [];
+        }
+        if (key === "active" && (uses !== 1 || first !== 1)) return [];
+        rows.push([key, uses, first]);
+    }
+    return rows;
+}
+
+/** Bounds the actual bytes even for a request without a length header. */
+async function readBody(request: Request, limit: number): Promise<string | undefined> {
+    if (!request.body || Number(request.headers.get("content-length")) > limit) return undefined;
+    let data = "";
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    for await (const chunk of request.body as ReadableStream<Uint8Array>) {
+        bytes += chunk.byteLength;
+        if (bytes > limit) return undefined;
+        data += decoder.decode(chunk, { stream: true });
+    }
+    data += decoder.decode();
+    return data;
 }
