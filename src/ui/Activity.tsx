@@ -16,6 +16,7 @@ import { dayName, exact, listTime } from "./format.ts";
 import { MessageKind } from "./SearchHit.tsx";
 import { useUi, useParts } from "./state.ts";
 import { ReadMore } from "./ReadMore.tsx";
+import { useCurrentMessage } from "./useTarget.ts";
 import { useTask } from "./useTask.ts";
 
 /** The parts, with what each says when it is empty. */
@@ -108,7 +109,7 @@ const Words = ({ e, sender }: { e: Entry; sender: boolean }) => (
 
 /** One message, and what it has to do with the person. */
 function ActivityRow({ item: { entry: e, mention, reply, fresh }, c }: { item: Happening; c: Conversation }) {
-    const active = useUi((s) => s.selected === c.id);
+    const active = useCurrentMessage(c, e.chatId, () => e.id);
     const one = mention ? "Mentioned you" : "Replied to you";
     const why = mention && reply ? "Mentioned and replied to you" : one;
     const Icon = mention ? AtSign : Reply;

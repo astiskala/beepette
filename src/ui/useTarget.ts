@@ -3,10 +3,19 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Message } from "../domain/types.ts";
-import { useUi } from "./state.ts";
+import { useUi, type Target } from "./state.ts";
 
 /** Names a message together with its chat, since a merged chat shows messages from several. */
 export const rowId = (m: { chatId: string; id: string }) => `${m.chatId}/${m.id}`;
+
+/** Restoring a scroll position doesn't pick a message, even if it uses one as an anchor. */
+const marked = (target: Target | undefined) => (target?.top === undefined && !target?.end ? target : undefined);
+
+/** Only the message the timeline marks is current in a list. Resolve queued edits only for the open chat. */
+export function useCurrentMessage(c: Conversation | undefined, chatId: string, messageId: () => string): boolean {
+    const target = useUi((s) => (c && s.selected === c.id ? marked(s.target) : undefined));
+    return target?.chatId === chatId && target.id === messageId();
+}
 
 /** Stops looking for a message, and says why. */
 const giveUp = (text: string) => useUi.getState().set({ target: undefined, toast: { text } });
@@ -61,6 +70,5 @@ export function useTarget(
         else if (target.top !== undefined) useUi.setState({ target: undefined });
         else giveUp("That message is no longer in this chat.");
     }, [target, index, loading, failed, hasOlder, loadOlder, box, leaveEnd, goToEnd]);
-    const back = target?.top !== undefined;
-    return { id: back ? undefined : id, index, searching: !!target && !target.end && index < 0 };
+    return { id: marked(target) ? id : undefined, index, searching: !!target && !target.end && index < 0 };
 }

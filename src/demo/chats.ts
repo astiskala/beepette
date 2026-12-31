@@ -182,6 +182,7 @@ export function invent(add: Add, now: number): void {
         74,
         [
             [ME, "You and Greta should talk", 90],
+            ["Kavya Rao", answering("kavya-0", "You and Greta should talk", "I'll ring her today"), 85],
             ["Kavya Rao", answering("kavya-0", "You and Greta should talk", "Thanks. We're speaking on Wednesday"), 74],
         ],
         { capabilities: {} },
