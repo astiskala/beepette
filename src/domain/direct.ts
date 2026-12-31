@@ -1,5 +1,6 @@
 /** @file Finds people across the chats of one account, to write to them directly or add them to a group. */
 
+import { byName, hasName } from "./newChats.ts";
 import type { Chat, Participant } from "./types.ts";
 
 /** The account a chat goes through. Undefined when that isn't certain. */
@@ -32,3 +33,24 @@ export const personIn = (group: Chat | undefined, id: string): Participant | und
     group?.group && accountOf(group) !== undefined
         ? group.participants.find((p) => p.id === id && p.role === "person")
         : undefined;
+
+/** People without a direct chat, once per account. Keep the group that identifies each person to the bridge. */
+export function newContacts(chats: Chat[]): { from: Chat; person: Participant }[] {
+    const seen = new Set<string>();
+    const contacts: { from: Chat; person: Participant }[] = [];
+    // Count existing chats even when hidden, so starting a chat can't reveal one.
+    for (const group of [false, true]) {
+        for (const from of chats) {
+            const account = accountOf(from);
+            if (from.group !== group || account === undefined || (group && from.aside)) continue;
+            for (const person of from.participants) {
+                if (person.role !== "person" || !hasName(person)) continue;
+                const key = JSON.stringify([account, person.id]);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                if (group) contacts.push({ from, person });
+            }
+        }
+    }
+    return contacts.sort((a, b) => byName(a.person, b.person));
+}

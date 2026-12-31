@@ -97,7 +97,7 @@ export interface UiState {
     /** Lists all threads there, and not only those the person has something to do with. */
     everyThread: boolean;
     details: boolean;
-    dialog: "palette" | "help" | "settings" | "search" | "date" | "verify" | undefined;
+    dialog: "new" | "palette" | "help" | "settings" | "search" | "date" | "verify" | undefined;
     /** The part of the settings to open them at. */
     settingsAt: "troubleshooting" | undefined;
     /** What the message search opens with. */

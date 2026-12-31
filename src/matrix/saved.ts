@@ -1,6 +1,6 @@
 /** @file What is kept between visits, and the source that shows it until there is a connection. */
 
-import type { MessagePage, SearchCare, Snapshot, Source } from "../source/source.ts";
+import type { MessagePage, SearchCare, Snapshot, Source, Starter } from "../source/source.ts";
 import type { Newest } from "../beeper/formats.ts";
 import { EXPIRED } from "../domain/preview.ts";
 
@@ -160,6 +160,11 @@ export class StartingSource implements Source {
     /** Starts a chat with someone, once there is a connection. */
     startChat(...args: Parameters<Source["startChat"]>): Promise<string> {
         return this.live?.startChat(...args) ?? STILL_CONNECTING();
+    }
+
+    /** The accounts where new chats can be started. None before there is a connection. */
+    starters(): Promise<Starter[]> {
+        return this.live?.starters() ?? Promise.resolve([]);
     }
 
     /** Says that the person is typing. Before there is a connection, nobody is told. */

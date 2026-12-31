@@ -2,40 +2,11 @@ import { Menu } from "@base-ui/react/menu";
 import { MessageCircle, MessageCirclePlus, UserMinus } from "lucide-react";
 import type { ReactNode } from "react";
 import { directWith, personIn } from "../domain/direct.ts";
-import type { Chat } from "../domain/types.ts";
-import type { Conversation } from "../domain/inbox.ts";
-import type { Source } from "../source/source.ts";
 import { Face } from "./bits.tsx";
-import { open } from "./actions.ts";
+import { openDirect, startDirect } from "./actions.ts";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { useUi } from "./state.ts";
-import { say, withReason } from "./notice.ts";
 import { MenuPanel } from "./Panel.tsx";
-
-/** Shows a chat, or the merged chat it is part of. */
-function show(source: Source, all: Conversation[], chatId: string): void {
-    const c = all.find((x) => x.chats.some((chat) => chat.id === chatId));
-    if (c) open(source, c);
-    // One that was just made is drawn a moment later.
-    else useUi.getState().set({ selected: chatId, thread: undefined });
-}
-
-/** Opens a chat with someone from a group, unless the person has gone elsewhere meanwhile. */
-async function start(source: Source, all: Conversation[], from: Chat, personId: string, name: string) {
-    const { selected } = useUi.getState();
-    say(`Starting a chat with ${name}`);
-    try {
-        const id = await source.startChat(from.id, personId);
-        // The person may have gone on to something else meanwhile.
-        if (useUi.getState().selected !== selected) say(`The chat with ${name} is ready.`);
-        else {
-            show(source, all, id);
-            useUi.setState({ toast: undefined });
-        }
-    } catch (e) {
-        say(withReason(`Couldn't start a chat with ${name}.`, e));
-    }
-}
 
 /** A name or a face in a group that leads to the chat with only that person. Elsewhere it is only drawn. */
 export function PersonMenu({
@@ -78,13 +49,13 @@ export function PersonMenu({
                     </span>
                 </div>
                 {old ? (
-                    <Menu.Item className="pick menu-item" onClick={() => show(source, all, old.id)}>
+                    <Menu.Item className="pick menu-item" onClick={() => openDirect(source, all, old.id)}>
                         <MessageCircle size={15} /> Open your chat
                     </Menu.Item>
                 ) : (
                     <Menu.Item
                         className="pick menu-item"
-                        onClick={() => void start(source, all, from, personId, person.name)}
+                        onClick={() => void startDirect(source, all, from, personId, person.name)}
                     >
                         <MessageCirclePlus size={15} className="shrink-0" />
                         <span>

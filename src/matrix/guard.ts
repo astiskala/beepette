@@ -31,6 +31,15 @@ export interface Sending {
 /** Gives the reason something may not leave, if there is one. */
 export type Check = () => string | undefined;
 
+/** One request to a bridge, exactly as it will leave, so that nothing about it can change on the way. */
+export interface BridgeCall {
+    path: string;
+    query: string;
+    body: string | undefined;
+    /** Why it may no longer go, asked at the last moment. */
+    stop: Check;
+}
+
 /** What may be sent right now. Whoever wants to make a change says so here first. */
 export interface GuardState {
     /** True only while the person is verifying this browser. */
@@ -53,6 +62,8 @@ export interface GuardState {
     typing: Map<string, Check>;
     /** The people the person is starting a chat with now, with a last check for each. */
     starting: Map<string, Check>;
+    /** The requests to a bridge that the person is making now. Each may leave once. */
+    bridging: Set<BridgeCall>;
     /** Steps of the merge or split the person asked for, named by `mergeStep`. Leaving a failed new chat is one too. */
     merging: Set<string>;
     /** Aborted when this page is done with the account. Cuts off what is under way, and nothing follows. */
@@ -69,6 +80,7 @@ export const newGuard = (): GuardState => ({
     setting: new Map(),
     typing: new Map(),
     starting: new Map(),
+    bridging: new Set(),
     merging: new Set(),
     ended: new AbortController(),
 });
@@ -160,9 +172,40 @@ const CHANGES: [string, RegExp][] = [
     ["PUT", /^\/room_keys\/keys$/],
 ];
 
-/** Decides whether one request may leave, by its method, its path and what is allowed now. */
-export function decide(method: string, path: string, state: GuardState, body?: unknown): Decision {
+/** Where Beeper passes requests on to its bridges. */
+const BRIDGES = "/_matrix/client/unstable/com.beeper.bridge/";
+/** A request to a bridge. Captures what it asks for. */
+const BRIDGE = /^[a-z0-9][a-z0-9_-]*\/_matrix\/provision\/v3\/(.+)$/;
+/** What may be read from a bridge. Its address holds more, such as signing in to a network. */
+const BRIDGE_READS = /^(?:capabilities|logins|contacts|resolve_identifier\/[^/]+)$/;
+/** What a bridge may be asked to do. Searching changes nothing, but tells the network what was typed. */
+const BRIDGE_CALLS = /^(?:search_users|create_dm\/[^/]+|create_group\/group)$/;
+
+/** The address of a bridge, or nothing if its name could lead elsewhere. */
+export function bridgeAddress(name: string): string | undefined {
+    const address = `${name}/_matrix/provision/v3`;
+    return BRIDGE.test(`${address}/x`) ? BRIDGES + address : undefined;
+}
+
+/** Decides about a request to a bridge. One that does something is used up here, so a repeat can't do it twice. */
+function toBridge(m: string, path: string, state: GuardState, body: unknown, query: string): Decision {
+    const what = BRIDGE.exec(path.slice(BRIDGES.length))?.[1] ?? "";
+    if (m === "GET" && BRIDGE_READS.test(what)) return { allow: true };
+    const call = [...state.bridging].find((c) => c.path === path && c.query === query && c.body === body);
+    if (m !== "POST" || !BRIDGE_CALLS.test(what) || !state.changes || !call || call.stop() !== undefined)
+        return refuse(m, "ask a bridge");
+    state.bridging.delete(call);
+    return { allow: true };
+}
+
+/** Decides whether one request may leave, by its method, its address, its body and what is allowed now. */
+export function decide(method: string, path: string, state: GuardState, body?: unknown, query = ""): Decision {
     const m = method.toUpperCase();
+    return path.startsWith(BRIDGES) ? toBridge(m, path, state, body, query) : toServer(m, path, state, body);
+}
+
+/** Decides about a request to the Matrix server itself. */
+function toServer(m: string, path: string, state: GuardState, body: unknown): Decision {
     const rest = CLIENT.exec(path)?.[1]?.replace(/\/$/, "");
     if (m === "GET" && path.startsWith("/_matrix/client/")) return { allow: true };
     if (m === "POST" && path === UPLOAD) return uploads(body, state) ? { allow: true } : refuse(m, "upload a file");
@@ -284,7 +327,7 @@ export function guardedFetch(
         const method = init?.method ?? (input instanceof Request ? input.method : "GET");
         const verdict: Decision =
             url.origin === origin
-                ? decide(method, url.pathname, state, init?.body)
+                ? decide(method, url.pathname, state, init?.body, url.search)
                 : { allow: false, reason: "a different server" };
         if (!verdict.allow) {
             onRefused(verdict.reason);

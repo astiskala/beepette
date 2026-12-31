@@ -7,7 +7,7 @@ import type { Chat } from "../domain/types.ts";
 import { moved } from "../domain/pins.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { isUnread } from "../domain/inbox.ts";
-import type { Organise, Source } from "../source/source.ts";
+import { Unseen, type Organise, type Source } from "../source/source.ts";
 import { fitsBeside } from "./layout.ts";
 import { useUi, type OpenThread, type Target } from "./state.ts";
 import { say, withReason } from "./notice.ts";
@@ -154,3 +154,33 @@ export function neighbour(order: Conversation[], id: string): string | undefined
     const i = order.findIndex((c) => c.id === id);
     return i < 0 ? undefined : (order[i + 1] ?? order[i - 1])?.id;
 }
+
+/** Shows a chat, or the merged chat it is part of. */
+export function openDirect(source: Source, all: Conversation[], chatId: string): void {
+    const c = all.find((x) => x.chats.some((chat) => chat.id === chatId));
+    if (c) open(source, c);
+    // One that was just made is drawn a moment later.
+    else useUi.getState().set({ selected: chatId, thread: undefined });
+}
+
+/** Opens the chat that `start` finds or makes, unless the person has gone elsewhere meanwhile. */
+export async function startWith(source: Source, all: Conversation[], name: string, start: () => Promise<string>) {
+    const { selected } = useUi.getState();
+    say(`Starting a chat with ${name}`);
+    try {
+        const id = await start();
+        // The person may have gone on to something else meanwhile.
+        if (useUi.getState().selected !== selected) say(`The chat with ${name} is ready.`);
+        else {
+            openDirect(source, all, id);
+            useUi.setState({ toast: undefined });
+        }
+    } catch (e) {
+        // One that was made, but isn't here yet, hasn't failed.
+        say(e instanceof Unseen ? e.message : withReason(`Couldn't start a chat with ${name}.`, e));
+    }
+}
+
+/** Opens a chat with someone from a group. */
+export const startDirect = (source: Source, all: Conversation[], from: Chat, personId: string, name: string) =>
+    startWith(source, all, name, () => source.startChat(from.id, personId));

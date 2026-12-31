@@ -10,6 +10,7 @@ import { writers, type Add } from "./adding.ts";
 import { invent } from "./chats.ts";
 import { olderChats } from "./older.ts";
 import { DemoSearch } from "./search.ts";
+import { startersIn } from "./starting.ts";
 import { pretend } from "./states.ts";
 import { DemoOutbox } from "./unsent.ts";
 
@@ -163,12 +164,20 @@ export class DemoSource implements Source {
         if (!from || !person) return Promise.reject(new Error("They aren't in this chat any more."));
         const old = directWith(this.snap.chats, from, personId);
         if (old) return Promise.resolve(old.id);
-        const id = `direct-${this.next++}`;
-        this.all.set(id, []);
-        this.snap = { ...this.snap, chats: [changes.direct(id, from, person), ...this.snap.chats] };
-        this.emit();
-        return Promise.resolve(id);
+        return Promise.resolve(this.add((n) => changes.direct(`direct-${n}`, from, person)));
     }
+
+    /** Adds a new chat, made with a number that no other has, and returns its id. */
+    private readonly add = (make: (n: number) => Chat): string => {
+        const chat = make(this.next++);
+        this.all.set(chat.id, []);
+        this.snap = { ...this.snap, chats: [chat, ...this.snap.chats] };
+        this.emit();
+        return chat.id;
+    };
+
+    /** The invented accounts where new chats can be started. */
+    readonly starters = () => Promise.resolve(startersIn({ chats: () => this.snap.chats, add: this.add }));
 
     /** Merges chats into one, and returns the id of that. */
     merge(name: string, chatIds: string[]): Promise<string> {
@@ -297,12 +306,7 @@ export class DemoSource implements Source {
     react(id: string, messageId: string, key: string, on: boolean): Promise<void> {
         const m = this.find(id, messageId);
         if (!m) return Promise.resolve();
-        const list = m.reactions ?? [];
-        const old = list.find((r) => r.key === key) ?? { key, label: key, count: 0, mine: false };
-        const by = [...(old.by?.filter((name) => name !== "You") ?? []), ...(on ? ["You"] : [])];
-        const next = { ...old, count: old.count + Number(on) - Number(old.mine), mine: on, by };
-        const others = list.filter((r) => r.key !== key);
-        this.put({ ...m, reactions: next.count ? [...others, next] : others });
+        this.put(changes.reacted(m, key, on));
         this.emit();
         return Promise.resolve();
     }

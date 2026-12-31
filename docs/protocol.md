@@ -132,33 +132,68 @@ Naming single hosts there would break files for accounts in other regions, and t
 | Change a group                         | `m.room.name`, `m.room.topic` or `m.room.member` state, offered with `state` and `member_actions`                                                                                                                | Published: [mautrix-go][go-portal]               | No                          |
 | Delete a chat                          | `com.beeper.delete_chat`, offered with `delete_chat`, and with `from_message_request` for a request not yet accepted. In a group, the bridge leaves first. Bridges ignore a plain leave unless configured for it | Published: [`handleMatrixDeleteChat`][go-portal] | No                          |
 
-A chat isn't started when the person has two accounts on the network, because the bridge would pick one by itself.
+A chat isn't started this way when the person has two accounts on the network, because the bridge would pick one by itself.
+
+### New chats and groups
+
+Bridges have an API for this below `/_matrix/provision/v3`. Beepette asks for it at `/_matrix/client/unstable/com.beeper.bridge/{bridge}/_matrix/provision/v3`, where `{bridge}` is the chat's `com.beeper.bridge_name`.
+
+| Part                                                                                                          | Source                                                                                                               | Checked |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------- |
+| The address in front of the API                                                                               | Community: [samtal][samtal]. That `com.beeper.bridge_name` is the name to use there was observed                     | Yes     |
+| `capabilities`, and `contacts` and `create_group` with the login in `login_id`                                | Published: [mautrix-go][go-provisioning]                                                                             | Yes     |
+| `logins`, `resolve_identifier`, `search_users`, `create_dm`, with the login in `login_id`                     | Published: [mautrix-go][go-provisioning]                                                                             | No      |
+| `group_creation.group` in `capabilities`: whether a name or people are allowed or required, and their lengths | Published: [mautrix-go][go-network]. Names are [measured in bytes][go-create], and the people don't include yourself | Yes     |
+| `mxid` and `failed_participants` in the answer of `create_group`                                              | Published: [mautrix-go][go-create]                                                                                   | No      |
+
+- Nothing is offered unless the bridge answers `capabilities` at that address. Members of groups can still be written to as above.
+- The login is always named, because the bridge would pick one by itself. It is the `fi.mau.receiver` of the account's chats. If none names one, it is the only one that `logins` lists.
+- A group whose answer is lost isn't asked for again, as it may exist. Some networks return the group there is already with the same people.
+
+What the bridges declare. Beepette reads it from the bridge each time, so this table is not in the code. Google Chat, Bluesky and Zulip declare none of it.
+
+| Network                                      | Finds people by                               | Groups                                        |
+| -------------------------------------------- | --------------------------------------------- | --------------------------------------------- |
+| [WhatsApp][wa-caps]                          | Contacts, phone number                        | 1 or more people, name optional               |
+| [Signal][si-caps]                            | Contacts, phone number, username              | Name required                                 |
+| [Telegram][tg-caps]                          | Contacts, phone number, username, name search | 1 to 200 people, name required                |
+| [Google Messages][gm-caps]                   | Contacts, any phone number                    | 2 or more people. RCS can ask for a name      |
+| [Messenger][meta-caps], [Instagram][ig-caps] | Name search                                   | 2 to 250 people, no name                      |
+| [Slack][slack-caps]                          | Name search                                   | Group messages of 2 to 8 people. Not channels |
+| [X][x-caps]                                  | Username                                      | None                                          |
+| [LinkedIn][li-caps]                          | Name search                                   | 2 or more people, name required               |
+| [LINE][line-caps]                            | Contacts, name search                         | 1 to 100 people, name optional                |
+| [GroupMe][groupme-caps]                      | Contacts                                      | Name required                                 |
+| Discord (observed)                           | Contacts, name search                         | 1 or more people, name optional               |
+| WeChat (observed)                            | Contacts, phone number, username              | 2 or more people, no name                     |
 
 ## Permitted requests
 
 `src/matrix/guard.ts` is the authority on what may leave the browser. Anything not listed here is refused. Paths are below `/_matrix/client/v3`, or another version the library uses, unless shown in full.
 
-| Request                                                                                     | Allowed                                                                                            |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `GET` below `/_matrix/client`                                                               | Always. Only media downloads may follow redirects                                                  |
-| `POST /login`, `/logout`, `/keys/upload`, `/keys/query`, `/keys/claim`, `/user/{me}/filter` | Always                                                                                             |
-| `PUT /sendToDevice/{type}/{id}`                                                             | Always, for the encryption library's own four types                                                |
-| `PUT /sendToDevice/m.key.verification.{step}/{id}`                                          | Only to the person's own devices, while they compare emojis. See below                             |
-| `POST /keys/signatures/upload`                                                              | Only while verifying                                                                               |
-| `PUT /_matrix/client/unstable/com.beeper.inbox/user/{me}/rooms/{chat}/inbox_state`          | Once verified                                                                                      |
-| `PUT` account data of a chat: `com.beeper.inbox.done`, `com.beeper.mute`                    | Once verified                                                                                      |
-| `PUT` account data: `com.beeper.favourites_order`                                           | Once verified                                                                                      |
-| `PUT`, `DELETE /pushrules/global/room/{chat}`                                               | Once verified                                                                                      |
-| `PUT`, `DELETE` room tags `m.favourite`, `m.lowpriority`                                    | Once verified                                                                                      |
-| `PUT /room_keys/keys`                                                                       | Once verified. Adds keys to the existing backup, so that other devices can read what was sent here |
-| `PUT /rooms/{chat}/send/{type}/{id}`                                                        | Only the announced chat, type and transaction id                                                   |
-| `POST /_matrix/media/v3/upload`                                                             | Only the file of a message being sent                                                              |
-| `PUT /rooms/{chat}/redact/{event}/{id}`                                                     | Only what the person is deleting                                                                   |
-| `PUT /rooms/{chat}/typing/{me}`                                                             | Only while the person writes there. Never to someone whose request isn't accepted                  |
-| `PUT /rooms/{chat}/state/{type}` for the timer, name, topic, or one member                  | Only the setting the person is changing                                                            |
-| `POST /createRoom`                                                                          | Only while merging, or starting a chat with the one person invited                                 |
-| `PUT /rooms/{merged chat}/state/m.space.child/{chat}`                                       | Only the link being changed                                                                        |
-| `POST /rooms/{room}/leave`, `/forget`                                                       | Only a merged chat being split, or a new room that didn't become a chat                            |
+| Request                                                                                                            | Allowed                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `GET` below `/_matrix/client`                                                                                      | Always, except to a bridge. Only media downloads may follow redirects                              |
+| `GET` from a [bridge](#new-chats-and-groups): `capabilities`, `logins`, `contacts`, `resolve_identifier/{address}` | Always                                                                                             |
+| `POST` to a bridge: `search_users`, `create_dm/{person}`, `create_group/group`                                     | Only the exact request the person is making, once                                                  |
+| `POST /login`, `/logout`, `/keys/upload`, `/keys/query`, `/keys/claim`, `/user/{me}/filter`                        | Always                                                                                             |
+| `PUT /sendToDevice/{type}/{id}`                                                                                    | Always, for the encryption library's own four types                                                |
+| `PUT /sendToDevice/m.key.verification.{step}/{id}`                                                                 | Only to the person's own devices, while they compare emojis. See below                             |
+| `POST /keys/signatures/upload`                                                                                     | Only while verifying                                                                               |
+| `PUT /_matrix/client/unstable/com.beeper.inbox/user/{me}/rooms/{chat}/inbox_state`                                 | Once verified                                                                                      |
+| `PUT` account data of a chat: `com.beeper.inbox.done`, `com.beeper.mute`                                           | Once verified                                                                                      |
+| `PUT` account data: `com.beeper.favourites_order`                                                                  | Once verified                                                                                      |
+| `PUT`, `DELETE /pushrules/global/room/{chat}`                                                                      | Once verified                                                                                      |
+| `PUT`, `DELETE` room tags `m.favourite`, `m.lowpriority`                                                           | Once verified                                                                                      |
+| `PUT /room_keys/keys`                                                                                              | Once verified. Adds keys to the existing backup, so that other devices can read what was sent here |
+| `PUT /rooms/{chat}/send/{type}/{id}`                                                                               | Only the announced chat, type and transaction id                                                   |
+| `POST /_matrix/media/v3/upload`                                                                                    | Only the file of a message being sent                                                              |
+| `PUT /rooms/{chat}/redact/{event}/{id}`                                                                            | Only what the person is deleting                                                                   |
+| `PUT /rooms/{chat}/typing/{me}`                                                                                    | Only while the person writes there. Never to someone whose request isn't accepted                  |
+| `PUT /rooms/{chat}/state/{type}` for the timer, name, topic, or one member                                         | Only the setting the person is changing                                                            |
+| `POST /createRoom`                                                                                                 | Only while merging, or starting a chat with the one person invited                                 |
+| `PUT /rooms/{merged chat}/state/m.space.child/{chat}`                                                              | Only the link being changed                                                                        |
+| `POST /rooms/{room}/leave`, `/forget`                                                                              | Only a merged chat being split, or a new room that didn't become a chat                            |
 
 [Comparing emojis][mx-sas] sends the steps `request`, `start`, `accept`, `key`, `mac`, `done` and `cancel`. `ready` isn't among them, because Beepette only verifies when asked to here, and never answers a request from another device.
 
@@ -188,17 +223,26 @@ Beyond the rows marked "No":
 [booplet]: https://github.com/jonmast/booplet/blob/eeaf8dac18/docs/research/02-beeper-protocol.md
 [fern]: https://github.com/fernandomema/beeper-client/blob/4eb8b3af3c/core/src/actions.rs
 [gm]: https://github.com/mautrix/gmessages/blob/9c9295b99c3d9335878292286f6d8a11db81f003/pkg/connector/chatinfo.go
+[gm-caps]: https://github.com/mautrix/gmessages/blob/9c9295b99c3d9335878292286f6d8a11db81f003/pkg/connector/capabilities.go
 [go-account]: https://github.com/mautrix/go/blob/2c867a290cd2/event/accountdata.go
 [go-beeper]: https://github.com/mautrix/go/blob/2c867a290cd2/event/beeper.go
 [go-caps]: https://github.com/mautrix/go/blob/2c867a290cd2/event/capabilities.d.ts
+[go-create]: https://github.com/mautrix/go/blob/355b87e813fe9f407415985b6a44cc498dcc1f8e/bridgev2/provisionutil/creategroup.go
 [go-events]: https://github.com/mautrix/go/blob/2c867a290cd2/event/events.go
 [go-invite]: https://github.com/mautrix/go/blob/2c867a290cd2/bridgev2/matrixinvite.go
 [go-message]: https://github.com/mautrix/go/blob/2c867a290cd2/event/message.go
+[go-network]: https://github.com/mautrix/go/blob/355b87e813fe9f407415985b6a44cc498dcc1f8e/bridgev2/networkinterface.go
 [go-poll]: https://github.com/mautrix/go/blob/2c867a290cd2/event/poll.go
 [go-portal]: https://github.com/mautrix/go/blob/2c867a290cd2/bridgev2/portal.go
+[go-provisioning]: https://github.com/mautrix/go/blob/355b87e813fe9f407415985b6a44cc498dcc1f8e/bridgev2/matrix/provisioning.go
 [go-requests]: https://github.com/mautrix/go/blob/2c867a290cd2/requests.go
 [go-state]: https://github.com/mautrix/go/blob/2c867a290cd2/event/state.go
 [go-type]: https://github.com/mautrix/go/blob/2c867a290cd2/event/type.go
+[groupme-caps]: https://github.com/beeper/groupme/blob/8b695d6621f71e7abdadb4e3f4960cb50c0cb741/pkg/connector/capabilities.go
+[ig-caps]: https://github.com/mautrix/meta/blob/fcd011b4fe660b27dc3b0745b7f8d01a2eed8d68/pkg/igconnector/capabilities.go
+[li-caps]: https://github.com/mautrix/linkedin/blob/095f58151772ab01d95379c51228a4860954d2d9/pkg/connector/capabilities.go
+[line-caps]: https://github.com/beeper/line/blob/8391c3b9485200676f18091bc370bac4eaf01185/pkg/connector/connector.go
+[meta-caps]: https://github.com/mautrix/meta/blob/fcd011b4fe660b27dc3b0745b7f8d01a2eed8d68/pkg/connector/capabilities.go
 [msc3245]: https://github.com/matrix-org/matrix-spec-proposals/pull/3245
 [msc3381]: https://github.com/matrix-org/matrix-spec-proposals/pull/3381
 [msc4095]: https://github.com/matrix-org/matrix-spec-proposals/pull/4095
@@ -217,9 +261,11 @@ Beyond the rows marked "No":
 [mx-threads]: https://spec.matrix.org/v1.13/client-server-api/#threading
 [mx-types]: https://spec.matrix.org/v1.13/client-server-api/#types
 [rs]: https://github.com/pythoncrazy/beeper-rs/blob/7e86677d4c/crates/beeper-core/src/matrix.rs
+[samtal]: https://github.com/hanthor/samtal/blob/9d613438f006afa46d88da8dd221daa215eddefa/app/src/main/java/dev/send/matrix/Beeper.kt
 [slack-caps]: https://github.com/mautrix/slack/blob/a45ed0ac65fcde8566f03e7c2d259c18dffb405e/pkg/connector/capabilities.go
 [wa-caps]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/connector/capabilities.go
 [tg-caps]: https://github.com/mautrix/telegram/blob/f146444f23545ea710c4313edae94b1ab95dad1b/pkg/connector/capabilities.go
+[si-caps]: https://github.com/mautrix/signal/blob/1787a9fd7377b4da8efe6735de24fe520258584b/pkg/connector/capabilities.go
 [si-html]: https://github.com/mautrix/signal/blob/1787a9fd7377b4da8efe6735de24fe520258584b/pkg/msgconv/matrixfmt/html.go
 [synapse]: https://github.com/beeper/synapse/blob/8706c0d909/synapse/rest/client/account_data.py
 [unisend]: https://github.com/unisic/unisend/blob/579e1a6024/docs/parity.md
@@ -228,4 +274,5 @@ Beyond the rows marked "No":
 [wa-from]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/from-matrix.go
 [wa-location]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-location.go
 [wa-poll]: https://github.com/mautrix/whatsapp/blob/a9431b77bcd0c920e078443065581a9c0191d645/pkg/msgconv/wa-poll.go
+[x-caps]: https://github.com/mautrix/twitter/blob/3e9e60101d960f4e64c16d99a9d9293725896740/pkg/connector/capabilities.go
 [verify]: https://help.beeper.com/en_US/quick-references/how-to-verify-a-beeper-app

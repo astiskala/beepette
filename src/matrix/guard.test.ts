@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { expect, it, vi } from "vitest";
-import { decide, guardedFetch, newGuard, settingOf } from "./guard.ts";
+import { bridgeAddress, decide, guardedFetch, newGuard, settingOf } from "./guard.ts";
 
 const off = newGuard();
 const ok = (method: string, path: string, state = off) => decide(method, `/_matrix/client/v3${path}`, state).allow;
@@ -302,4 +302,47 @@ it("starts a chat only with the person who was asked for, in a room that does no
     expect(make(plain, { ...state, changes: false })).toBe(false);
     state.starting.set("@dana:x", () => "They left.");
     expect(make(plain)).toBe(false);
+});
+
+const BRIDGE = "/_matrix/client/unstable/com.beeper.bridge/whatsapp/_matrix/provision/v3";
+/** Tries a request to a bridge, with the call that was announced for it if there is one. */
+const asking = (method: string, path: string, state = off, body?: string, query = "?login_id=one") =>
+    decide(method, path, state, body, query).allow;
+
+it("reads only what new chats need from a bridge", () => {
+    for (const path of ["capabilities", "logins", "contacts", "resolve_identifier/%2B15550100"])
+        expect([path, asking("GET", `${BRIDGE}/${path}`)]).toEqual([path, true]);
+    for (const path of ["login/flows", "whoami", "contacts/x", "resolve_identifier/", "logout/one", ""])
+        expect([path, asking("GET", `${BRIDGE}/${path}`)]).toEqual([path, false]);
+    expect(asking("GET", "/_matrix/client/unstable/com.beeper.bridge/whatsapp/other")).toBe(false);
+});
+it("lets a bridge be asked once, for exactly what was announced", () => {
+    const path = `${BRIDGE}/create_group/group`;
+    let reason: string | undefined;
+    const call = { path, query: "?login_id=one", body: "{}", stop: () => reason };
+    const on = { ...newGuard(), changes: true };
+    expect(asking("POST", path, on, "{}")).toBe(false);
+    on.bridging.add(call);
+    expect(asking("POST", path, { ...on, changes: false }, "{}")).toBe(false);
+    expect(asking("POST", path, on, '{"name":"x"}')).toBe(false);
+    expect(asking("POST", path, on, "{}", "?login_id=two")).toBe(false);
+    expect(asking("POST", `${BRIDGE}/create_dm/x`, on, "{}")).toBe(false);
+    expect(asking("PUT", path, on, "{}")).toBe(false);
+    reason = "This account changed.";
+    expect(asking("POST", path, on, "{}")).toBe(false);
+    reason = undefined;
+    expect(asking("POST", path, on, "{}")).toBe(true);
+    expect(asking("POST", path, on, "{}")).toBe(false);
+});
+it("never asks a bridge for anything else, even when it was announced", () => {
+    const on = { ...newGuard(), changes: true };
+    for (const what of ["logout/one", "login/start/qr", "create_group/channel", "create_dm/a/b"]) {
+        const path = `${BRIDGE}/${what}`;
+        on.bridging.add({ path, query: "?login_id=one", body: undefined, stop: () => undefined });
+        expect([what, asking("POST", path, on)]).toEqual([what, false]);
+    }
+});
+it("gives no address for a bridge whose name could lead elsewhere", () => {
+    expect(bridgeAddress("whatsapp")).toBe(BRIDGE);
+    for (const name of ["", "..", "a/b", "a%2Fb", "a?b", "a#b", "A b"]) expect(bridgeAddress(name)).toBeUndefined();
 });

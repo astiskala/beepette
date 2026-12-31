@@ -24,6 +24,7 @@ import { Overlays } from "./overlays.ts";
 import { NOWHERE, OURS, queue, QueuedFiles, settleQueue, type QueueStore } from "./queue.ts";
 import * as policy from "./policy.ts";
 import * as rooms from "./rooms.ts";
+import { startersFor } from "./creating.ts";
 import { ChatChanges, UNVERIFIED } from "./chatChanges.ts";
 import { Pages } from "./pages.ts";
 import { PinOrder } from "./pins.ts";
@@ -400,6 +401,11 @@ export class MatrixSource implements Source {
         return this.changes.startChat(...args);
     }
 
+    /** The accounts where new chats can be started, as their bridges say now. */
+    starters(): ReturnType<Source["starters"]> {
+        return startersFor(this.snap.changes === "on" ? this.client : undefined, this.guard, this);
+    }
+
     /** Deletes one of the person's own messages for everyone. */
     remove(...args: Parameters<Source["remove"]>): ReturnType<Source["remove"]> {
         return this.changes.remove(...args);
@@ -438,11 +444,8 @@ export class MatrixSource implements Source {
 
     /** Loads a file: from this browser if it is still to be sent, and else from the server. */
     async load(message: Message, part: Part, within?: Within): Promise<Blob> {
-        if (message.queuedId && "mime" in message.body) {
-            const data = await this.files.read(message.queuedId);
-            if (!data) throw new Error("This file is no longer here.");
-            return new Blob([data], { type: message.body.mime });
-        }
+        const { queuedId, body } = message;
+        if (queuedId && "mime" in body) return this.files.load(queuedId, body.mime);
         const event = this.client?.getRoom(message.chatId)?.findEventById(message.id);
         if (!this.client || !event) throw new Error("Still connecting. Try again in a moment.");
         return load(this.client, event.getContent(), part, within);

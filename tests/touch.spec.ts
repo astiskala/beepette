@@ -384,3 +384,23 @@ test("a thread covers the screen, its messages have their menu, and Back closes 
     await expect(thread).toHaveCount(0);
     await expect(page.locator("[data-found]")).toContainText("I can, if someone brings chairs");
 });
+
+test("new chats and groups fit the screen, and Back closes them", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const start = page.getByRole("button", { name: "New chat", exact: true });
+    const fits = async (name: string) => {
+        const dialog = page.getByRole("dialog", { name });
+        await expect(dialog).toBeInViewport({ ratio: 1 });
+        expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    };
+    await start.click();
+    await fits("New chat");
+    await page.getByRole("button", { name: "New group" }).click();
+    await fits("New group");
+    await expect(page.getByRole("button", { name: "Create group" })).toBeInViewport();
+    await expect.poll(() => steps(page)).toBe(1);
+    await back(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(start).toBeVisible();
+});
