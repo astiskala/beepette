@@ -1,6 +1,6 @@
 /**
  * @file Tests the import rules in .dependency-cruiser.js on a small project that breaks them, and against
- * docs/architecture.md.
+ * docs/architecture.md. Also tests the lint rules, and that the app and its monitor agree on the features to count.
  */
 
 import assert from "node:assert/strict";
@@ -11,6 +11,9 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import type { IConfiguration } from "dependency-cruiser";
 import { ESLint } from "eslint";
+import { usage } from "../monitor/events.ts";
+import { useUi } from "../src/ui/state.ts";
+import { changes } from "../src/ui/usage.ts";
 
 const { default: cruiser } = (await import(resolve(".dependency-cruiser.js"))) as { default: IConfiguration };
 
@@ -177,4 +180,19 @@ test("the lint rules stop habits that go wrong later or are hard to read", async
     const good =
         "useParts('view'); list.toSorted(byName); useEffect(() => { const t = setTimeout(tick, 1); return () => clearTimeout(t); }, []);";
     assert.deepEqual(await broken(good), []);
+});
+
+// The app and the Worker may not import each other, and one unknown name makes the Worker refuse the whole batch.
+test("the monitoring Worker accepts every feature that the app counts", async () => {
+    const state = useUi.getState();
+    const names = ["active", ...Object.keys(changes(state, state))];
+    const request = new Request("https://beepette.app/_reports/usage", {
+        method: "POST",
+        headers: { origin: "https://beepette.app" },
+        body: JSON.stringify(Object.fromEntries(names.map((name) => [name, [1, 1]]))),
+    });
+    assert.deepEqual(
+        await usage(request),
+        names.map((name) => [name, 1, 1]),
+    );
 });

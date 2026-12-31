@@ -6,6 +6,8 @@ import { App } from "./App.tsx";
 import { Label, Spinner } from "./bits.tsx";
 import { unfinished, useKeptDrafts } from "./drafts.ts";
 import { Ended } from "./Ended.tsx";
+import { offersUsage } from "./health.ts";
+import { UsageSetting } from "./UsageSetting.tsx";
 import { Screen } from "./Screen.tsx";
 import { useUi } from "./state.ts";
 import { SessionContext } from "./session.ts";
@@ -79,6 +81,11 @@ function SignIn({ session }: { session: Session }) {
                     </Label>
                 </button>
             </form>
+            {offersUsage() && (
+                <div className="-mx-3 mt-4">
+                    <UsageSetting />
+                </div>
+            )}
             <p className="mt-5 text-sm text-soft">
                 Only Beeper Cloud chats are available. Verify with another device or your recovery key to read encrypted
                 messages and send messages.{" "}

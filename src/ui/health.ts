@@ -1,9 +1,9 @@
 /**
- * @file Reports that something went wrong on beepette.app. A report is one word for the kind of fault, and holds
- * nothing about the person or their account.
+ * @file Sends fault codes and optional feature counts on beepette.app. Neither includes chat or account data.
  */
 
 import { fault, observeFaults, type Fault } from "../source/health.ts";
+import { countUsage } from "./usage.ts";
 
 declare const __REPORT_PATH__: string | null;
 
@@ -44,4 +44,23 @@ export function monitor(): void {
 /** Reports that the service worker couldn't be installed. Beepette works without it, so nobody is interrupted. */
 export function offlineFailed(): void {
     fault("service-worker");
+}
+
+/** Only the hosted production build offers feature reporting, and only in a live session. */
+export function offersUsage(): boolean {
+    return typeof __REPORT_PATH__ === "string" && location.origin === "https://beepette.app" && !navigator.webdriver;
+}
+
+/** Hands a batch to the browser, and says whether it was taken. Nothing is kept for the next visit. */
+function sendUsage(body: string): boolean {
+    try {
+        return navigator.onLine && navigator.sendBeacon("/_reports/usage", body);
+    } catch {
+        return false;
+    }
+}
+
+/** Attach only while a signed-in person allows sharing. */
+export function monitorUsage(): (() => void) | undefined {
+    return offersUsage() ? countUsage(sendUsage) : undefined;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { threadId } from "../domain/threads.ts";
 import type { Source } from "../source/source.ts";
 import { useArchiveOnReply } from "./archiveOnReply.ts";
@@ -9,11 +9,13 @@ import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnaps
 import { Details } from "./Details.tsx";
 import { useDraftsFollow } from "./draftMoves.ts";
 import { FirstLoad } from "./FirstLoad.tsx";
+import { monitorUsage } from "./health.ts";
 import { MOD, useShortcuts } from "./keys.ts";
 import { fitsBeside, useLayout } from "./layout.ts";
 import { Overlays } from "./Overlays.tsx";
 import { Rail } from "./Rail.tsx";
-import { useUi, useParts } from "./state.ts";
+import { SessionContext } from "./session.ts";
+import { useUi, useParts, useSharing } from "./state.ts";
 import { ThreadPanel } from "./ThreadPanel.tsx";
 import { backWithin, goBack, useBrowserHistory, useHasBefore } from "./trail.ts";
 import { useActivityFeed } from "./useActivity.ts";
@@ -113,6 +115,9 @@ function WithInbox() {
 
 /** The whole app for one source, whether that is a real account or the demo. */
 export function App({ source }: { source: Source }) {
+    const session = useContext(SessionContext);
+    const sharing = useSharing();
+    useEffect(() => (session && sharing ? monitorUsage() : undefined), [session, sharing]);
     return (
         <SourceContext value={source}>
             <WithInbox />

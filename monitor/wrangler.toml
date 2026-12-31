@@ -37,3 +37,11 @@ class_name = "Incidents"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Incidents"]
+
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "Usage"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Usage"]

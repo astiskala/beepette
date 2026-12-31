@@ -22,7 +22,7 @@ The Matrix library's types only know events in the Matrix specification. `src/ma
 
 Some things are reserved for a few files within a folder, so that a new feature can't get around them by accident. `eslint.config.js` and `.dependency-cruiser.js` list those files, and `npm run architecture` tries the rules on code that breaks them.
 
-- Requests leave through `src/matrix/guard.ts`. The exceptions are fault reports and the service worker.
+- Requests leave through `src/matrix/guard.ts`. The exceptions are fault reports, optional feature counts and the service worker.
 - What the guard lets through is announced with its `allowing` or `during`, which always withdraw the permission again.
 - Only the files that send or change something may call the library's methods for that, or use `rawClient.ts`.
 - Only the stores open the vault, and only the page's settings and notes for the next start use the browser's plain storage.
@@ -33,9 +33,31 @@ GitHub publishes beepette.app and its monitoring Worker from `main` once every [
 
 The hosted build opts into fault reporting with `BEEPETTE_MONITORING=1`. The separate [monitoring Worker](../monitor/worker.ts) handles only `/_reports/*`. It accepts fixed fault codes and reduces browser policy reports to categories before logging. Anyone can forge a report, because a public page can't hold a secret, so alerts call them unverified. A report counts only if the site has served its build. A new build or a growing count alerts again, and the Worker's own site check is reported apart, so that forged reports are less able to hide a fault. Blocked inline styles, which browser extensions often cause, appear only in the daily summary. Application reports and browser policy reports have separate rate limits so a burst of blocked styles cannot silence a storage failure. A single startup, import, encryption, storage or render failure can be the only warning from an affected installation and triggers an alert immediately.
 
+For `connect-src/homeserver`, compare `connection` and `policy` in Workers Logs by build and browser. A policy marked `unlisted` lacks the exact HTTPS homeserver in its reported connect sources. Check the served headers and page together. For `unexpected-origin`, check the scheme and port in the code that builds requests. Browsers can strip the path, so `origin-only` cannot identify an operation. Neither a report nor a successful site check establishes whether sync works.
+
 A Durable Object groups failures. Its alarm raises a Workers Issue outside the visitor request. For both Workers, Cloudflare Notifications emails the maintainer on the first occurrence and after an hour of inactivity. For a single report, filter Cloudflare Traces by the response Ray ID to follow routing, rate limiting and storage. No app action waits for monitoring.
 
 After publication and every 15 minutes, GitHub Actions opens the hosted demo in a fresh browser, sends within the invented inbox and checks `/_reports/health`. Only the five-minute scheduled probe renews this heartbeat. A confirmed outage or 15 minutes without a probe fails the check even when the page still loads. The maintainer needs GitHub Actions failure emails enabled as a separate warning if Cloudflare stops running the monitor.
+
+## Feature counts
+
+On beepette.app, **Help improve Beepette** is on by default, unless the browser sends Global Privacy Control. A visitor can turn it off before signing in or under **Settings → Data and privacy**. Collection runs only with the signed-in inbox mounted. The page sends a bounded batch to `/_reports/usage` once a minute when there is activity and when hidden. While offline, counts wait in memory. It drops unsent counts on withdrawal, unmount or a change of UTC day. The Worker rate limits these separately, accepts only fixed counters and adds them to the SQLite-backed `Usage` object named `production`. Its alarm keeps 90 UTC days including today.
+
+In [Durable Objects Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/), open that object under `beepette-monitor`. For the last seven complete UTC days:
+
+```sql
+WITH totals AS (
+    SELECT feature, sum(uses) AS uses, sum(reach) AS reach
+    FROM usage
+    WHERE day BETWEEN unixepoch('now') / 86400 - 7 AND unixepoch('now') / 86400 - 1
+    GROUP BY feature
+)
+SELECT feature, uses, reach,
+       round(100.0 * reach / (SELECT reach FROM totals WHERE feature = 'active'), 1) AS percent
+FROM totals WHERE feature <> 'active' ORDER BY reach DESC;
+```
+
+Reach counts each loaded page once per feature per UTC day. A page is active when a chat is selected or a measured feature is used. Reloads count again. Most counters measure opening a view or picker, including Archive, Merge and Forward. Search and choosing a result are separate. Theme and density count changes. Use these figures as estimates among participating pages. Lost batches and forged submissions can skew both totals and percentages.
 
 ## Message integrity
 

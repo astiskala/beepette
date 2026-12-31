@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test, { beforeEach, mock } from "node:test";
@@ -11,7 +12,7 @@ registerHooks({
             ? { url: `data:text/javascript,${encodeURIComponent(stub)}`, shortCircuit: true }
             : next(name, context),
 });
-const { default: worker, Incidents } = await import("./worker.ts");
+const { default: worker, Incidents, Usage } = await import("./worker.ts");
 
 const BUILD = "0123abcd";
 const page = '<title>Beepette</title><script type="module" src="/assets/index-a_1-B.js"></script>';
@@ -150,3 +151,52 @@ for (const [name, breakIt] of Object.entries({
         );
     });
 }
+
+test("usage is bounded, isolated from alerts, summed in SQLite and expired even without further visits", async () => {
+    const db = new DatabaseSync(":memory:");
+    let next: number | null = null;
+    const storage = {
+        sql: {
+            exec: (sql: string, ...args: (string | number)[]) => {
+                const rows = db.prepare(sql).all(...args);
+                return { toArray: () => rows };
+            },
+        },
+        transactionSync: (run: () => void) => run(),
+        getAlarm: () => Promise.resolve(next),
+        setAlarm: (time: number) => {
+            next = time;
+            return Promise.resolve();
+        },
+    };
+    const counter = new Usage({ storage } as unknown as DurableObjectState, env);
+    Object.assign(env, { USAGE: { getByName: () => counter } });
+    const post = async (body: string, from = origin) =>
+        (await send("/_reports/usage", { method: "POST", headers: { origin: from }, body })).status;
+    for (const raw of [
+        "null",
+        "{",
+        "{}",
+        `${" ".repeat(1100)}{"search":[1,1]}`,
+        '{"search":[256,1]}',
+        '{"search":[1,2]}',
+        '{"search":[1,0],"private":[1,1]}',
+        '{"active":[2,1]}',
+    ]) {
+        assert.equal(await post(raw), 400);
+    }
+    assert.equal(await post('{"search":[1,1]}', "https://other.invalid"), 400);
+    assert.equal(await post('{"search":[2,1],"active":[1,1]}'), 204);
+    assert.equal(await post('{"search":[3,0]}'), 204);
+    assert.ok(limited.every((k) => k.startsWith("usage:")));
+    assert.equal(stored, undefined);
+    assert.ok(next);
+    assert.deepEqual(
+        { ...db.prepare("SELECT uses,reach FROM usage WHERE feature='search'").get() },
+        { uses: 5, reach: 1 },
+    );
+    db.exec("UPDATE usage SET day=day-90 WHERE feature='active'");
+    await counter.alarm();
+    assert.equal(db.prepare("SELECT count(*) AS n FROM usage").get()?.n, 1);
+    db.close();
+});

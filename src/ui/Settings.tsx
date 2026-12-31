@@ -10,6 +10,8 @@ import { Report } from "./Report.tsx";
 import { SignOut } from "./SignOut.tsx";
 import { Group, Line, Toggle, Way } from "./SettingParts.tsx";
 import { SessionContext } from "./session.ts";
+import { offersUsage } from "./health.ts";
+import { UsageSetting } from "./UsageSetting.tsx";
 import { useUi } from "./state.ts";
 import { Troubleshooting } from "./Troubleshooting.tsx";
 import { usePhone, useTouch } from "./touch.ts";
@@ -89,6 +91,7 @@ const partsOf = (phone: boolean, signedIn: boolean): string[] => [
     "Emoji and reactions",
     ...(phone ? [] : ["Keyboard"]),
     ...(signedIn ? ["Passphrase lock"] : []),
+    ...(signedIn && offersUsage() ? ["Data and privacy"] : []),
     "Troubleshooting",
     "Feedback",
 ];
@@ -177,6 +180,11 @@ export function Settings({ onClose }: { onClose: () => void }) {
                             </Group>
                         )}
                         <LockSetting />
+                        {signedIn && offersUsage() && (
+                            <Group title="Data and privacy">
+                                <UsageSetting />
+                            </Group>
+                        )}
                         <Troubleshooting />
                         <Report />
                         <About />

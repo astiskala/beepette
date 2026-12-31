@@ -229,3 +229,18 @@ test("the external check rejects redirects, stale probes and a fallback app page
         );
     }
 });
+
+test("classifies blocked connections without storing paths, query strings or policy text", async () => {
+    for (const [url, category] of [
+        ["https://matrix.beeper.com", "origin-only"],
+        ["http://matrix.beeper.com", "unexpected-origin"],
+        ["https://matrix.beeper.com/_matrix/client/v3/sync?since=secret", "sync"],
+        ["https://matrix.beeper.com/_matrix/client/v1/media/download/secret", "media"],
+        ["https://matrix.beeper.com/_matrix/client/v3/rooms/secret", "client"],
+    ] as const) {
+        const batch = await reports(report(url, { originalPolicy: "connect-src https://matrix.beeper.com secret" }));
+        assert.equal(batch[0]?.connection, category);
+        assert.equal(batch[0].policy, "listed");
+        assert.ok(!JSON.stringify(batch).includes("secret"));
+    }
+});
