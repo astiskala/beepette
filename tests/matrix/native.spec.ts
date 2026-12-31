@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy } from "./proxy.ts";
-import { createWorld, eventFrom, received, say, until } from "./world.ts";
+import { createWorld, eventFrom, forgottenDevice, received, say, until } from "./world.ts";
 
 test("two people on Beeper write to each other, encrypted, with no bridge between them", async ({ page }) => {
     test.setTimeout(120_000);
@@ -10,6 +10,8 @@ test("two people on Beeper write to each other, encrypted, with no bridge betwee
     const { owner, friend } = world;
     try {
         await friend.setDisplayName("Noor");
+        // Someone's old devices stay on their account, and must not keep a message from the others.
+        await forgottenDevice({ user: friend.getSafeUserId(), password: "pw-friend" });
         const { room_id: id } = await friend.createRoom({
             preset: "trusted_private_chat" as never,
             is_direct: true,

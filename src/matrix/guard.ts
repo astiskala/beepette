@@ -137,8 +137,15 @@ const TYPING = /^\/rooms\/([^/]+)\/typing\/[^/]+$/;
 /** Sending an event. Captures the chat, the type and the transaction id. */
 const SEND = /^\/rooms\/([^/]+)\/send\/([^/]+)\/([^/]+)$/;
 
-/** To-device traffic the encryption library needs. None of it is visible in a chat. */
-const TO_DEVICE = ["m.room.encrypted", "m.secret.request", "m.room_key_request", "m.dummy"];
+/**
+ * To-device traffic the encryption library needs. None of it is visible in a chat. `m.room_key.withheld` tells a device
+ * that it gets no key, for example because it ran out of the keys that others need to reach it. The library sends it
+ * before the message, which can't leave without it.
+ */
+const TO_DEVICE = ["m.room.encrypted", "m.secret.request", "m.room_key_request", "m.room_key.withheld", "m.dummy"];
+
+/** The error code of a request that was stopped here, so that Beeper isn't blamed for it. */
+export const STOPPED = "APP.BEEPETTE.STOPPED";
 
 /** To-device verification events used by the SDK's SAS exchange, including a cancellation to devices that lose the race. */
 const EMOJI_EVENTS = ["request", "start", "accept", "key", "mac", "done", "cancel"].map(
@@ -365,10 +372,10 @@ export function guardedFetch(
                 : { allow: false, reason: "a different server" };
         if (!verdict.allow) {
             onRefused(verdict.reason);
-            return new Response(
-                JSON.stringify({ errcode: "M_FORBIDDEN", error: `Beepette refused: ${verdict.reason}` }),
-                { status: 403, headers: { "Content-Type": "application/json" } },
-            );
+            return new Response(JSON.stringify({ errcode: STOPPED, error: `Beepette refused: ${verdict.reason}` }), {
+                status: 403,
+                headers: { "Content-Type": "application/json" },
+            });
         }
         const rest = CLIENT.exec(url.pathname)?.[1] ?? "";
         const entry = sendingFor(rest, state);
