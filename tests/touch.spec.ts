@@ -150,16 +150,24 @@ test("a long press leads to picking several chats, and Back ends it", async ({ p
 test("Back from a message that a quote led to goes to where the person was, and then to the list", async ({ page }) => {
     await chat(page, "Nadia Haddad").tap();
     await expect(conversation(page)).toBeVisible();
-    const top = () => page.getByRole("log").evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    const top = () => page.getByRole("log").evaluate((el) => el.scrollTop);
+    // Playwright may scroll the quote into view before it taps, so the place to come back to is the one at the tap.
+    await page.getByRole("log").evaluate((el) => {
+        el.addEventListener("click", () => (el.dataset.tapped = String(el.scrollTop)), { capture: true, once: true });
+    });
     await page
         .getByRole("button", { name: /^Go to the message from/ })
         .last()
         .tap();
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.matches("[data-msg]"))).toBe(true);
+    const left = Number(await page.getByRole("log").getAttribute("data-tapped"));
+    expect(left).toBeGreaterThan(0);
+    // Going to the message moved the chat, so coming back has something to undo.
+    expect(Math.abs((await top()) - left)).toBeGreaterThan(10);
     await expect.poll(() => steps(page)).toBe(1);
     await back(page);
     await expect(conversation(page)).toBeVisible();
-    await expect.poll(top).toBeLessThan(2);
+    await expect.poll(async () => Math.abs((await top()) - left)).toBeLessThan(2);
     await expect.poll(() => steps(page)).toBe(1);
     await back(page);
     await expect(conversation(page)).toHaveCount(0);
