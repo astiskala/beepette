@@ -54,6 +54,8 @@ test("a slash searches all chats, and the shortcut with Shift only the open one"
     await expect(search.getByRole("checkbox")).not.toBeChecked();
     await expect(search.getByRole("combobox")).toHaveValue("");
     await page.keyboard.press("Escape");
+    // The browser reports the closing a moment later, which would close a dialog opened before then.
+    await expect(page.locator("dialog")).toHaveCount(0);
     await command(page, "Shift+f");
     await expect(search.getByRole("checkbox")).toBeChecked();
 });
