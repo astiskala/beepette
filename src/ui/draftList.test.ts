@@ -37,6 +37,15 @@ afterEach(() => {
 });
 
 describe("when drafts were last changed", () => {
+    it("shares the order across rows only while they read the same snapshot", () => {
+        type("a", "One", 1000);
+        const previous = ui();
+        const ids = draftIds(previous);
+        expect(draftIds(ui())).toBe(ids);
+        type("b", "Two", 2000);
+        expect(draftIds(ui())).toEqual(["b", "a"]);
+        expect(draftIds(previous)).toEqual(["a"]);
+    });
     it("follows typing and files, and goes with the draft", () => {
         type("a", "One", 1000);
         type("b", "Two", 2000);

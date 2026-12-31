@@ -1,9 +1,10 @@
 import { ProjectLinks } from "./About.tsx";
 import { KeyRound, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ErrorBoundary } from "react-error-boundary";
+import { fault } from "../source/health.ts";
 import type { Session, Stage } from "../source/source.ts";
-import { App } from "./App.tsx";
-import { Label, Spinner } from "./bits.tsx";
+import { Label, Spinner } from "./Waiting.tsx";
 import { unfinished, useKeptDrafts } from "./drafts.ts";
 import { Ended } from "./Ended.tsx";
 import { offersUsage } from "./health.ts";
@@ -12,6 +13,9 @@ import { Screen } from "./Screen.tsx";
 import { useUi } from "./state.ts";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
+
+/** Sign-in and unlocking need none of the inbox or its controls. */
+const App = lazy(async () => ({ default: (await import("./App.tsx")).App }));
 
 /** What was typed in a field of a form. */
 const field = (data: FormData, name: string): string => {
@@ -233,8 +237,17 @@ function TakeOver({ session }: { session: Session }) {
  * The chats, with the request to verify above them if that is needed. Only a page that shows the chats reads or keeps
  * drafts.
  */
-function Open({ session, stage }: { session: Session; stage: Extract<Stage, { kind: "open" }> }) {
+function Open({
+    session,
+    stage,
+    ready,
+}: {
+    session: Session;
+    ready: () => void;
+    stage: Extract<Stage, { kind: "open" }>;
+}) {
     useKeptDrafts(session);
+    useEffect(ready, [ready]);
     useEffect(() => session.atEnd(() => unfinished(useUi.getState())), [session]);
     return (
         <SessionContext value={session}>
@@ -251,26 +264,31 @@ function Open({ session, stage }: { session: Session; stage: Extract<Stage, { ki
     );
 }
 
+/** While storage opens or the inbox loads. */
+function Opening() {
+    return (
+        <main
+            aria-busy="true"
+            aria-label="Opening Beepette"
+            className="grid h-full place-content-center place-items-center gap-5 bg-panel text-soft"
+        >
+            <img src="/icon.svg" alt="" width={44} height={44} />
+            <span className="late">
+                <Spinner size={20} />
+            </span>
+        </main>
+    );
+}
+
 /** Shows the page that fits how far the session is, and then the chats. */
-export function Start({ session }: { session: Session }) {
+export function Start({ session, ready }: { session: Session; ready: () => void }) {
     const stage = useSyncExternalStore(
-        (l) => session.subscribe(l),
+        useCallback((l: () => void) => session.subscribe(l), [session]),
         () => session.stage(),
     );
     switch (stage.kind) {
         case "opening":
-            return (
-                <main
-                    aria-busy="true"
-                    aria-label="Opening Beepette"
-                    className="grid h-full place-content-center place-items-center gap-5 bg-panel text-soft"
-                >
-                    <img src="/icon.svg" alt="" width={44} height={44} />
-                    <span className="late">
-                        <Spinner size={20} />
-                    </span>
-                </main>
-            );
+            return <Opening />;
         case "other tab":
             return (
                 <Screen title="Beepette is open in another tab">
@@ -294,6 +312,19 @@ export function Start({ session }: { session: Session }) {
         case "ended":
             return <Ended session={session} left={stage.left} />;
         case "open":
-            return <Open session={session} stage={stage} />;
+            return (
+                <ErrorBoundary
+                    onError={() => fault("render")}
+                    fallback={
+                        <Screen title="Beepette can't open">
+                            <p>Reload to try opening your chats again.</p>
+                        </Screen>
+                    }
+                >
+                    <Suspense fallback={<Opening />}>
+                        <Open session={session} stage={stage} ready={ready} />
+                    </Suspense>
+                </ErrorBoundary>
+            );
     }
 }

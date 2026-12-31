@@ -17,18 +17,54 @@ interface Load extends Event {
 /** `addEventListener` as a service worker has it. */
 type Listen = (type: string, listener: (e: never) => void) => void;
 
-/** The build puts the name of every file of this version here. */
+/** The files for every browser, and the extra ones for an account. */
 declare const __FILES__: string[];
+declare const __LIVE__: string[];
 declare const __VERSION__: string;
 const NAME = `beepette-${__VERSION__}`;
 const listen = addEventListener as unknown as Listen;
 
-listen("install", (e: Work) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(__FILES__))));
+const base = __FILES__;
+const live = __LIVE__;
+const files = new Set([...base, ...live]);
 
-/** Deletes what earlier versions of the app stored. */
+/** A complete live installation includes the encryption library, even when its name changed between builds. */
+async function hasLive(cache: Cache): Promise<boolean> {
+    return (await cache.keys()).some((r) => r.url.endsWith(".wasm"));
+}
+
+/** The caches of other versions. */
+const others = async () => (await caches.keys()).filter((n) => n.startsWith("beepette-") && n !== NAME);
+
+/** Whether another version kept the files for an account. */
+async function othersLive(): Promise<boolean> {
+    for (const name of await others()) if (await hasLive(await caches.open(name))) return true;
+    return false;
+}
+
+/** On upgrade keep the same offline capabilities before letting the new version take over. */
+async function install(): Promise<void> {
+    const cache = await caches.open(NAME);
+    await cache.addAll((await othersLive()) ? [...base, ...live] : base);
+}
+listen("install", (e: Work) => e.waitUntil(install()));
+
+/** An opened inbox asks for the whole set at once. No address ever comes from a page. */
+async function keepLive(): Promise<void> {
+    const cache = await caches.open(NAME);
+    if (!(await hasLive(cache))) await cache.addAll(live);
+}
+listen("message", (e: Work & MessageEvent<unknown>) => {
+    if (e.data === "keep-live") e.waitUntil(keepLive());
+});
+
+/**
+ * Deletes what earlier versions of the app stored. One may have finished keeping the files for an account after this
+ * version was installed, so that is checked again. If they can't be fetched, the next opened inbox asks for them.
+ */
 async function dropOld(): Promise<void> {
-    const old = (await caches.keys()).filter((n) => n.startsWith("beepette-") && n !== NAME);
-    await Promise.all(old.map((n) => caches.delete(n)));
+    if (await othersLive()) await keepLive().catch(() => undefined);
+    await Promise.all((await others()).map((n) => caches.delete(n)));
 }
 listen("activate", (e: Work) => e.waitUntil(dropOld()));
 
@@ -53,6 +89,6 @@ async function answer(request: Request): Promise<Response> {
 listen("fetch", (e: Load) => {
     const { request } = e;
     const { origin, pathname } = new URL(request.url);
-    const mine = origin === location.origin && (request.mode === "navigate" || __FILES__.includes(pathname));
+    const mine = origin === location.origin && (request.mode === "navigate" || files.has(pathname));
     if (mine && request.method === "GET") e.respondWith(answer(request));
 });

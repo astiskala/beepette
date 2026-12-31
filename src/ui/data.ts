@@ -3,9 +3,16 @@
  * they are on.
  */
 
-import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { inOrder, narrow } from "../domain/filter.ts";
-import { buildConversations, listFor, type Conversation, type Directory, type Scope } from "../domain/inbox.ts";
+import {
+    buildConversations,
+    listFor,
+    type Conversation,
+    type Directory,
+    type ListResult,
+    type Scope,
+} from "../domain/inbox.ts";
 import { joinPages } from "../domain/timeline.ts";
 import { inShort, inWords } from "../domain/text.ts";
 import type { Unsent } from "../domain/unsent.ts";
@@ -25,13 +32,15 @@ export function useSource(): Source {
     return s;
 }
 
+/** React keeps the subscription until the source itself changes. */
+export function useSubscription(source: Pick<Source, "subscribe">) {
+    return useCallback((listener: () => void) => source.subscribe(listener), [source]);
+}
+
 /** The newest snapshot of the source. Draws again when it changes. */
 export function useSnapshot() {
     const s = useSource();
-    return useSyncExternalStore(
-        (l) => s.subscribe(l),
-        () => s.snapshot(),
-    );
+    return useSyncExternalStore(useSubscription(s), () => s.snapshot());
 }
 
 /** Stands in for labels that aren't there yet. Always the same list, so that nothing is drawn again for it. */
@@ -86,24 +95,40 @@ export function useInbox(): Inbox {
     return i;
 }
 
+/** One ordering for the list, keyboard shortcuts, menus and bulk actions. */
+interface Visible extends ListResult {
+    order: Conversation[];
+}
+
+/** Shares the sorted list across the whole inbox. */
+export const ListContext = createContext<Visible | undefined>(undefined);
+
 /** The conversations in the list that is open now, in order. */
-export function useList() {
+export function useList(): Visible {
+    const list = useContext(ListContext);
+    if (!list) throw new Error("No list");
+    return list;
+}
+
+/** Only a filter that the open chat could cease to match needs to follow the selection. */
+export function useBuildList(): Visible {
     const { all, labels } = useInbox();
     const view = useUi((s) => s.view);
     const network = useUi((s) => s.network);
     // One deleted in Beeper must not leave the list empty.
     const label = useUi((s) => labels.find((l) => l.id === s.label)?.id);
-    const selected = useUi((s) => s.selected);
+    const selected = useUi((s) => s.filter.what && s.selected);
     const filter = useUi((s) => s.filter);
     // Only which chats have one matters, and their order, or every key press would build the list again.
     const drafts = useUi((s) => (s.filter.what === "drafts" ? draftIds(s).join("\n") : undefined));
+    const list = useMemo(() => listFor(all, view, { network, label }), [all, view, network, label]);
     return useMemo(() => {
-        const list = listFor(all, view, { network, label });
         const written = drafts?.split("\n") ?? [];
         const ids = written.flatMap((id) => all.find((c) => draftsOf(c, [id]).length)?.id ?? []);
-        const narrowed = narrow(list, filter, new Set(ids), selected);
-        return drafts === undefined ? narrowed : inOrder(narrowed, ids);
-    }, [all, view, network, label, selected, filter, drafts]);
+        const narrowed = filter.who || filter.what ? narrow(list, filter, new Set(ids), selected) : list;
+        const shown = drafts === undefined ? narrowed : inOrder(narrowed, ids);
+        return { ...shown, order: [...shown.pinned, ...shown.rest] };
+    }, [all, list, selected, filter, drafts]);
 }
 
 /** Stands in for an outbox with nothing in it. */
@@ -152,16 +177,13 @@ function usePages(c: Conversation): { pages: MessagePage[]; ids: string } {
         .toSorted()
         .join("\n");
     const read = useMemo(() => pageReader(s, ids.split("\n")), [s, ids]);
-    return { pages: useSyncExternalStore((l) => s.subscribe(l), read), ids };
+    return { pages: useSyncExternalStore(useSubscription(s), read), ids };
 }
 
 /** The loaded messages of one chat. Draws again when they change. */
 export function usePage(chatId: string): MessagePage {
     const s = useSource();
-    return useSyncExternalStore(
-        (l) => s.subscribe(l),
-        () => s.page(chatId),
-    );
+    return useSyncExternalStore(useSubscription(s), () => s.page(chatId));
 }
 
 /** Who is writing something now. Without a connection nobody can tell when they stopped. */

@@ -129,8 +129,13 @@ export class MessageIndex implements SearchDesk {
     constructor(private readonly records: Records) {}
 
     async open(): Promise<Record<string, Depth>> {
-        await (this.opening ??= this.load());
+        await this.ready();
         return Object.fromEntries(this.depth);
+    }
+
+    /** Waits for the saved index without copying every chat's depth on each search or save. */
+    private ready(): Promise<void> {
+        return (this.opening ??= this.load());
     }
 
     /** Reads every saved part, and starts afresh with those that can't be read. */
@@ -147,28 +152,36 @@ export class MessageIndex implements SearchDesk {
             this.empty();
             return;
         }
-        // Without a reach these can be from before search knew of files, so they are completed as far as possible.
-        const all = parts.flatMap((p) => p ?? []).map((e) => (depth ? e : completed(e)));
-        if (!depth) for (const e of all) this.changed.add(partOf(e.chatId));
-        this.depthChanged ||= !depth && all.length > 0;
-        // Saved before the author was, so edits of it can't be checked. Its chat is read again.
-        const old = new Set(all.flatMap((e) => (e.by === undefined ? e.chatId : [])));
+        // Before the author was saved, edits couldn't be checked. The entire chat must be read again.
+        const old = new Set<string>();
+        for (const [i, part] of parts.entries()) {
+            if (!part) continue;
+            this.present.add(i);
+            for (const e of part) if (e.by === undefined) old.add(e.chatId);
+        }
         for (const id of old) this.changed.add(partOf(id));
-        for (const [i, p] of parts.entries()) if (p) this.present.add(i);
         // Edits are saved without their words, so their chats are read again too.
         const wordless = new Set(edits?.map((x) => x.chatId));
         const lost = (id: string) => edits === null || old.has(id) || wordless.has(id) || !this.present.has(partOf(id));
         const stays = (e: { chatId: string }) => !this.dropped?.has(e.chatId);
-        this.index.restore(
-            all.filter((e) => stays(e) && !old.has(e.chatId)),
-            (edits ?? []).filter(stays),
-        );
-        for (const e of all) if (!stays(e)) this.changed.add(partOf(e.chatId));
+        this.index.restore(this.entries(parts, old, !!depth), (edits ?? []).filter(stays));
         this.restoreDepth(depth ?? {}, lost);
         this.dropped = undefined;
         this.restarted = undefined;
         this.expire();
         this.saveSoon();
+    }
+
+    /** Reads one part at a time without flattening or copying the whole index. Older records lack file fields. */
+    private *entries(parts: (Entry[] | null | undefined)[], old: Set<string>, current: boolean): Iterable<Entry> {
+        for (const part of parts) {
+            for (const e of part ?? []) {
+                const dropped = this.dropped?.has(e.chatId);
+                if (!current || dropped) this.changed.add(partOf(e.chatId));
+                if (!current) this.depthChanged = true;
+                if (!dropped && !old.has(e.chatId)) yield current ? e : completed(e);
+            }
+        }
     }
 
     /** Takes over how far each chat reached when it was saved, unless messages of it were lost or it started afresh. */
@@ -218,7 +231,7 @@ export class MessageIndex implements SearchDesk {
 
     /** Searches the messages of these chats, or of all of them. */
     async find(query: string, chatIds?: string[], narrow?: Narrow): Promise<Results> {
-        await this.open();
+        await this.ready();
         const chats = chatIds && new Set(chatIds);
         return {
             ...this.index.find(query, { ...(chats && { chats }), ...(narrow && { narrow }) }),
@@ -227,25 +240,25 @@ export class MessageIndex implements SearchDesk {
     }
 
     async activity(query: ActivityQuery): Promise<Collected> {
-        await this.open();
+        await this.ready();
         return this.index.activity(query);
     }
 
     async about(): Promise<Contents> {
-        await this.open();
+        await this.ready();
         this.expire();
         this.bytes ??= await this.records.size(NAMES);
         return { ...this.index.reach(), bytes: this.bytes, cleared: this.cleared };
     }
 
     async oldest(): Promise<Record<string, number>> {
-        await this.open();
+        await this.ready();
         return this.index.oldest();
     }
 
     clear(): Promise<void> {
         const wipe = async () => {
-            await this.open();
+            await this.ready();
             // All at once, so that nothing is left half deleted. Only then is it gone here too.
             await this.records.put({ ...Object.fromEntries(NAMES.map((n) => [n, undefined])), [CLEARED]: true });
             this.empty();
@@ -285,7 +298,7 @@ export class MessageIndex implements SearchDesk {
     private async save(): Promise<void> {
         clearTimeout(this.timer);
         this.timer = undefined;
-        await this.open();
+        await this.ready();
         this.expire();
         if (!this.changed.size && !this.depthChanged) return;
         const { changed, depthChanged, editsChanged } = this;
@@ -295,7 +308,10 @@ export class MessageIndex implements SearchDesk {
         // How far a chat was read says nothing without the part its messages are in.
         for (const p of new Set([...this.depth.keys()].map(partOf))) if (!this.present.has(p)) changed.add(p);
         const entries = new Map([...changed].map((p) => [p, [] as Entry[]]));
-        for (const id of this.index.chatIds()) entries.get(partOf(id))?.push(...this.index.in(id));
+        for (const id of this.index.chatIds()) {
+            const list = entries.get(partOf(id));
+            if (list) this.index.in(id, list);
+        }
         const records: Record<string, unknown> = depthChanged
             ? { [DEPTH]: Object.fromEntries(this.depth), [OLD_DEPTH]: undefined, [CLEARED]: undefined }
             : {};

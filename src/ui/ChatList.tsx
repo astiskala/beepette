@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ListChecks, Search, SquarePen } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Filter } from "../domain/filter.ts";
 import { listFor, listsMessages, type Conversation, type View } from "../domain/inbox.ts";
 import type { Status } from "../source/source.ts";
@@ -105,7 +105,7 @@ const rowStyle = (height: number, top: number) =>
 
 /** The list of chats, with the pinned ones first. */
 export function ChatList() {
-    const { pinned, rest } = useList();
+    const { pinned, rest, order } = useList();
     const { status, first, changes } = useSnapshot();
     const { ids: picked, busy } = usePicking();
     const picks = !!picked || !!busy;
@@ -125,11 +125,11 @@ export function ChatList() {
     const pins = useRef<HTMLDivElement>(null);
     const switcher = useRef<HTMLButtonElement>(null);
     const [margin, setMargin] = useState(0);
-    const order = [...pinned, ...rest];
     const kind = rowsFor(view, filter);
     const height = HEIGHT[kind] + ROOM[density];
     const Row = kind === "requests" ? RequestedChat : ChatRow;
     const { swipes, handlers } = useChatSwipe(order);
+    const getItemKey = useCallback((i: number) => rest[i]?.id ?? i, [rest]);
     // eslint-disable-next-line react-hooks/incompatible-library -- this component is not memoised by the compiler
     const rows = useVirtualizer({
         count: rest.length,
@@ -137,7 +137,7 @@ export function ChatList() {
         estimateSize: () => height,
         overscan: 8,
         scrollMargin: margin,
-        getItemKey: (i) => rest[i]?.id ?? i,
+        getItemKey,
     });
 
     // What is above the rows can grow, as a longer name takes a second line.

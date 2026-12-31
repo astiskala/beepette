@@ -191,6 +191,8 @@ export class Connection {
 
     /** Reads what was saved, sets up encryption and starts to sync. */
     async start(): Promise<void> {
+        // Overlap the WASM download with reading the saved sync. Initialization below reports any failure.
+        void sdk.preloadRustCrypto().catch(none);
         const [storageKey, queued] = await Promise.all([
             this.vault.cryptoStoreKey(),
             this.vault.get<Queued[]>("outbox"),

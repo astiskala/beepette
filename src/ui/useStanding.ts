@@ -14,7 +14,7 @@ import {
 } from "../domain/standing.ts";
 import type { Message } from "../domain/types.ts";
 import { isVerified, type Source } from "../source/source.ts";
-import { accountName, useInbox, usePage, useSnapshot, useSource } from "./data.ts";
+import { accountName, useInbox, usePage, useSnapshot, useSource, useSubscription } from "./data.ts";
 
 /** The picture for how a message stands. */
 export const STANDING_ICONS: Record<Standing, LucideIcon> = {
@@ -31,13 +31,13 @@ export const STANDING_ICONS: Record<Standing, LucideIcon> = {
 
 /** The chat's own copy of a message in the outbox. A queued edit shows on the message it changes, if that is loaded. */
 export const shownAs = (source: Source, m: Message): Message =>
-    source.page(m.chatId).messages.find((x) => m.queuedId !== undefined && x.queuedId === m.queuedId) ?? m;
+    m.queuedId === undefined ? m : (source.page(m.chatId).messages.find((x) => x.queuedId === m.queuedId) ?? m);
 
 /** How a message stands, and whether the outbox lists it. Only draws again when one of these changes. */
 export function useStanding(m: Message): { standing: Standing | undefined; listed: boolean } {
     const source = useSource();
     const listed = useSyncExternalStore(
-        (l) => source.subscribe(l),
+        useSubscription(source),
         () => listedIn(source.snapshot().outbox ?? [], m)?.stage,
     );
     return {

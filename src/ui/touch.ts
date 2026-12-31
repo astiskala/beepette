@@ -1,6 +1,6 @@
 /** @file Tells whether the person uses their fingers, and on how large a screen. */
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 /**
  * The same questions as the `touch:` and `phone:` variants in app.css. They ask for the main way of pointing, so a laptop
@@ -11,13 +11,16 @@ const PHONE = `${TOUCH} and (width < 48rem)`;
 
 /** Whether a media query holds, kept up to date. */
 function useMedia(query: string): boolean {
+    const media = useMemo(() => matchMedia(query), [query]);
     return useSyncExternalStore(
-        (changed) => {
-            const media = matchMedia(query);
-            media.addEventListener("change", changed);
-            return () => media.removeEventListener("change", changed);
-        },
-        () => matchMedia(query).matches,
+        useCallback(
+            (changed: () => void) => {
+                media.addEventListener("change", changed);
+                return () => media.removeEventListener("change", changed);
+            },
+            [media],
+        ),
+        () => media.matches,
     );
 }
 

@@ -1,30 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import type { Emoji } from "emojibase-data/en/compact.json?picker";
 import { QUICK, toned } from "../domain/emoji.ts";
 import { Waiting } from "./bits.tsx";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
 
-/** An emoji as the data package describes it. */
-interface Emoji {
-    unicode: string;
-    label: string;
-    tags?: string[];
-    order?: number;
-    skins?: { unicode: string }[];
-}
-
 /** How many emoji are in a row, which the arrow keys up and down skip. */
 const COLUMNS = 8;
 /** The most emoji to show at once. A search finds the others. */
 const MOST = 160;
-/** The list of emoji, once someone has looked for one. */
-let loaded: Promise<Emoji[]> | undefined;
-/** Loads every emoji, in the usual order. That happens the first time someone looks for one. */
-const loadAll = () =>
-    (loaded ??= import("emojibase-data/en/compact.json").then((m) =>
-        (m.default as Emoji[]).filter((e) => e.order !== undefined).toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    ));
-
 /**
  * A grid to find and pick an emoji. `only` limits the choice to what the network accepts. `verb` says what a pick does.
  */
@@ -43,18 +27,14 @@ export function EmojiPicker({
     const touch = useTouch();
     /** The emoji in the person's skin tone, unless the network only takes the plain one. */
     const dress = (emoji: string, skins?: Emoji["skins"]) => {
-        const best = toned(
-            emoji,
-            tone,
-            skins?.map((s) => s.unicode),
-        );
+        const best = toned(emoji, tone, skins);
         return !only || only.includes(best) ? best : emoji;
     };
     const grid = useRef<HTMLDivElement>(null);
     useEffect(() => {
         let on = true;
-        void loadAll().then(
-            (list) => on && setAll(list),
+        void import("emojibase-data/en/compact.json?picker").then(
+            (list) => on && setAll(list.default),
             () => undefined,
         );
         return () => {
@@ -64,9 +44,13 @@ export function EmojiPicker({
     const shown = useMemo(() => {
         const allowed = only && new Set(only);
         const q = query.trim().toLocaleLowerCase();
-        const list = allowed ? all.filter((e) => allowed.has(e.unicode)) : all;
-        const hits = q ? list.filter((e) => `${e.label} ${e.tags?.join(" ") ?? ""}`.toLowerCase().includes(q)) : list;
-        return hits.slice(0, MOST);
+        const hits: Emoji[] = [];
+        for (const e of all) {
+            if (allowed && !allowed.has(e.unicode)) continue;
+            if (!q || e.words.includes(q)) hits.push(e);
+            if (hits.length === MOST) break;
+        }
+        return hits;
     }, [all, only, query]);
     const move = (e: KeyboardEvent) => {
         const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLUMNS, ArrowUp: -COLUMNS }[e.key];

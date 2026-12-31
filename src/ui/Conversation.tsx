@@ -28,7 +28,7 @@ import { DropHint, MenuPanel } from "./Panel.tsx";
 /** The menu of the open chat. It adds to what a right click in the list offers, for the keyboard and for touch. */
 function ChatMenu({ c }: { c: Convo }) {
     const source = useSource();
-    const { pinned, rest } = useList();
+    const { order } = useList();
     const letterKeys = useUi((s) => s.letterKeys);
     const can = useSnapshot().changes === "on";
     return (
@@ -37,7 +37,7 @@ function ChatMenu({ c }: { c: Convo }) {
                 <EllipsisVertical size={18} />
             </Menu.Trigger>
             <MenuPanel align="end" sideOffset={6}>
-                {[DATE_ACTION, ...(can ? chatActions(source, c, [...pinned, ...rest]) : [])].map((a) => (
+                {[DATE_ACTION, ...(can ? chatActions(source, c, order) : [])].map((a) => (
                     <Menu.Item key={a.id} className={`pick menu-item ${a.danger ? "text-danger" : ""}`} onClick={a.run}>
                         <a.icon size={15} className={a.danger ? "" : "text-soft"} />
                         <span className="flex-1">{a.label}</span>

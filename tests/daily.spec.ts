@@ -80,6 +80,11 @@ test("shows an unfinished message in the list", async ({ page }) => {
 test("opens without a connection, once it is kept", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "Playwright can only do this in Chrome");
     await page.evaluate(() => navigator.serviceWorker.ready);
+    const files = await page.evaluate(async () => {
+        const cache = await caches.open((await caches.keys())[0]!);
+        return (await cache.keys()).map((r) => new URL(r.url).pathname);
+    });
+    expect(files.some((name) => name.endsWith(".wasm") || name.includes("search.worker-"))).toBe(false);
     for (const file of ["/preview.png", "/robots.txt"]) {
         expect(await page.evaluate(async (url) => !!(await caches.match(url)), file)).toBe(false);
     }

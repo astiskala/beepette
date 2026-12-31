@@ -35,6 +35,31 @@ describe("searching messages", () => {
         const index = filled(entry("one", { chatId: "a" }), entry("one", { chatId: "b" }));
         expect(index.find("one", { chats: new Set(["b"]) }).hits.map((h) => h.chatId)).toEqual(["b"]);
     });
+    it("counts only the selected chats and reports their oldest message, including equal dates", () => {
+        const index = filled(
+            entry("first", { at: 1 }),
+            entry("second", { at: 5, chatId: "a" }),
+            entry("third", { at: 5, chatId: "b" }),
+        );
+        expect(index.reach(new Set(["a", "b", "missing"]))).toEqual({ count: 2, since: 5 });
+        expect(index.reach(new Set())).toEqual({ count: 0 });
+        expect(index.oldest()).toEqual({ c: 1, a: 5, b: 5 });
+        const saved = index.in("a");
+        index.in("b", saved);
+        expect(saved.map((e) => e.text)).toEqual(["second", "third"]);
+        expect(saved[1]).not.toHaveProperty("folded");
+    });
+    it("tracks the next expiry through replacements and earlier arrivals", () => {
+        const index = filled(entry("old", { id: "a", until: 5 }), entry("last", { until: 30 }));
+        index.put(entry("later", { id: "a", until: 20 }));
+        expect(index.expire(5)).toEqual([]);
+        index.put(entry("early", { chatId: "b", until: 10 }));
+        expect(index.expire(10)).toEqual(["b"]);
+        expect(index.expire(19)).toEqual([]);
+        expect(index.expire(20)).toEqual(["c"]);
+        expect(index.reach().count).toBe(1);
+        expect(index.expire(30)).toEqual(["c"]);
+    });
     it("follows edits and deletions", () => {
         const index = filled(entry("old", { id: "1" }));
         expect(index.put(entry("new", { id: "1", at: 5 }))).toBe(true);
