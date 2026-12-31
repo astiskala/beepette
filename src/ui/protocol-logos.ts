@@ -1,3 +1,4 @@
+import beeper from "./protocol-icons/beeper.svg";
 import discord from "./protocol-icons/discord.svg";
 import googleChat from "./protocol-icons/googlechat.svg";
 import googleMessages from "./protocol-icons/googlemessages.svg";
@@ -12,6 +13,7 @@ import whatsApp from "./protocol-icons/whatsapp.svg";
 import x from "./protocol-icons/x.svg";
 
 const LOGOS = new Map([
+    ["beeper", beeper],
     ["discord", discord],
     ["google chat", googleChat],
     ["google messages", googleMessages],
