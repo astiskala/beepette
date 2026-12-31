@@ -63,9 +63,9 @@ Message HTML is parsed in a detached document, reduced to an allow-list of tags,
 
 ## Files you send
 
-Beepette removes the capture location from JPEG, PNG, WebP, HEIC, AVIF, MP4 and MOV files. If a file may hold a location that it can't reach, it warns you before you send.
+Beepette removes the capture location from JPEG, PNG, WebP, HEIC, AVIF, MP4 and MOV files. If a file may hold a location that it can't reach, as TIFF and most raw photos do, it warns you before you send.
 
-These keep their location without a warning: other formats, such as raw photos; the video inside a JPEG motion photo; and places written into subtitles, as some drones do.
+These keep their location without a warning: other formats; the video inside a JPEG motion photo; and places written into subtitles, as some drones do.
 
 In an encrypted chat, Beeper's server learns an upload's size and time, but not its name, type or contents.
 

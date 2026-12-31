@@ -24,7 +24,7 @@ import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { EmojiPicker } from "./Emoji.tsx";
 import { download } from "./files.ts";
 import { canForward } from "./forwarding.ts";
-import { copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
+import { copy, copyable, hasItems, infoLabel, react, startEdit, startReply } from "./messageTools.ts";
 import { QuickReactions } from "./QuickReactions.tsx";
 import { useUi } from "./state.ts";
 import { openThread, replyInThread } from "./threads.ts";
@@ -87,7 +87,7 @@ export function MessageItems({
                 </Menu.Item>
             )}
             {text && (
-                <Menu.Item className="pick menu-item" onClick={() => void navigator.clipboard.writeText(text)}>
+                <Menu.Item className="pick menu-item" onClick={() => void copy(text)}>
                     <Copy size={15} /> Copy text
                 </Menu.Item>
             )}

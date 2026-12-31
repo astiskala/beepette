@@ -3,7 +3,7 @@
  * is deleted, because nobody is signed in any more who could be meant to read it.
  */
 
-import type { Queued } from "../domain/outbox.ts";
+import { mayHaveLeft, type Queued } from "../domain/outbox.ts";
 import { partsOf } from "../domain/threads.ts";
 import type { Drafts, Leftover, Unfinished } from "../source/source.ts";
 import type { Vault } from "../storage/vault.ts";
@@ -37,7 +37,7 @@ export async function setAside(
         chat: chat(q.chatId),
         text: wordsOf(q),
         ...(q.file ? { file: { id: q.id, name: q.file.name, mime: q.file.mime } } : {}),
-        ...(q.state === "sending" || q.state === "unknown" ? { maybeSent: true } : {}),
+        ...(mayHaveLeft(q) ? { maybeSent: true } : {}),
     }));
     const drafted = Object.entries(drafts ?? {}).map(([id, d]): Leftover => ({ chat: chat(id), text: d.text }));
     const open = await Promise.all(

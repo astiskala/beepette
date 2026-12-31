@@ -7,6 +7,7 @@ import { ChatList } from "./ChatList.tsx";
 import { Conversation } from "./Conversation.tsx";
 import { InboxContext, SourceContext, useBuildInbox, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { Details } from "./Details.tsx";
+import { useDraftsFollow } from "./draftMoves.ts";
 import { FirstLoad } from "./FirstLoad.tsx";
 import { MOD, useShortcuts } from "./keys.ts";
 import { fitsBeside, useLayout } from "./layout.ts";
@@ -52,6 +53,7 @@ function Shell() {
     useAlerts(inbox);
     useActivityFeed();
     useArchiveOnReply(inbox, order);
+    useDraftsFollow(inbox.all);
     useNoStrayDrop();
     const c = selected ? inbox.byId.get(selected) : undefined;
     useBackButton();

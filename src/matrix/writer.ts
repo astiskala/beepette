@@ -12,7 +12,7 @@ import { peopleIn } from "../domain/mentions.ts";
 import { toHtml } from "../domain/rich.ts";
 import type { Media, Rich } from "../domain/types.ts";
 import type { Organise } from "../source/source.ts";
-import type { Check, GuardState, Sending } from "./guard.ts";
+import { allowing, type Check, type GuardState, type Sending } from "./guard.ts";
 import { smallOf } from "./queue.ts";
 import { fileContent, STICKER, upload, type Upload } from "./media.ts";
 import { raw } from "./rawClient.ts";
@@ -24,6 +24,13 @@ const INBOX = "/_matrix/client/unstable/com.beeper.inbox";
 /** Stops a change for a reason the person can read. */
 export class Blocked extends Error {}
 
+/**
+ * Whether a request ended without an answer. Firefox can hold one while it is offline, until it takes too long and is
+ * cut off.
+ */
+export const isCutOff = (e: unknown): boolean =>
+    e instanceof sdk.ConnectionError || (e instanceof DOMException && ["AbortError", "TimeoutError"].includes(e.name));
+
 /** What the person sees when Beeper turns something down. Never includes an address or an id. */
 export function refusal(e: unknown): string {
     if (e instanceof Blocked) return e.message;
@@ -33,9 +40,7 @@ export function refusal(e: unknown): string {
         if (e.errcode === "M_UNKNOWN_TOKEN") return "This browser is signed out.";
         return "Beeper answered with an error.";
     }
-    // Firefox can hold a request while it is offline, until it takes too long and is cut off.
-    const cutOff = e instanceof DOMException && ["AbortError", "TimeoutError"].includes(e.name);
-    if (cutOff || e instanceof sdk.ConnectionError) return "Can't reach Beeper.";
+    if (isCutOff(e)) return "Can't reach Beeper.";
     return "Something went wrong before it left this browser.";
 }
 
@@ -147,18 +152,18 @@ export async function deliver(client: MatrixClient, guard: GuardState, item: Que
         left: false,
         stop,
     };
-    guard.sending.set(item.id, entry);
-    try {
+    const send = async () => {
         const earlier = pending(room, item.id);
         // Resending repeats the same encrypted event, so even its contents match the first try.
         if (earlier) await client.resendEvent(earlier, room);
         else await raw(client).sendEvent(item.chatId, kind ?? "m.room.message", contentOf(item, room), item.id);
+    };
+    try {
+        await allowing(guard.sending, item.id, entry, send);
         return { kind: "accepted" };
     } catch (e) {
         const stopped = entry.left ? undefined : stop();
         return stopped ? { kind: "rejected", reason: stopped } : outcomeOf(e, entry.left);
-    } finally {
-        guard.sending.delete(item.id);
     }
 }
 
@@ -276,15 +281,14 @@ export async function react(
     const reason = stop();
     if (reason) throw new Blocked(reason);
     const id = `beepette-${crypto.randomUUID()}`;
-    guard.sending.set(id, { chatId, type: "m.reaction", left: false, stop });
+    const entry: Sending = { chatId, type: "m.reaction", left: false, stop };
     const content = { "m.relates_to": { rel_type: sdk.RelationType.Annotation as const, event_id: messageId, key } };
     try {
-        return (await client.sendEvent(chatId, sdk.EventType.Reaction, content, id)).event_id;
+        const send = () => client.sendEvent(chatId, sdk.EventType.Reaction, content, id);
+        return (await allowing(guard.sending, id, entry, send)).event_id;
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
-    } finally {
-        guard.sending.delete(id);
     }
 }
 
@@ -313,14 +317,13 @@ export async function signal(
     const reason = stop() ?? (encrypted === undefined ? UNSURE : undefined);
     if (reason) throw new Blocked(reason);
     const id = `beepette-${crypto.randomUUID()}`;
-    guard.sending.set(id, { chatId, type: encrypted ? "m.room.encrypted" : type, left: false, stop });
+    const entry: Sending = { chatId, type: encrypted ? "m.room.encrypted" : type, left: false, stop };
     try {
-        return (await raw(client).sendEvent(chatId, type, content, id)).event_id;
+        const send = () => raw(client).sendEvent(chatId, type, content, id);
+        return (await allowing(guard.sending, id, entry, send)).event_id;
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
-    } finally {
-        guard.sending.delete(id);
     }
 }
 
@@ -335,14 +338,11 @@ export async function redact(
     const reason = stop();
     if (reason) throw new Blocked(reason);
     const id = `beepette-${crypto.randomUUID()}`;
-    guard.removing.set(eventId, stop);
     try {
-        await client.redactEvent(chatId, eventId, id);
+        await allowing(guard.removing, eventId, stop, () => client.redactEvent(chatId, eventId, id));
     } catch (e) {
         cancel(client, chatId, id);
         throw e;
-    } finally {
-        guard.removing.delete(eventId);
     }
 }
 

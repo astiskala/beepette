@@ -141,3 +141,23 @@ test("drafts can be selected like other chats, with nothing to discard by mistak
     await expect(page.getByRole("button", { name: "Discard all" })).toBeVisible();
     await expect(row(page, "studio")).toContainText("Half a thought");
 });
+
+test("a draft follows its chat into a merged chat, and out again", async ({ page }) => {
+    await write(page, "kavya", "Half a thought");
+    await row(page, "kavya").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Merge with another chat" }).click();
+    const dialog = page.getByRole("dialog", { name: "Merge chats" });
+    await dialog.getByRole("searchbox", { name: "Find a chat" }).fill("daniela");
+    await dialog.getByRole("checkbox", { name: "Daniela Ibarra Google Messages" }).check();
+    await dialog.getByLabel("Name").fill("Both of them");
+    const place = await box(page).getAttribute("aria-label");
+    await dialog.getByRole("button", { name: "Merge", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Both of them" })).toBeVisible();
+    await expect(box(page)).toHaveValue("Half a thought");
+    await expect(page.getByRole("button", { name: `Send on ${place?.split(" on ")[1]}` })).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await row(page, "kavya").click();
+    await expect(box(page)).toHaveValue("Half a thought");
+    await row(page, "daniela").click();
+    await expect(box(page)).toHaveValue("");
+});

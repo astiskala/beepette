@@ -1,6 +1,6 @@
 /** @file Downloads, unlocks, locks and uploads the files of messages, and writes the content that points to them. */
 
-import type { Check, GuardState } from "./guard.ts";
+import { allowing, type Check, type GuardState } from "./guard.ts";
 import { Attachment, EncryptedAttachment } from "@matrix-org/matrix-sdk-crypto-wasm";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient } from "matrix-js-sdk";
@@ -154,19 +154,11 @@ export async function upload(
     { guard, encrypt, stop }: Upload,
 ): Promise<Json> {
     const put = async (body: BodyInit, type: string) => {
-        guard.uploading.set(body, stop);
-        try {
-            const r = await client.http.authedRequest<{ content_uri: string }>(
-                sdk.Method.Post,
-                "/upload",
-                undefined,
-                body,
-                { prefix: "/_matrix/media/v3", headers: { "Content-Type": type }, localTimeoutMs: LIMIT },
-            );
-            return r.content_uri;
-        } finally {
-            guard.uploading.delete(body);
-        }
+        const options = { prefix: "/_matrix/media/v3", headers: { "Content-Type": type }, localTimeoutMs: LIMIT };
+        const r = await allowing(guard.uploading, body, stop, () =>
+            client.http.authedRequest<{ content_uri: string }>(sdk.Method.Post, "/upload", undefined, body, options),
+        );
+        return r.content_uri;
     };
     if (!encrypt) return { url: await put(data, mime) };
     const locked = Attachment.encrypt(new Uint8Array(data));

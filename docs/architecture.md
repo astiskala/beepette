@@ -20,6 +20,13 @@ It is built on matrix-js-sdk with its Rust encryption. The interface is its own,
 
 The Matrix library's types only know events in the Matrix specification. `src/matrix/rawClient.ts` is the one place that gets around that, and names each of Beeper's events that the app may read or write through it.
 
+Some things are reserved for a few files within a folder, so that a new feature can't get around them by accident. `eslint.config.js` and `.dependency-cruiser.js` list those files, and `npm run architecture` tries the rules on code that breaks them.
+
+- Requests leave through `src/matrix/guard.ts`. The exceptions are fault reports and the service worker.
+- What the guard lets through is announced with its `allowing` or `during`, which always withdraw the permission again.
+- Only the files that send or change something may call the library's methods for that, or use `rawClient.ts`.
+- Only the stores open the vault, and only the page's settings and notes for the next start use the browser's plain storage.
+
 `main.tsx` picks the live or demo entry point. `src/matrix/app.ts` owns the account and the page's lifecycle, `src/matrix/session.ts` the connection, and `src/matrix/source.ts` puts the live source together from smaller parts. `src/sw.ts` is a service worker that caches only the app's own files, and never handles a request to Beeper or anything from an account.
 
 GitHub publishes beepette.app and its monitoring Worker from `main` once every [check](../.github/workflows/check.yml) passes. A fork publishes nothing, even with its own Cloudflare account set up. Wrangler has a lockfile of its own in `deploy`, because it runs with the key to the live site, and no other job or contributor needs it.
@@ -54,6 +61,7 @@ Messages, edits, files and polls go through `src/domain/outbox.ts`:
 3. If the answer is lost, the message becomes "can't tell" and holds back the ones after it. It is settled if it turns up in the chat. Otherwise the person decides. It is never repeated automatically, because whether Beeper drops a repeated transaction id is unconfirmed.
 4. After a reload, nothing goes out by itself.
 5. A message stopped by a lost connection before its request left goes out once the connection is back.
+6. A message that may have arrived once stays "can't tell" if a later try fails, even when that try didn't leave.
 
 `src/domain/standing.ts` holds what each state is called, what it means and which steps are safe. The chat, the message window, the Outbox and Troubleshooting all take their words from it, so a new state or cause belongs there. It names a cause only if the queue or the network's bridge reported one.
 
@@ -78,7 +86,7 @@ Forwarding fills the other chat's composer instead of sending. Every rule for or
 
 ## Changing chats
 
-Changes show at once and are written in order. If one fails, the screen returns to what Beeper holds. A change made of several requests isn't rolled back when a later one fails; the person is told that only part of it was saved. A change that Beeper accepted but that hasn't come back in a sync is reported as that, neither done nor failed.
+Changes show at once and are written in order. If one fails, only that one is taken back on the screen. A change made of several requests isn't rolled back when a later one fails; the person is told that only part of it was saved. A change that Beeper accepted but that hasn't come back in a sync is reported as that, neither done nor failed.
 
 - **Merged chats** are Matrix rooms that list their members and hold no messages. The current records are fetched before each change, unknown fields are kept, and an unfamiliar form is left alone, since a wrong guess could break the chat in every Beeper app. Splitting leaves only the merged room.
 - **Pin order** is one record shared by every Beeper app. Beepette starts from the newest version and moves only the pins on screen.
@@ -125,6 +133,8 @@ A new browser is verified by comparing emojis with another device or with the re
 - Signing out first stops everything that could still write, then tells the server and erases the databases.
 - When Beeper ends the session, because the device was removed or its access expired, the page stops, writes down what the person hasn't sent (`src/matrix/leftovers.ts`), deletes every other record and reloads. Nothing is deleted until that list is saved. A page that closes halfway finishes the next time it opens. The encryption library's database stays until the person signs in again.
 - A saved account is bound to the homeserver it signed in to, so its token never goes to another one.
+
+When a chat is merged or a merged chat is split, here or in another of Beeper's apps, its draft goes along and keeps the network it was written for (`src/ui/draftMoves.ts`).
 
 Discarding a draft never changes which network the person picked for a merged chat. Drafts are not synced, because Beeper encrypts its own ([MSC4483](https://github.com/matrix-org/matrix-spec-proposals/pull/4483)) with a key that only the recovery key opens, and Beepette doesn't keep that.
 

@@ -4,7 +4,7 @@
  * docs/protocol.md.
  */
 
-import { obj, type ACCEPT, type DELETE_CHAT } from "../beeper/formats.ts";
+import { obj, type ACCEPT, type DELETE_CHAT, type Json } from "../beeper/formats.ts";
 import type { POLL, VOTE } from "../beeper/polls.ts";
 
 /** Whether a request may leave, or why not. */
@@ -68,6 +68,29 @@ export interface GuardState {
     merging: Set<string>;
     /** Aborted when this page is done with the account. Cuts off what is under way, and nothing follows. */
     ended: AbortController;
+}
+
+/**
+ * Lets something past the guard while it runs. The permission ends with it, unless another for the same thing has taken
+ * its place.
+ */
+export async function allowing<K, V, T>(now: Map<K, V>, key: K, value: V, run: () => Promise<T>): Promise<T> {
+    now.set(key, value);
+    try {
+        return await run();
+    } finally {
+        if (now.get(key) === value) now.delete(key);
+    }
+}
+
+/** Lets one step or call past the guard while it runs. */
+export async function during<K, T>(now: Set<K>, step: K, run: () => Promise<T>): Promise<T> {
+    now.add(step);
+    try {
+        return await run();
+    } finally {
+        now.delete(step);
+    }
 }
 
 /** A guard that lets nothing be changed yet. */
@@ -231,32 +254,42 @@ const changes = (method: string, rest: string, state: GuardState, body: unknown)
     (method === "PUT" &&
         (asked(REDACT, rest, state.removing) || sets(rest, state) || asked(TYPING, rest, state.typing))) ||
     starts(method, rest, state, body) ||
-    state.merging.has(mergeStep(method, rest) ?? "");
+    state.merging.has(mergeStep(method, rest, body) ?? "");
 
 /** Whether a request makes a new room that invites the one person who was asked for, and does nothing else. */
 function starts(method: string, rest: string, state: GuardState, body: unknown): boolean {
     if (method !== "POST" || rest !== "/createRoom" || !state.starting.size || typeof body !== "string") return false;
-    const room = JSON.parse(body) as { invite?: unknown[] };
+    const room = JSON.parse(body) as { invite?: unknown[]; preset?: unknown; initial_state?: Json[] };
     const [personId] = room.invite ?? [];
     const stop = typeof personId === "string" ? state.starting.get(personId) : undefined;
-    const plain = Object.keys(room).every((k) => ["preset", "is_direct", "invite", "initial_state"].includes(k));
+    const plain =
+        Object.keys(room).every((k) => ["preset", "is_direct", "invite", "initial_state"].includes(k)) &&
+        room.preset === "trusted_private_chat" &&
+        (room.initial_state ?? []).every((e) => e.type === "m.room.encryption");
     return plain && room.invite?.length === 1 && stop !== undefined && stop() === undefined;
 }
 
+/** Whether a new room is closed to everyone else, as a merged chat has to be. */
+function isPrivate(body: unknown): boolean {
+    if (typeof body !== "string") return false;
+    const { preset, visibility, ...more } = JSON.parse(body) as Json;
+    return preset === "private_chat" && visibility === "private" && !("invite" in more) && !("invite_3pid" in more);
+}
+
 /** Names a request that makes, changes or ends a merged chat, with the rooms it touches. */
-function mergeStep(method: string, rest: string): string | undefined {
-    if (method === "POST" && rest === "/createRoom") return "create";
+function mergeStep(method: string, rest: string, body: unknown): string | undefined {
+    if (method === "POST" && rest === "/createRoom") return isPrivate(body) ? "create" : undefined;
     const [, room, child] = (method === "PUT" ? CHILD.exec(rest) : null) ?? [];
     if (room && child) return `child ${decodeURIComponent(room)} ${decodeURIComponent(child)}`;
     const [, left, how] = (method === "POST" ? LEAVE.exec(rest) : null) ?? [];
     return left && how ? `${how} ${decodeURIComponent(left)}` : undefined;
 }
 
-/** The outbox entry this request belongs to, if the chat and type are the ones it was given and it may still go. */
+/** What this request was announced as, if the chat and type are the same, it may still go and it hasn't left before. */
 function sendingFor(rest: string, state: GuardState): Sending | undefined {
     const [, chatId, type, id] = (SEND.exec(rest) ?? []).map(decodeURIComponent);
     const entry = state.sending.get(id ?? "");
-    return entry && entry.chatId === chatId && entry.type === type && !entry.stop() ? entry : undefined;
+    return entry && entry.chatId === chatId && entry.type === type && !entry.left && !entry.stop() ? entry : undefined;
 }
 
 /** Names one setting of one chat. For a membership it takes the person it is about. */

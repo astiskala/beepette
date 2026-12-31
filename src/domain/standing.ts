@@ -125,6 +125,9 @@ function meaning(m: Message, standing: Standing, { place, connection }: Around):
         case "unknown":
             if (m.queuedId === undefined)
                 return `Beeper has it, but can't tell whether it got to ${place}.${reported(m)}${m.edited ? "" : ` ${CHECK_FIRST}`}`;
+            // The reason is that of the last try. One before it had no answer.
+            if (m.problem)
+                return `${m.problem} An earlier try may have arrived. Check in Beeper before trying again, or it may arrive twice.`;
             return "No answer came back. Check in Beeper before trying again, or it may arrive twice.";
     }
 }

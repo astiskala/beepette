@@ -389,4 +389,15 @@ describe("other kinds of picture", () => {
         expect(cleaned(make("meta", tables(start), box("mvex"))).unsure).toBe(true);
         expect(cleaned(make("vide", [], box("cmov"))).unsure).toBe(true);
     });
+    it.each([true, false])(
+        "warns of a place in a TIFF or raw photo, and leaves the file whole, little-endian %s",
+        (l) => {
+            const tiff = (segment: number[]) => new Uint8Array(segment.slice(10));
+            const placed = tiff(withPlace(l));
+            expect(mayNamePlace(placed.slice(0, 12))).toBe(true);
+            expect(cleaned(placed)).toEqual({ data: placed, unsure: true });
+            const plain = tiff(exif([{ entries: [upright] }], l));
+            expect(cleaned(plain)).toEqual({ data: plain, unsure: false });
+        },
+    );
 });

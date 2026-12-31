@@ -526,7 +526,11 @@ describe("when Beeper ends the session", () => {
         const session = await signedIn();
         const vault = await Vault.open();
         await vault.put({
-            outbox: [queued, { ...queued, id: "q2", text: "", file, state: "waiting" }],
+            outbox: [
+                queued,
+                { ...queued, id: "q2", text: "", file, state: "waiting" },
+                { ...queued, id: "q3", text: "Once more", state: "waiting", doubt: true },
+            ],
             drafts: {
                 "!a:s": { text: "Half a tho", reply: { senderName: "Dana" } },
                 "!b:s": { text: " " },
@@ -554,6 +558,7 @@ describe("when Beeper ends the session", () => {
         expect(stage.left).toEqual([
             { chat: "Unknown chat", text: "On my way", maybeSent: true },
             { chat: "Unknown chat", text: "", file: { id: "q2", name: "list.txt", mime: "text/plain" } },
+            { chat: "Unknown chat", text: "Once more", maybeSent: true },
             { chat: "Unknown chat", text: "Half a tho" },
             { chat: "Unknown chat", text: "In a thread" },
             { chat: "Unknown chat", text: "", file: expect.objectContaining({ name: "photo.png" }) as unknown },

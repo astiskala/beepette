@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import type { IConfiguration } from "dependency-cruiser";
+import { ESLint } from "eslint";
 
 const { default: cruiser } = (await import(resolve(".dependency-cruiser.js"))) as { default: IConfiguration };
 
@@ -26,13 +27,17 @@ test("the architecture rules distinguish lazy startup, tests and runtime depende
             "tsconfig.json": '{"compilerOptions":{"module":"ESNext","moduleResolution":"bundler"}}',
             "src/main.tsx": 'import("./matrix/app.ts"); import("./matrix/writer.ts");',
             "src/sw.ts": 'import "./storage/vault.ts";',
-            "src/storage/vault.ts": "export {};",
+            "src/storage/vault.ts": "export type Vault = string;",
             "src/matrix/app.ts":
                 'import type { Session } from "./session.ts"; import("./session.ts"); import "./draftStore.ts"; import "./helper.ts"; import "./saved.ts"; import "./snapshotWriter.ts";',
             "src/matrix/snapshotWriter.ts": 'import "./session.ts";',
             "src/matrix/saved.ts": 'import "./session.ts";',
             "src/matrix/session.ts": 'import "./writer.ts"; export type Session = string;',
-            "src/matrix/helper.ts": 'import "./session.ts";',
+            "src/matrix/helper.ts":
+                'import "./session.ts"; import type { Raw } from "./rawClient.ts"; import type { Vault } from "../storage/vault.ts";',
+            "src/matrix/pins.ts": 'import "./rawClient.ts";',
+            "src/matrix/syncStore.ts": 'import "../storage/vault.ts";',
+            "src/matrix/rawClient.ts": "export type Raw = string;",
             "src/matrix/draftStore.ts": 'import type { Drafts } from "../source/source.ts"; import "./writer.ts";',
             "src/matrix/writer.ts": 'import "./testing.ts";',
             "src/matrix/testing.ts": "export {};",
@@ -74,6 +79,8 @@ test("the architecture rules distinguish lazy startup, tests and runtime depende
                 "worker-boundary: src/sw.ts -> src/storage/vault.ts",
                 "sdk-loads-late: src/matrix/app.ts -> src/matrix/helper.ts",
                 "sdk-loads-late: src/matrix/saved.ts -> src/matrix/session.ts",
+                "few-write-beyond-the-types: src/matrix/helper.ts -> src/matrix/rawClient.ts",
+                "few-open-the-vault: src/matrix/helper.ts -> src/storage/vault.ts",
                 "snapshot-writer-boundary: src/matrix/snapshotWriter.ts -> src/matrix/session.ts",
                 "draft-store-boundary: src/matrix/draftStore.ts -> src/matrix/writer.ts",
                 "no-test-code-in-app: src/matrix/writer.ts -> src/matrix/testing.ts",
@@ -114,4 +121,34 @@ test("every folder in src has a rule, and docs/architecture.md says the same", (
     };
     assert.deepEqual([...documented.keys()].sort(), names);
     for (const name of names) assert.equal(listed(name), allowed(name)?.split(", ").sort().join(", "), name);
+});
+
+/** Code that only some files may hold, the one where it belongs, and what the others are told. */
+const RESERVED = [
+    ["guard.typing.set(1, 2);", "src/matrix/guard.ts", "allowing()"],
+    ["this.guard.merging.delete(1);", "src/matrix/guard.ts", "allowing()"],
+    ["void client.createRoom({});", "src/matrix/starting.ts", "may change anything at Beeper"],
+    ["void raw(client).sendEvent(1);", "src/matrix/writer.ts", "may change anything at Beeper"],
+    ["void client.setAccountDataRaw(1);", "src/matrix/pins.ts", "may change anything at Beeper"],
+    ["void globalThis.fetch(1);", "src/matrix/guard.ts", "src/matrix/guard.ts"],
+    ["navigator.sendBeacon(1);", "src/ui/health.ts", "fault reports"],
+    ["localStorage.clear();", "src/ui/state.ts", "src/storage/vault.ts"],
+    ["indexedDB.open(1);", "src/storage/vault.ts", "src/storage/vault.ts"],
+] as const;
+
+test("the lint rules keep requests, permissions and storage in the files that own them", async () => {
+    const lint = new ESLint({ ruleFilter: ({ ruleId }) => ruleId.startsWith("no-restricted-") });
+    /** What the restrictions say about this code in this file. */
+    const told = async (code: string, filePath: string) =>
+        (await lint.lintText(code, { filePath })).flatMap((r) =>
+            r.messages.filter((m) => m.ruleId?.startsWith("no-restricted-")).map((m) => m.message),
+        );
+    for (const [code, owner, says] of RESERVED) {
+        const [first = "", ...more] = await told(code, "src/matrix/history.ts");
+        assert.ok(first.includes(says) && !more.length, `${code} ${first}`);
+        assert.deepEqual(await told(code, owner), [], `${code} in ${owner}`);
+    }
+    // What is reserved for one file leaves the other rules on there.
+    assert.equal((await told("a.innerHTML = 1 as never;", "src/matrix/guard.ts")).length, 2);
+    assert.equal((await told("void fetch(1); new WebSocket(1);", "src/matrix/history.ts")).length, 2);
 });

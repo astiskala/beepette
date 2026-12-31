@@ -10,6 +10,7 @@ import type { ActivityRequest } from "../domain/activity.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import type { Activity } from "../source/source.ts";
 import { coveredBy, keptOf } from "./covered.ts";
+import { lasts, stateOf } from "./readable.ts";
 import { aboutMe, disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Goal, type Results, type SearchDesk } from "./messageIndex.ts";
 import { UnreadMessages } from "./unread.ts";
@@ -34,16 +35,6 @@ export interface Reach {
 /** Older messages of a chat, and the place in it that they were asked for from. */
 type Page = Awaited<ReturnType<MatrixClient["createMessagesRequest"]>> & { from: string };
 
-/** What to keep in mind about an event that was read. It is read again when any of it changes. */
-const stateOf = (e: MatrixEvent) =>
-    [e.getId(), e.status, e.getType(), e.isRedacted(), e.isDecryptionFailure(), e.replacingEvent()?.getId()].join(" ");
-
-/** Whether a message may be kept for now. Without a known end it might stay here after the network deleted it. */
-const lasts = (e: MatrixEvent): boolean => {
-    const end = disappears(e);
-    return !end || (end.at !== undefined && end.at > Date.now());
-};
-
 /** Hands messages to search as they are unlocked, and reads older ones for it. */
 export class Indexer {
     private readonly depth = new Map<string, Depth>();
@@ -51,6 +42,8 @@ export class Indexer {
     private readonly restarted = new Set<string>();
     /** Deleted while this page was open. The key of one that was locked can still arrive. */
     private readonly gone = new Set<string>();
+    /** Left, and out of the index until the person is back. */
+    private readonly left = new Set<string>();
     /** How far back to read the chats that have to be read afresh, for as long as that isn't done. */
     readonly goals = new Map<string, Goal>();
     /** The person cleared the index, and nothing goes in until they want it again. */
@@ -76,7 +69,8 @@ export class Indexer {
     async start(): Promise<void> {
         const [depths, { cleared }] = await Promise.all([this.desk.open(), this.desk.about()]);
         if (cleared) this.empty();
-        for (const [id, { goal }] of Object.entries(depths)) if (goal !== undefined) this.goals.set(id, goal);
+        for (const [id, { goal }] of Object.entries(depths))
+            if (goal !== undefined && !this.left.has(id)) this.goals.set(id, goal);
         for (const [id, saved] of Object.entries(depths))
             if (!this.restarted.has(id)) {
                 for (const e of saved.locked ?? []) this.lockedIn(id).add(e);
@@ -109,6 +103,7 @@ export class Indexer {
         const end = performance.now() + SLICE;
         for (const id of this.queue) {
             this.queue.delete(id);
+            this.left.delete(id);
             const room = this.client.getRoom(id);
             if (room) this.readRoom(room);
             if (performance.now() > end) break;
@@ -172,7 +167,8 @@ export class Indexer {
 
     /** Looks at one event, and adds, changes or removes what the index holds of it. */
     private take(room: Room, e: MatrixEvent): void {
-        if (this.cleared) return;
+        // A page or a key can still arrive for a chat that was left.
+        if (this.cleared || this.left.has(room.roomId)) return;
         const state = stateOf(e);
         if (this.seen.get(e) === state) return;
         this.seen.set(e, state);
@@ -257,7 +253,10 @@ export class Indexer {
 
     /** Drops everything the index holds of a chat, for example after leaving it. */
     forget(chatId: string): void {
-        if (!this.depth.has(chatId)) return;
+        if (this.left.has(chatId)) return;
+        this.left.add(chatId);
+        this.goals.delete(chatId);
+        this.queue.delete(chatId);
         this.reset(chatId);
         this.change((c) => c.forget.push(chatId));
     }

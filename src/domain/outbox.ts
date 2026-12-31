@@ -41,6 +41,8 @@ export interface Queued {
     readonly thread?: { id: string; last: string };
     readonly at: number;
     state: "waiting" | "sending" | "failed" | "unknown";
+    /** An earlier try may have arrived. Whatever becomes of the next one, it can't be called unsent any more. */
+    doubt?: true;
     problem?: string;
 }
 
@@ -53,6 +55,12 @@ export function progressOf(queue: readonly Queued[]): { item: Queued; stage: Sta
         return { item, stage };
     });
 }
+
+/** Whether a message may have left this browser, so that sending its words again could repeat it. */
+export const mayHaveLeft = ({ state, doubt }: Queued): boolean => state === "sending" || state === "unknown" || !!doubt;
+
+/** How a message stands after a try that certainly didn't send it. An earlier one may have. */
+const unsent = ({ doubt }: Queued): Queued["state"] => (doubt ? "unknown" : "failed");
 
 /** What became of an attempt to send a message. */
 export type Outcome =
@@ -112,7 +120,8 @@ export class Outbox {
     restore(items: Queued[]): void {
         this.items = items.map((i) => {
             if (i.state === "sending") return { ...i, state: "unknown" };
-            if (i.state === "waiting") return { ...i, state: "failed", problem: "Beepette closed before it was sent." };
+            if (i.state === "waiting")
+                return { ...i, state: unsent(i), problem: "Beepette closed before it was sent." };
             return i;
         });
     }
@@ -167,7 +176,7 @@ export class Outbox {
     /** Saved even while it can't leave yet, so closing the page doesn't lose it. If that fails, the person has to know. */
     private keep(item: Queued): void {
         void Promise.all([this.save(), this.io.secure(item)]).catch(() => {
-            if (item.state === "waiting" && this.items.includes(item)) this.mark(item, "failed", UNSAVED);
+            if (item.state === "waiting" && this.items.includes(item)) this.mark(item, unsent(item), UNSAVED);
         });
     }
 
@@ -187,6 +196,7 @@ export class Outbox {
     retry(id: string): void {
         const item = this.items.find((i) => i.id === id);
         if (item?.state !== "failed" && item?.state !== "unknown") return;
+        if (item.state === "unknown") item.doubt = true;
         item.state = "waiting";
         delete item.problem;
         this.io.changed(item.chatId);
@@ -287,7 +297,7 @@ export class Outbox {
             this.mark(item, "sending");
             await this.save();
         } catch {
-            if (this.items.includes(item)) this.mark(item, "failed", UNSAVED);
+            if (this.items.includes(item)) this.mark(item, unsent(item), UNSAVED);
             return !this.items.includes(item);
         }
         if (this.stopped) return false;
@@ -302,7 +312,7 @@ export class Outbox {
                 this.take(item);
                 break;
             case "rejected":
-                this.mark(item, "failed", outcome.reason);
+                this.mark(item, unsent(item), outcome.reason);
                 break;
             case "unknown":
                 this.mark(item, "unknown");

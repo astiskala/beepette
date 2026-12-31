@@ -49,6 +49,15 @@ export function reactFast(source: Source, m: Message, can: boolean, chat: Chat |
     else say(`This chat's network doesn't accept ${key}.`);
 }
 
+/** Copies words, and says so if the browser refuses. */
+export async function copy(text: string): Promise<void> {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch {
+        say("Your browser didn't allow copying. Try again.");
+    }
+}
+
 /** The words of a message, if it has any. */
 export const copyable = (m: Message) =>
     m.body.kind === "text" || m.body.kind === "notice" ? m.body.text : "mime" in m.body ? m.body.caption : undefined;

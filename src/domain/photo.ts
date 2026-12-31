@@ -49,11 +49,18 @@ interface Cleaned {
 /** Wraps a cleaner that follows every part of its format, so it is never unsure. */
 const sure = (clean: (photo: Bytes) => Bytes) => (photo: Bytes) => ({ data: clean(photo), unsure: false });
 
+/**
+ * Looks for a place in a TIFF picture, which most raw photos are too. The whole file is one EXIF record, and XMP can lie
+ * anywhere in it, so nothing is changed.
+ */
+const checkTiff = (photo: Bytes): Cleaned => ({ data: photo, unsure: blankPlace(photo.slice()) });
+
 /** Each format that can name a place, with the bytes that give it away and where they are. */
 const KINDS: { at: number; mark: Uint8Array; clean: (photo: Bytes) => Cleaned }[] = [
     { at: 0, mark: new Uint8Array([0xff, 0xd8]), clean: sure(cleanJpeg) },
     { at: 0, mark: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), clean: sure(cleanPng) },
     { at: 8, mark: bytes("WEBP"), clean: sure(cleanWebp) },
+    ...["II*\0", "MM\0*"].map((s) => ({ at: 0, mark: bytes(s), clean: checkTiff })),
     // HEIC, AVIF and MP4 start with the first, and QuickTime with any of them.
     ...["ftyp", "moov", "mdat", "wide", "free", "skip"].map((s) => ({ at: 4, mark: bytes(s), clean: cleanBoxes })),
 ];

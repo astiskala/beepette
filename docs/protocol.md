@@ -191,7 +191,7 @@ What the bridges declare. Beepette reads it from the bridge each time, so this t
 | `PUT /rooms/{chat}/redact/{event}/{id}`                                                                            | Only what the person is deleting                                                                   |
 | `PUT /rooms/{chat}/typing/{me}`                                                                                    | Only while the person writes there. Never to someone whose request isn't accepted                  |
 | `PUT /rooms/{chat}/state/{type}` for the timer, name, topic, or one member                                         | Only the setting the person is changing                                                            |
-| `POST /createRoom`                                                                                                 | Only while merging, or starting a chat with the one person invited                                 |
+| `POST /createRoom`                                                                                                 | Only a private room while merging, or a chat with the one person invited                           |
 | `PUT /rooms/{merged chat}/state/m.space.child/{chat}`                                                              | Only the link being changed                                                                        |
 | `POST /rooms/{room}/leave`, `/forget`                                                                              | Only a merged chat being split, or a new room that didn't become a chat                            |
 

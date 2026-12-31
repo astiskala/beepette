@@ -551,6 +551,16 @@ describe("changing a chat", () => {
         await expect(change).rejects.toThrow("Beeper didn't allow it.");
         await vi.waitFor(() => expect(chat()?.archived).toBe(false));
     });
+    it("puts back only the change that failed, when several were made", async () => {
+        await testRoom(client, [...chatStates(), ordered(text(FRIEND, "hi"), 3)]);
+        start();
+        answers.inbox_state = () => json({ errcode: "M_FORBIDDEN" }, 403);
+        const archiving = source.organise(CHAT, { archived: true });
+        const muting = source.organise(CHAT, { muted: true });
+        await expect(archiving).rejects.toThrow("Beeper didn't allow it.");
+        await muting;
+        await vi.waitFor(() => expect(chat()).toMatchObject({ archived: false, muted: true }));
+    });
     it("ends a change early when something new arrives", async () => {
         const room = await testRoom(client, [...chatStates(), ordered(text(FRIEND, "hi"), 3)]);
         start();
@@ -686,6 +696,11 @@ describe("merged chats", () => {
             ],
         });
         expect(guard.merging.size).toBe(0);
+    });
+    it("doesn't claim a merge failed when the request took too long", async () => {
+        answers["/createRoom"] = () => Promise.reject(new DOMException("too long", "AbortError"));
+        start();
+        await expect(source.merge("", [A, B])).rejects.toThrow(/may have been made/);
     });
     it("turns down chats that can't be merged, before anything leaves", async () => {
         await withUnion(A, B);

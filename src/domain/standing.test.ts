@@ -92,6 +92,8 @@ describe("what a standing means", () => {
         const { label, says } = explain(queued("unknown"), "unknown", around());
         expect(label).toBe("May not be sent");
         expect(says).toContain("it may arrive twice");
+        const again = explain(queued("unknown", { problem: "Beeper didn't allow it." }), "unknown", around());
+        expect(again.says).toMatch(/^Beeper didn't allow it\. .*earlier try.*Check in Beeper/);
         expect(explain(queued("unknown", { edited: true }), "unknown", around()).label).toBe("Edit may not be sent");
     });
 

@@ -137,11 +137,12 @@ export class SearchIndex {
         return true;
     }
 
-    /** Drops every message of a chat. Returns whether there were any. */
+    /** Drops every message of a chat, and the edits that wait there. Returns whether there were any. */
     forget(chatId: string): boolean {
-        for (const [key, x] of this.edits) if (x.chatId === chatId) this.edits.delete(key);
+        let changed = false;
+        for (const [key, x] of this.edits) if (x.chatId === chatId) changed = this.edits.delete(key) || changed;
         const chat = this.chats.get(chatId);
-        if (!chat) return false;
+        if (!chat) return changed;
         this.count -= chat.size;
         this.chats.delete(chatId);
         this.order = undefined;

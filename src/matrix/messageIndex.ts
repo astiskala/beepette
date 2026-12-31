@@ -108,7 +108,10 @@ const NAMES = [DEPTH, OLD_DEPTH, EDITS, CLEARED, ...Array.from({ length: PARTS }
 export class MessageIndex implements SearchDesk {
     private index = new SearchIndex();
     private readonly depth = new Map<string, Depth>();
+    /** Chats left while the saved index was still loading. */
     private dropped: Set<string> | undefined = new Set();
+    /** Chats that started afresh meanwhile. Their messages stay, but not how far back they were read. */
+    private restarted: Set<string> | undefined = new Set();
     private changed = new Set<number>();
     private depthChanged = false;
     private editsChanged = false;
@@ -160,11 +163,14 @@ export class MessageIndex implements SearchDesk {
             all.filter((e) => stays(e) && !old.has(e.chatId)),
             (edits ?? []).filter(stays),
         );
+        for (const e of all) if (!stays(e)) this.changed.add(partOf(e.chatId));
         for (const [id, d] of Object.entries(depth ?? {}))
-            if (lost(id)) this.depthChanged = true;
-            else if (!this.depth.has(id) && !this.dropped?.has(id)) this.depth.set(id, d);
+            if (lost(id) || this.dropped?.has(id) || this.restarted?.has(id)) this.depthChanged = true;
+            else if (!this.depth.has(id)) this.depth.set(id, d);
         this.dropped = undefined;
+        this.restarted = undefined;
         this.expire();
+        this.saveSoon();
     }
 
     /** Takes in changes, and saves the parts they touch a little later. */
@@ -177,8 +183,7 @@ export class MessageIndex implements SearchDesk {
         if (this.cleared) return;
         for (const id of forget) {
             this.dropped?.add(id);
-            this.index.forget(id);
-            this.changed.add(partOf(id));
+            if (this.index.forget(id)) this.changed.add(partOf(id));
         }
         // Removed first, so that a message whose edit was taken back can return with its own words.
         for (const { chatId, id } of remove) {
@@ -191,12 +196,15 @@ export class MessageIndex implements SearchDesk {
         this.editsChanged ||= edit.length + put.length + remove.length + forget.length > 0;
         for (const [id, d] of Object.entries(depth)) {
             if (d) this.depth.set(id, d);
-            else {
-                this.depth.delete(id);
-                this.dropped?.add(id);
-            }
+            // Before the saved ones are here, it may still be among them.
+            else if (!this.depth.delete(id) && !this.restarted?.add(id)) continue;
             this.depthChanged = true;
         }
+        this.saveSoon();
+    }
+
+    /** Plans a save, if there is anything to save. */
+    private saveSoon(): void {
         if (this.changed.size || this.depthChanged)
             this.timer ??= setTimeout(() => void this.flush().catch(() => undefined), SAVE_EVERY);
     }
@@ -245,6 +253,7 @@ export class MessageIndex implements SearchDesk {
         this.index = new SearchIndex();
         this.index.restore([]);
         this.dropped = undefined;
+        this.restarted = undefined;
         this.depth.clear();
         this.present.clear();
         this.changed.clear();

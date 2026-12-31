@@ -5,7 +5,7 @@ import { ACCEPT, routeOf, TIMER, timerContent, type Json } from "../beeper/forma
 import { blockedReason } from "../domain/route.ts";
 import type { Chat, ChatTimer } from "../domain/types.ts";
 import { Unseen } from "../source/source.ts";
-import { settingOf, type GuardState } from "./guard.ts";
+import { allowing, settingOf, type GuardState } from "./guard.ts";
 import { deliveryIn } from "./messages.ts";
 import { untilSeen } from "./patience.ts";
 import { raw, type SettingType } from "./rawClient.ts";
@@ -84,13 +84,9 @@ export async function put(at: At, { type, person = "", content, stop, isThere }:
     const reason = stop();
     if (reason) throw new Blocked(reason);
     const key = settingOf(room.roomId, type, person);
-    guard.setting.set(key, stop);
-    let id: string;
-    try {
-        ({ event_id: id } = await raw(client).sendStateEvent(room.roomId, type, content, person));
-    } finally {
-        guard.setting.delete(key);
-    }
+    const { event_id: id } = await allowing(guard.setting, key, stop, () =>
+        raw(client).sendStateEvent(room.roomId, type, content, person),
+    );
     await untilSeen(subscribe, () => isDone(room, id)).catch((e: unknown) => {
         // A bridge that says nothing isn't a refusal, as long as the setting is there.
         if (!(e instanceof Unseen) || !isThere()) throw e;

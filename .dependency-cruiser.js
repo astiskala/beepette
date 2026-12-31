@@ -115,6 +115,23 @@ export default {
                 dependencyTypesNot: ["type-only"],
             },
         },
+        {
+            name: "few-write-beyond-the-types",
+            comment: "The raw client takes events that the library's types refuse, so few files may use it.",
+            severity: "error",
+            from: { path: "^src/matrix/", pathNot: "^src/matrix/(chatSettings|merges|pins|rooms|writer)\\.ts$" },
+            to: { path: "^src/matrix/rawClient\\.ts$" },
+        },
+        {
+            name: "few-open-the-vault",
+            comment: "What is kept about the account goes through a store that says in which order it is written.",
+            severity: "error",
+            from: {
+                path: "^src/matrix/",
+                pathNot: `^src/matrix/(app|draftStore|leftovers|messageIndex|search\\.worker|session|syncStore)\\.ts$|${TESTS}`,
+            },
+            to: { path: "^src/storage/" },
+        },
         { name: "no-cycles", severity: "error", from: {}, to: { circular: true } },
         {
             name: "no-orphans",
