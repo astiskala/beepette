@@ -37,6 +37,8 @@ Links to code are pinned to the version that was read.
 
 Rules that follow:
 
+- **No bridge at all.** People on Beeper are [Matrix accounts][matrix-chats] (`@name:beeper.com`), so a chat between them is an ordinary Matrix room without `m.bridge`. Bridges and the people they speak for have [addresses on `beeper.local`][bbctl]. A room counts as a chat on Beeper itself only if `beeper.local` neither made it nor appears among its members or rights, and it holds no trusted `m.bridge` or `com.beeper.room_features`, not even an empty one. Anything else without a clear record is read-only. Not checked on a real account.
+- **What works there.** With no bridge to declare features, everything in the [Matrix specification](https://spec.matrix.org/v1.13/client-server-api/) that Beepette can send is offered, and polls. Timers and group changes aren't.
 - **Trust.** `m.bridge`, features and merged-chat records count only from the person or a `beeper.local` account, where Beeper's bridges live. Delivery reports count only from the bridge's bot, and an attached sender name only from the bridge's server. Anyone in a room could fake them otherwise.
 - **Compare ids, never names.** One connection can appear under two display names.
 - **Records must agree.** If two `m.bridge` records name different networks or accounts, or the newest names no account while an older one does, the chat is read-only.
@@ -220,6 +222,7 @@ Beyond the rows marked "No":
 - Changing the disappearing timer on networks other than WhatsApp.
 - Edits on Instagram, which the bridge didn't confirm.
 
+[bbctl]: https://github.com/beeper/bridge-manager
 [booplet]: https://github.com/jonmast/booplet/blob/eeaf8dac18/docs/research/02-beeper-protocol.md
 [fern]: https://github.com/fernandomema/beeper-client/blob/4eb8b3af3c/core/src/actions.rs
 [gm]: https://github.com/mautrix/gmessages/blob/9c9295b99c3d9335878292286f6d8a11db81f003/pkg/connector/chatinfo.go
@@ -242,6 +245,7 @@ Beyond the rows marked "No":
 [ig-caps]: https://github.com/mautrix/meta/blob/fcd011b4fe660b27dc3b0745b7f8d01a2eed8d68/pkg/igconnector/capabilities.go
 [li-caps]: https://github.com/mautrix/linkedin/blob/095f58151772ab01d95379c51228a4860954d2d9/pkg/connector/capabilities.go
 [line-caps]: https://github.com/beeper/line/blob/8391c3b9485200676f18091bc370bac4eaf01185/pkg/connector/connector.go
+[matrix-chats]: https://help.beeper.com/en_US/quick-references/using-matrix-chats-in-beeper
 [meta-caps]: https://github.com/mautrix/meta/blob/fcd011b4fe660b27dc3b0745b7f8d01a2eed8d68/pkg/connector/capabilities.go
 [msc3245]: https://github.com/matrix-org/matrix-spec-proposals/pull/3245
 [msc3381]: https://github.com/matrix-org/matrix-spec-proposals/pull/3381

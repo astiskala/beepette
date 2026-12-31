@@ -72,6 +72,16 @@ export const bridged = (network = "whatsapp", name = "WhatsApp"): Json =>
         "bridge",
     );
 
+/** Another person on Beeper. */
+export const PEER = "@noor:beeper.com";
+/** The start of a chat between two people on Beeper, which no bridge has a part in. */
+export const native = (): Json[] => [
+    state("m.room.create", {}, "", PEER),
+    state("m.room.power_levels", { users: { [PEER]: 100, [ME]: 100 } }, "", PEER),
+    member(PEER, "Noor Haddad"),
+    member(ME, "Me Myself"),
+];
+
 /** The members of an invented chat with one other person. */
 export const people = (): Json[] => [
     member(ME, "Me Myself"),

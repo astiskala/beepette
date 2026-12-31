@@ -14,7 +14,7 @@ import {
 import { resolveRoute, type RouteInput } from "./route.ts";
 import { fieldOf } from "./searchFilter.ts";
 import { dayFrom, firstNew, joinPages, layoutTimeline, messageOn, withoutDeleted } from "./timeline.ts";
-import type { Chat, Message } from "./types.ts";
+import { BEEPER, type Chat, type Message } from "./types.ts";
 
 const dir: Directory = {
     networks: new Map([
@@ -432,6 +432,7 @@ describe("merging", () => {
     it("takes direct chats on a clear network that aren't merged or set aside", () => {
         expect(canMerge(one({}))).toBe(true);
         expect(canMerge(one({ group: true }))).toBe(false);
+        expect(canMerge(one({ route: { state: "clear", accountId: BEEPER } }))).toBe(false);
         expect(canMerge(one({ aside: "request" }))).toBe(false);
         expect(canMerge(one({ route: { state: "unknown" } }))).toBe(false);
         expect(canMerge(merged())).toBe(false);

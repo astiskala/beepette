@@ -20,7 +20,7 @@ import { pictureOfMember, startedAt } from "./rooms.ts";
 import { isPlain, plainText } from "../domain/rich.ts";
 import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain/types.ts";
 import { richFrom } from "./html.ts";
-import { bridgesOf } from "./rooms.ts";
+import { bridgesOf, isNative } from "./rooms.ts";
 
 /** Whether an event is an edit of another one. */
 const isEdit = (e: MatrixEvent) => e.getRelation()?.rel_type === "m.replace";
@@ -259,8 +259,8 @@ export function deliveryIn(room: Room, id: string): Pick<Message, "delivery" | "
             .at(-1)
             ?.getContent(),
     );
-    // Beeper has every message of ours that it shows, even when the network never says so.
-    const delivery = deliveryOf(status) ?? "accepted";
+    // Beeper has every message of ours that it shows, even when the network never says so. Without a network that is all.
+    const delivery = deliveryOf(status) ?? (isNative(room) ? "sent" : "accepted");
     const problem = isBad(delivery) ? str(status.message) : undefined;
     return { delivery, ...(problem ? { problem } : {}) };
 }

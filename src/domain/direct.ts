@@ -1,10 +1,19 @@
 /** @file Finds people across the chats of one account, to write to them directly or add them to a group. */
 
 import { byName, hasName } from "./newChats.ts";
-import type { Chat, Participant } from "./types.ts";
+import { BEEPER, type Chat, type Participant } from "./types.ts";
 
 /** The account a chat goes through. Undefined when that isn't certain. */
 const accountOf = (chat: Chat): string | undefined => (chat.route.state === "clear" ? chat.route.accountId : undefined);
+
+/**
+ * Whether someone in this chat can be written to on their own without a chat there already. A bridge sets one up. On
+ * Beeper itself they would first have to accept an invitation, which Beepette doesn't handle.
+ */
+export const canStart = (from: Chat): boolean => {
+    const account = accountOf(from);
+    return account !== undefined && account !== BEEPER;
+};
 
 /** The chat with only this person on the same account, if there is one. */
 export const directWith = (chats: Chat[], from: Chat, personId: string): Chat | undefined =>
@@ -42,7 +51,7 @@ export function newContacts(chats: Chat[]): { from: Chat; person: Participant }[
     for (const group of [false, true]) {
         for (const from of chats) {
             const account = accountOf(from);
-            if (from.group !== group || account === undefined || (group && from.aside)) continue;
+            if (from.group !== group || account === undefined || (group && (from.aside || !canStart(from)))) continue;
             for (const person of from.participants) {
                 if (person.role !== "person" || !hasName(person)) continue;
                 const key = JSON.stringify([account, person.id]);

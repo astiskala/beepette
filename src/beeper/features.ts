@@ -1,3 +1,5 @@
+/** @file What can be done in a chat: as its bridge declares it, and as Matrix has it where there is no bridge. */
+
 import type { Capabilities, FileRule, GroupRules, MediaKind, RichTag } from "../domain/types.ts";
 import { num, obj, TIMER_TYPES, type Json } from "./formats.ts";
 
@@ -24,6 +26,31 @@ const FILES: [string, MediaKind][] = [
     ["org.matrix.msc3245.voice", "voice"],
     ["m.file", "file"],
 ];
+
+/** Takes every type of file, with a caption. */
+const ANY_FILE: FileRule = { types: ["*/*"], caption: true };
+/**
+ * What works in a chat with no bridge. Matrix itself has all of this, and nothing in between could drop it. Timers and
+ * changes to a group are left out, since only a bridge is known to carry out the first and to confirm the second.
+ */
+export const NATIVE: Capabilities = {
+    reply: true,
+    thread: true,
+    react: true,
+    edit: true,
+    delete: true,
+    files: {
+        image: ANY_FILE,
+        sticker: { types: ["image/*"], caption: false },
+        video: ANY_FILE,
+        audio: ANY_FILE,
+        voice: { types: ["audio/*"], caption: false },
+        file: ANY_FILE,
+    },
+    formatting: Object.values(FORMATTING),
+    polls: {},
+    location: true,
+};
 
 /** Levels run from -2, rejected, to 2, full support. Only partial (1) and full support count as offered. */
 const offered = (level: unknown) => (num(level) ?? 0) >= 1;

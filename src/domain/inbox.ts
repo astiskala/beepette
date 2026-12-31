@@ -4,7 +4,17 @@
  */
 
 import { fold } from "./text.ts";
-import type { Account, Aside, Chat, Label, MergedChat, Network, Participant, Reminder } from "./types.ts";
+import {
+    BEEPER,
+    type Account,
+    type Aside,
+    type Chat,
+    type Label,
+    type MergedChat,
+    type Network,
+    type Participant,
+    type Reminder,
+} from "./types.ts";
 
 /** A row in the list: a single chat, or a merged chat and its members. */
 export interface Conversation {
@@ -273,8 +283,12 @@ export const forwardOptions = (all: Conversation[], query: string): Conversation
         query,
     );
 
-/** Whether a chat can be part of a merged one. Beeper merges direct chats only. */
-export const mergeable = (c: Chat): boolean => !c.group && !c.aside && c.route.state === "clear";
+/**
+ * Whether a chat can be part of a merged one. Beeper merges direct chats only. That it takes one of its own, with no
+ * network behind it, is unconfirmed, and a wrong guess could break the merged chat in every app.
+ */
+export const mergeable = (c: Chat): boolean =>
+    !c.group && !c.aside && c.route.state === "clear" && c.route.accountId !== BEEPER;
 /** Whether a conversation can be merged with others. */
 export const canMerge = (c: Conversation): boolean => !c.merged && c.chats.every(mergeable);
 

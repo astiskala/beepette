@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { MessageCircle, MessageCirclePlus, UserMinus } from "lucide-react";
 import type { ReactNode } from "react";
-import { directWith, personIn } from "../domain/direct.ts";
+import { canStart, directWith, personIn } from "../domain/direct.ts";
 import { Face } from "./bits.tsx";
 import { openDirect, startDirect } from "./actions.ts";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
@@ -29,7 +29,9 @@ export function PersonMenu({
     const from = chats.find((c) => c.id === chatId);
     const person = personIn(from, personId);
     const old = from && person && directWith(chats, from, personId);
-    if (!from || !person || (!old && changes !== "on")) return <span className={className}>{children}</span>;
+    if (!from || !person || (!old && (changes !== "on" || !canStart(from)))) {
+        return <span className={className}>{children}</span>;
+    }
     const place = placeName(from, dir);
     return (
         <Menu.Root>

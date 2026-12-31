@@ -3,7 +3,15 @@
  * docs/protocol.md. Every reader treats its input as untrusted.
  */
 
-import type { ChatTimer, Delivery, Network, Role, Route, Spot } from "../domain/types.ts";
+import {
+    BEEPER,
+    type ChatTimer,
+    type Delivery,
+    type Network,
+    type Role,
+    type Route,
+    type Spot,
+} from "../domain/types.ts";
 
 import { hueOf } from "../domain/text.ts";
 
@@ -160,6 +168,16 @@ export function bridgeRecords(events: { at: number; content: Json }[]): BridgeRe
             ];
         });
 }
+
+/** Stands in for a bridge's record in a chat between Matrix accounts, where Beeper's own server is the network. */
+export const nativeRecord = (group: boolean): BridgeRecord => ({
+    certain: true,
+    networkId: BEEPER,
+    name: "Beeper",
+    group,
+    request: false,
+    places: [],
+});
 
 /** `com.beeper.chat_list_rules`: networks and servers the person keeps out of the inbox. */
 export function hiddenByRule(rules: Json, places: string[], group: boolean): boolean {

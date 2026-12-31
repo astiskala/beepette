@@ -5,7 +5,20 @@ import type { Json } from "../beeper/formats.ts";
 import type { Participant } from "../domain/types.ts";
 import { PinOrder } from "./pins.ts";
 import * as rooms from "./rooms.ts";
-import { BOT, bridged, FRIEND, ME, member, people, state, STRANGER, testClient, testRoom } from "./testing.ts";
+import {
+    BOT,
+    bridged,
+    FRIEND,
+    ME,
+    member,
+    native,
+    PEER,
+    people,
+    state,
+    STRANGER,
+    testClient,
+    testRoom,
+} from "./testing.ts";
 
 const room = (events: Json[]) => testRoom(testClient(), events);
 
@@ -74,6 +87,68 @@ describe("what a chat allows", () => {
         expect(rooms.capabilitiesOf(chat)).toEqual({ reply: false, react: true, edit: false, delete: false });
         const none = await room([state("com.beeper.room_features", { reply: 2 }, "bridge")]);
         expect(rooms.capabilitiesOf(none)).toMatchObject({ reply: false });
+    });
+});
+
+describe("a chat between two people on Beeper", () => {
+    it("goes to Beeper itself, with all that Matrix can do", async () => {
+        const chat = await room(native());
+        expect(rooms.placeOf(chat)).toEqual({ accountId: "beeper", login: null });
+        expect(rooms.bridgesOf(chat)).toMatchObject([{ name: "Beeper", group: false, request: false }]);
+        const can = rooms.capabilitiesOf(chat);
+        expect(can).toMatchObject({ reply: true, thread: true, react: true, edit: true, delete: true, location: true });
+        // Nothing would carry these out, or say that it did.
+        expect([can.timers, can.group, can.deleteChat, can.requests]).toEqual([
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+        ]);
+    });
+    it("can be one the person started, have someone from another server in it, or be a group", async () => {
+        const [, ...rest] = native();
+        const mine = await room([state("m.room.create", {}, "", ME), ...rest]);
+        expect(rooms.placeOf(mine)?.accountId).toBe("beeper");
+        const group = await room([...native(), member(STRANGER, "Sam")]);
+        expect(rooms.bridgesOf(group)).toMatchObject([{ networkId: "beeper", group: true }]);
+    });
+    it("counts people whose membership hasn't loaded, and those who haven't joined yet", async () => {
+        const chat = await room(native());
+        chat.setSummary({ "m.heroes": [PEER], "m.joined_member_count": 2, "m.invited_member_count": 1 });
+        expect(rooms.bridgesOf(chat)[0]?.group).toBe(true);
+    });
+    it("is still one when a stranger claims a network for it", async () => {
+        const claim = { bridgebot: STRANGER, protocol: { id: "whatsapp", displayname: "WhatsApp" } };
+        const chat = await room([...native(), state("m.bridge", claim, "bridge", STRANGER)]);
+        expect(rooms.placeOf(chat)?.accountId).toBe("beeper");
+    });
+    const left = (id: string) => state("m.room.member", { membership: "leave" }, id, id);
+    const invited = state("m.room.member", { membership: "invite" }, FRIEND, ME);
+    const powers = state("m.room.power_levels", { users: { [BOT]: 100 } }, "", PEER);
+    it.each([
+        ["was made by a bridge", [...native(), state("m.room.create", {}, "", BOT)]],
+        ["had a bridge that has gone", [...native(), state("m.bridge", {}, "bridge")]],
+        [
+            "has a record without a network's id",
+            [...native(), state("m.bridge", { protocol: { displayname: "X" } }, "b")],
+        ],
+        ["has features from a bridge", [...native(), state("com.beeper.room_features", { reply: 2 }, "bridge")]],
+        ["has someone from a network in it", [...native(), member(FRIEND, "Dana")]],
+        ["invited someone from a network", [...native(), invited]],
+        ["had a bridge's bot in it", [...native(), left(BOT)]],
+        ["gives a bridge's bot rights", [...native(), powers]],
+        ["doesn't say who made it", native().slice(1)],
+        ["is known by nothing", []],
+    ])("is never taken for one if it %s", async (_, events) => {
+        const chat = await room(events);
+        expect(rooms.placeOf(chat)).toBeUndefined();
+        expect(rooms.capabilitiesOf(chat)).toMatchObject({ reply: false, edit: false });
+    });
+    it("is never taken for one if only the summary names someone from a network", async () => {
+        const [create] = native();
+        const chat = await room([{ ...create, sender: ME }, member(ME, "Me")]);
+        chat.setSummary({ "m.heroes": [FRIEND], "m.joined_member_count": 2, "m.invited_member_count": 0 });
+        expect(rooms.placeOf(chat)).toBeUndefined();
     });
 });
 
