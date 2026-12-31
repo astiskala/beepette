@@ -185,12 +185,14 @@ function Typing({ c }: { c: Convo }) {
     const names = useTyping(c);
     if (!names.length) return null;
     return (
-        // A very short window has no room to spare for it.
-        <p className="shrink-0 px-4 sm:px-6 [@media(max-height:449px)]:hidden">
-            <span className="mx-auto block max-w-3xl truncate py-1 text-xs text-soft">
-                {inShort(names)} {names.length === 1 ? "is" : "are"} typing
-            </span>
-        </p>
+        // It lies over the room below the last message, which would otherwise move whenever someone starts or stops.
+        <div className="relative z-10">
+            <p className="absolute inset-x-0 bottom-0 bg-page px-4 sm:px-6">
+                <span className="mx-auto block h-6 max-w-3xl truncate py-1 text-xs text-soft">
+                    {inShort(names)} {names.length === 1 ? "is" : "are"} typing
+                </span>
+            </p>
+        </div>
     );
 }
 

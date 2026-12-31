@@ -9,6 +9,7 @@ import { open, startDirect, startWith } from "./actions.ts";
 import { ConversationFace, Waiting } from "./bits.tsx";
 import { accountName, placeName, placesOf, useInbox, useSnapshot, useSource } from "./data.ts";
 import { Lookups, PersonRow } from "./Lookup.tsx";
+import { ComingPeople } from "./FirstLoad.tsx";
 import { DialogHead, Modal } from "./Modal.tsx";
 import { NewGroup } from "./NewGroup.tsx";
 import { useReach, type Reach } from "./useReach.ts";
@@ -119,6 +120,13 @@ function Limits({ reach }: { reach: Reach[] }) {
     );
 }
 
+/** Says which people are listed, as far as that isn't clear. */
+function Outlook({ on, shown, reach }: { on: boolean; shown: boolean; reach: Reach[] | undefined }) {
+    if (!on) return <p>Only existing chats are available right now.</p>;
+    if (!shown) return <Waiting>Loading people</Waiting>;
+    return reach && <Limits reach={reach} />;
+}
+
 /** Finds a chat or a person on any account, and leads to new groups. Nothing in it marks a chat as read. */
 export function NewChat({ onClose }: { onClose: () => void }) {
     const source = useSource();
@@ -146,7 +154,8 @@ export function NewChat({ onClose }: { onClose: () => void }) {
     };
     return (
         <Modal label="New chat" onClose={onClose} className="my-auto w-[min(30rem,calc(100vw-2rem))]">
-            <div className="flex max-h-[85dvh] flex-col">
+            {/* Its height doesn't follow what is in it, or it would jump once the people are there and with each key. */}
+            <div className="flex h-[min(38rem,85dvh)] flex-col">
                 <DialogHead title="New chat" onClose={onClose} />
                 <div className="flex shrink-0 gap-2 px-4 py-3">
                     <input
@@ -158,21 +167,27 @@ export function NewChat({ onClose }: { onClose: () => void }) {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
-                    {grouping.length > 0 && (
-                        <button type="button" className="side-btn shrink-0" onClick={() => setGroup(true)}>
+                    {(grouping.length > 0 || !reach) && (
+                        <button
+                            type="button"
+                            disabled={!grouping.length}
+                            className="side-btn shrink-0"
+                            onClick={() => setGroup(true)}
+                        >
                             New group
                         </button>
                     )}
                 </div>
-                <div className="min-h-0 overflow-y-auto px-2 pb-2 text-sm" key={q}>
+                <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 text-sm" key={q}>
                     <Existing
                         options={existing}
                         title={q ? "Existing chats" : "Recent chats"}
                         onOpen={(c) => leave(() => open(source, c))}
                     />
-                    {people.length > 0 && (
+                    {((on && !shown) || people.length > 0) && (
                         <section aria-label="People">
                             <h3 className="px-2 py-1 text-xs font-medium text-soft">Start a chat</h3>
+                            {!shown && <ComingPeople />}
                             {people.slice(0, MOST).map(({ key, person, detail, start }) => (
                                 <PersonRow key={key} person={person} detail={detail} onPick={() => leave(start)} />
                             ))}
@@ -189,9 +204,7 @@ export function NewChat({ onClose }: { onClose: () => void }) {
                     />
                 </div>
                 <div role="status" className="border-t border-line px-4 py-3 text-xs text-soft empty:hidden">
-                    {!on && <p>Only existing chats are available right now.</p>}
-                    {on && !shown && <Waiting>Loading people</Waiting>}
-                    {on && shown && reach && <Limits reach={reach} />}
+                    <Outlook on={on} shown={shown} reach={reach} />
                 </div>
             </div>
         </Modal>

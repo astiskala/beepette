@@ -17,7 +17,7 @@ function Picker({ m }: { m: Message }) {
     const [query, setQuery] = useState("");
     const options = forwardOptions(all, query);
     return (
-        <div className="flex max-h-[76vh] flex-col p-5">
+        <div className="flex h-[min(38rem,76vh)] flex-col p-5">
             <h2 className="text-title font-semibold">Forward to</h2>
             <p className="mt-1 text-sm text-soft">
                 It goes as a message of your own. You can look it over before you send it.

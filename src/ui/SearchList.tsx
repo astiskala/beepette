@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Entry } from "../domain/findable.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Suggestion } from "../domain/query.ts";
@@ -31,6 +31,16 @@ export function SearchList({
     onChoose: (n: number) => void;
 }) {
     const list = useRef<HTMLDivElement>(null);
+    /** How high the last results were. While others are on their way, the window keeps that height. */
+    const height = useRef(0);
+    useLayoutEffect(() => {
+        const el = list.current;
+        if (!el) return;
+        const holds = busy && !hints.length;
+        el.style.display = holds && height.current ? "block" : "";
+        el.style.minHeight = holds ? `${height.current}px` : "";
+        if (!holds) height.current = el.offsetHeight;
+    }, [busy, hints, hits]);
     const picked = active === undefined ? undefined : hits[active]?.hit;
     // By name and not by number, so that the list stays where it is when others come and go.
     const chosen = picked ? rowId(picked) : active;

@@ -3,7 +3,7 @@ import { KeyRound, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Session, Stage } from "../source/source.ts";
 import { App } from "./App.tsx";
-import { Spinner } from "./bits.tsx";
+import { Label, Spinner } from "./bits.tsx";
 import { unfinished, useKeptDrafts } from "./drafts.ts";
 import { Ended } from "./Ended.tsx";
 import { Screen } from "./Screen.tsx";
@@ -74,8 +74,9 @@ function SignIn({ session }: { session: Session }) {
                     </p>
                 )}
                 <button type="submit" disabled={busy} className="btn btn-main h-10 w-full">
-                    {busy && <Spinner />}
-                    {busy ? "Signing in" : "Sign in"}
+                    <Label busy={busy} now="Signing in">
+                        Sign in
+                    </Label>
                 </button>
             </form>
             <p className="mt-5 text-sm text-soft">
@@ -133,8 +134,9 @@ function Unlock({ session }: { session: Session }) {
                     </p>
                 )}
                 <button type="submit" disabled={busy} className="btn btn-main h-10 w-full">
-                    {busy && <Spinner />}
-                    {busy ? "Opening" : "Unlock"}
+                    <Label busy={busy} now="Opening">
+                        Unlock
+                    </Label>
                 </button>
             </form>
             {forgot ? (
@@ -212,8 +214,9 @@ function TakeOver({ session }: { session: Session }) {
                 className="btn btn-main mt-4 h-10"
                 onClick={() => run(() => session.takeOver())}
             >
-                {busy && <Spinner />}
-                {busy ? "Waiting for the other tab" : "Use Beepette here"}
+                <Label busy={busy} now="Waiting for the other tab">
+                    Use Beepette here
+                </Label>
             </button>
         </>
     );

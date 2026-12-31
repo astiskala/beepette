@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Spinner } from "./bits.tsx";
+import { Label } from "./bits.tsx";
 import { Modal } from "./Modal.tsx";
 import { useTask } from "./useTask.ts";
 
@@ -10,6 +10,7 @@ export function Confirm({
     action,
     disabled = false,
     danger = true,
+    tall = false,
     onConfirm,
     onClose,
     children,
@@ -21,6 +22,8 @@ export function Confirm({
     disabled?: boolean;
     /** Whether something is lost. */
     danger?: boolean;
+    /** It holds a list to pick from. Its height then stays as it is, however long the list gets. */
+    tall?: boolean;
     /** Closes the dialog itself once it is done. */
     onConfirm: () => Promise<void>;
     onClose: () => void;
@@ -29,7 +32,7 @@ export function Confirm({
     const { busy, error, run } = useTask();
     return (
         <Modal label={label} onClose={onClose} className="my-auto w-[min(26rem,calc(100vw-2rem))]">
-            <div className="flex max-h-[76vh] flex-col p-5">
+            <div className={`flex flex-col p-5 ${tall ? "h-[min(38rem,76vh)]" : "max-h-[76vh]"}`}>
                 <h2 className="text-title font-semibold wrap-anywhere">{title}</h2>
                 {children}
                 {error && (
@@ -47,8 +50,7 @@ export function Confirm({
                         className={`btn ${danger ? "btn-danger" : "btn-main"}`}
                         onClick={() => run(onConfirm)}
                     >
-                        {busy && <Spinner />}
-                        {action}
+                        <Label busy={busy}>{action}</Label>
                     </button>
                 </div>
             </div>

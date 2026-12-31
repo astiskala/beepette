@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Spinner } from "./bits.tsx";
+import { Label } from "./bits.tsx";
 import { useSource } from "./data.ts";
 import type { useTask } from "./useTask.ts";
 
@@ -27,8 +27,9 @@ export function ReadMore({
     const label = cleared ? "Rebuild the index" : "Look further back";
     return (
         <button type="button" disabled={busy} onClick={press} className={className}>
-            {busy && <Spinner />}
-            {busy ? waiting : label}
+            <Label busy={busy} now={waiting}>
+                {label}
+            </Label>
         </button>
     );
 }

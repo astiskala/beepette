@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
 import type { Coverage } from "../source/source.ts";
-import { Spinner, Waiting } from "./bits.tsx";
+import { Label, Waiting } from "./bits.tsx";
 import { useSnapshot, useSource } from "./data.ts";
 import { dateName, fileSize } from "./format.ts";
 import { wordsOf } from "./notice.ts";
@@ -104,8 +104,9 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} className="side-btn text-danger" onClick={onClear}>
-                {busy && <Spinner />}
-                {busy ? "Clearing" : "Clear the index"}
+                <Label busy={busy} now="Clearing">
+                    Clear the index
+                </Label>
             </button>
             <button type="button" data-next className="side-btn" onClick={onCancel}>
                 Cancel
@@ -140,7 +141,16 @@ export function SearchSetting() {
     const problem = task.error || (now ? "" : error);
     return (
         <div role="group" aria-label="Search index" {...focus}>
-            {now ? <Facts of={now} /> : !error && <Waiting>Counting messages</Waiting>}
+            {now ? (
+                <Facts of={now} />
+            ) : (
+                !error && (
+                    // About as high as what comes, so that the lines below stay where they are.
+                    <div className="min-h-44">
+                        <Waiting>Counting messages</Waiting>
+                    </div>
+                )
+            )}
             {now?.progress && <Reading {...now.progress} onStop={() => act(() => searchCare.stop())} />}
             {problem && (
                 <p role="alert" className={task.error ? "mt-2 text-danger" : "text-soft"}>

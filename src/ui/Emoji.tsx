@@ -105,7 +105,10 @@ export function EmojiPicker({
                 placeholder="Find an emoji"
                 className="field mb-2"
             />
-            <div ref={grid} className="grid max-h-56 grid-cols-8 overflow-y-auto [scrollbar-width:thin]">
+            <div
+                ref={grid}
+                className={`grid grid-cols-8 content-start overflow-y-auto [scrollbar-width:thin] ${only ? "max-h-56" : "h-56"}`}
+            >
                 {shown.map((e) => (
                     <button
                         key={e.unicode}
@@ -118,12 +121,12 @@ export function EmojiPicker({
                         {dress(e.unicode, e.skins)}
                     </button>
                 ))}
+                {!shown.length && (
+                    <p className="col-span-full py-4 text-center text-sm text-soft">
+                        {all.length ? "No emoji found" : <Waiting>Loading</Waiting>}
+                    </p>
+                )}
             </div>
-            {!shown.length && (
-                <p className="py-4 text-center text-sm text-soft">
-                    {all.length ? "No emoji found" : <Waiting>Loading</Waiting>}
-                </p>
-            )}
         </div>
     );
 }

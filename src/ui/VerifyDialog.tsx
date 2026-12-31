@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { CompareEmoji } from "../source/source.ts";
-import { Spinner } from "./bits.tsx";
+import { Label, Spinner } from "./bits.tsx";
 import { Modal } from "./Modal.tsx";
 import { SessionContext, useVerification } from "./session.ts";
 import { useTask } from "./useTask.ts";
@@ -163,8 +163,7 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
                                     disabled={busy}
                                     className={`btn ${backup ? "btn-main" : "border border-line"}`}
                                 >
-                                    {busy && <Spinner />}
-                                    {backup ? "Unlock" : "Verify"}
+                                    <Label busy={busy}>{backup ? "Unlock" : "Verify"}</Label>
                                 </button>
                             </div>
                         </form>

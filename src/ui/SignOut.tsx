@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { Spinner } from "./bits.tsx";
+import { Label } from "./bits.tsx";
 import { SourceContext } from "./data.ts";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
@@ -41,8 +41,9 @@ export function SignOut() {
                         className="btn btn-danger"
                         onClick={() => run(() => session.signOut())}
                     >
-                        {busy && <Spinner />}
-                        {busy ? "Signing out" : "Sign out and delete"}
+                        <Label busy={busy} now="Signing out">
+                            Sign out and delete
+                        </Label>
                     </button>
                 </div>
             ) : (

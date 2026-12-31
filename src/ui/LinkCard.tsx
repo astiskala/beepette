@@ -8,8 +8,13 @@ const BIGGEST = 3e6;
 
 /** The picture that came with a link's preview. */
 function LinkPicture({ m, index }: { m: Message; index: number }) {
-    const { url } = useFile(m, { link: index }, true, BIGGEST);
-    return url ? <img src={url} alt="" className="size-14 shrink-0 rounded-md object-cover" /> : null;
+    const { url, error, big } = useFile(m, { link: index }, true, BIGGEST);
+    if (error || big) return null;
+    return (
+        <span className="size-14 shrink-0 overflow-hidden rounded-md bg-line">
+            {url && <img src={url} alt="" className="size-full object-cover" />}
+        </span>
+    );
 }
 
 /** The preview of one link. The site always shows, because the sender's app chose the other words. */

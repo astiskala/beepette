@@ -85,6 +85,7 @@ function AddSomeone({ chat }: { chat: Chat }) {
             title={`Add someone to ${chat.name}`}
             action={picked ? `Add ${picked.name}` : "Add"}
             danger={false}
+            tall
             disabled={!picked}
             onClose={close}
             onConfirm={async () => {
