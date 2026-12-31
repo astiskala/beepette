@@ -4,7 +4,7 @@ import { LIST } from "./layout.ts";
 import { USUAL } from "./look.ts";
 import { MessageRow } from "./Message.tsx";
 import { Choice, Group, Line } from "./SettingParts.tsx";
-import { useUi, type Contrast, type Density, type Motion, type TextSize, type Theme } from "./state.ts";
+import { useUi, type Contrast, type Density, type Motion, type TextSize, type Theme, useParts } from "./state.ts";
 import { usePhone } from "./touch.ts";
 
 const THEMES: [Theme, string][] = [
@@ -93,7 +93,14 @@ const Example = () => (
 
 /** How large, how close together, how lively and how strong everything looks in this browser. */
 export function DisplaySetting() {
-    const { theme, textSize, density, motion, contrast, set } = useUi();
+    const { theme, textSize, density, motion, contrast, set } = useParts(
+        "theme",
+        "textSize",
+        "density",
+        "motion",
+        "contrast",
+        "set",
+    );
     const phone = usePhone();
     return (
         <Group title="Display">

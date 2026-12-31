@@ -50,7 +50,7 @@ function onPop(): void {
         clearTimeout(walking);
         walking = undefined;
     } else {
-        for (const layer of layers.slice(depth()).reverse()) layer.close();
+        for (const layer of layers.slice(depth()).toReversed()) layer.close();
     }
     // Going forward again can't reopen anything, and what refused to close needs its entry back.
     plan();

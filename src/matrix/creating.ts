@@ -147,7 +147,7 @@ class BridgeStarter implements Starter {
         for (const p of contacts ?? []) people.set(p.id, p);
         for (const p of this.known()) people.set(p.id, { ...p, ...people.get(p.id) });
         return {
-            people: [...people.values()].map(this.withChat).sort(byName),
+            people: [...people.values()].map(this.withChat).toSorted(byName),
             complete: contacts !== undefined,
         };
     }

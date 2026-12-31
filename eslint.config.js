@@ -5,6 +5,7 @@ import a11y from "eslint-plugin-jsx-a11y-x";
 import jsdoc from "eslint-plugin-jsdoc";
 import playwright from "eslint-plugin-playwright";
 import hooks from "eslint-plugin-react-hooks";
+import leaks from "eslint-plugin-react-web-api";
 import refresh from "eslint-plugin-react-refresh";
 import regexp from "eslint-plugin-regexp";
 import { defineConfig } from "eslint/config";
@@ -73,12 +74,23 @@ const NOT_STORED = ["localStorage", "sessionStorage", "indexedDB"].map((name) =>
     name,
     message: "Use src/storage/vault.ts, which encrypts what it saves.",
 }));
-const NO_CASTS = { selector: "TSAsExpression > TSNeverKeyword", message: "This turns the type check off." };
+/** Habits that compile, and go wrong later. */
+const NO_TRAPS = [
+    { selector: "TSAsExpression > TSNeverKeyword", message: "This turns the type check off." },
+    {
+        selector: "CallExpression[callee.name='useUi'][arguments.length=0]",
+        message: "This draws the component again on every key pressed. Name what it reads, with useParts().",
+    },
+    {
+        selector: "CallExpression[callee.property.name=/^(sort|reverse)$/]",
+        message: "This changes a list that others may hold. Use toSorted() or toReversed().",
+    },
+];
 /** The syntax rules for a file, without those that are there to reserve something for it. */
 const syntaxFor = (file) => [
     "error",
     ...NO_HTML,
-    NO_CASTS,
+    ...NO_TRAPS,
     ...RESERVED.filter(({ files }) => !files.includes(file)).map(({ selector, message }) => ({ selector, message })),
 ];
 
@@ -92,10 +104,17 @@ export default defineConfig(
         rules: {
             "@eslint-community/eslint-comments/require-description": "error",
             "array-callback-return": "error",
+            "default-case-last": "error",
+            "default-param-last": "error",
             eqeqeq: "error",
+            "guard-for-in": "error",
             "no-console": "error",
+            "no-constructor-return": "error",
+            "no-extend-native": "error",
+            "no-new": "error",
             "no-param-reassign": "error",
             "no-self-compare": "error",
+            "no-sequences": "error",
             "no-template-curly-in-string": "error",
             "no-unreachable-loop": "error",
             "no-useless-rename": "error",
@@ -126,7 +145,15 @@ export default defineConfig(
     {
         files: ["src/**/*.{ts,tsx}"],
         extends: [hooks.configs.flat["recommended-latest"]],
+        plugins: { leaks },
         rules: {
+            // What an effect starts has to end with the component.
+            "leaks/no-leaked-event-listener": "error",
+            "leaks/no-leaked-fetch": "error",
+            "leaks/no-leaked-intersection-observer": "error",
+            "leaks/no-leaked-interval": "error",
+            "leaks/no-leaked-resize-observer": "error",
+            "leaks/no-leaked-timeout": "error",
             // Message text must never become HTML, and nothing may run as code.
             "no-restricted-syntax": ["error", ...NO_HTML],
             "no-eval": "error",
@@ -208,7 +235,7 @@ export default defineConfig(
     {
         files: ["src/**/*.{ts,tsx}"],
         ignores: ["src/**/*.test.ts", "src/matrix/testing.ts"],
-        rules: { "no-restricted-syntax": syntaxFor() },
+        rules: { "no-restricted-syntax": syntaxFor(), "require-atomic-updates": "error" },
     },
     ...[...new Set(RESERVED.flatMap(({ files }) => files))].map((file) => ({
         files: [file],

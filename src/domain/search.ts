@@ -48,7 +48,6 @@ export class SearchIndex {
     private readonly chats = new Map<string, Map<string, Kept>>();
     /** The newest edit by each person of a message that hasn't been read yet. */
     private readonly edits = new Map<string, Edit>();
-    private count = 0;
     /** Newest first. Made again when it is needed after a change. */
     private order: Kept[] | undefined;
     private gone: Set<string> | undefined = new Set();
@@ -63,7 +62,6 @@ export class SearchIndex {
         if (!chat) this.chats.set(e.chatId, (chat = new Map<string, Kept>()));
         const old = chat.get(e.id);
         if (old && same(old, e)) return false;
-        if (!old) this.count++;
         chat.set(e.id, { ...e, folded: fold(e.text).replace(/\s+/g, " ") });
         this.order = undefined;
         return true;
@@ -131,7 +129,6 @@ export class SearchIndex {
         this.gone?.add(`${chatId}\n${id}`);
         const chat = this.chats.get(chatId);
         if (!chat?.delete(id)) return false;
-        this.count--;
         if (!chat.size) this.chats.delete(chatId);
         this.order = undefined;
         return true;
@@ -143,7 +140,6 @@ export class SearchIndex {
         for (const [key, x] of this.edits) if (x.chatId === chatId) changed = this.edits.delete(key) || changed;
         const chat = this.chats.get(chatId);
         if (!chat) return changed;
-        this.count -= chat.size;
         this.chats.delete(chatId);
         this.order = undefined;
         return true;
@@ -231,7 +227,9 @@ export class SearchIndex {
 
     /** Every message with the newest first. Sorted once, and again only after a change. */
     private newestFirst(): Kept[] {
-        return (this.order ??= [...this.chats.values()].flatMap((c) => [...c.values()]).sort((a, b) => b.at - a.at));
+        return (this.order ??= [...this.chats.values()]
+            .flatMap((c) => [...c.values()])
+            .toSorted((a, b) => b.at - a.at));
     }
 }
 
@@ -293,7 +291,7 @@ function matches(text: string, query: string): [number, number][] {
         for (let at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + w.length))
             found.push([from[at] ?? 0, to[at + w.length - 1] ?? text.length]);
     const joined: [number, number][] = [];
-    for (const [start, end] of found.sort((a, b) => a[0] - b[0])) {
+    for (const [start, end] of found.toSorted((a, b) => a[0] - b[0])) {
         const last = joined.at(-1);
         if (last && start <= last[1]) last[1] = Math.max(last[1], end);
         else joined.push([start, end]);

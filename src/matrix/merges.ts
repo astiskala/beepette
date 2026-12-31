@@ -61,7 +61,7 @@ const membersIn = (state: StateRecord[]): string[] =>
 const text = (v: Json): string =>
     JSON.stringify(v, (_key, x: unknown) =>
         x && typeof x === "object" && !Array.isArray(x)
-            ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+            ? Object.fromEntries(Object.entries(x).toSorted(([a], [b]) => (a < b ? -1 : 1)))
             : x,
     );
 

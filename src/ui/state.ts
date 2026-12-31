@@ -3,7 +3,9 @@
  * here for the next visit.
  */
 
+import { pick } from "es-toolkit";
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import type { Part } from "../domain/activity.ts";
 import type { Wanted } from "../domain/alerts.ts";
 import type { Tone } from "../domain/emoji.ts";
@@ -225,8 +227,8 @@ function load(): Partial<UiState> {
 }
 
 /**
- * Reads the page's state in a component, and draws it again when that part changes. Elsewhere, use
- * `useUi.getState` and `useUi.setState`.
+ * Reads one part of the page's state in a component, and draws it again when that part changes. For several, use
+ * `useParts`. Elsewhere, use `useUi.getState` and `useUi.setState`.
  */
 export const useUi = create<UiState>()((set) => ({
     selected: undefined,
@@ -307,3 +309,7 @@ useUi.subscribe(save);
 export function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
     return Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
 }
+
+/** Reads these parts of the page's state in a component. Any other part, such as a draft, changes without drawing it. */
+export const useParts = <K extends keyof UiState>(...parts: K[]): Pick<UiState, K> =>
+    useUi(useShallow((s) => pick(s, parts)));

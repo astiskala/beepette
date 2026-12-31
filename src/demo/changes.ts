@@ -11,7 +11,7 @@ export function arranged(snap: Snapshot, ids: string[]): Snapshot {
     const members = (id: string) => snap.merged.find((m) => m.id === id)?.chatIds ?? [id];
     const pinned = snap.chats
         .filter((c) => c.pinOrder !== undefined)
-        .sort((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0))
+        .toSorted((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0))
         .map((c) => c.id);
     const places = new Map(rearranged(pinned, ids.flatMap(members)).map((id, i) => [id, i]));
     const chats = snap.chats.map((c) =>

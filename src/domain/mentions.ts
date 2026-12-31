@@ -24,6 +24,6 @@ export function suggest(all: Participant[], query: string, most: number): Partic
     const q = fold(query);
     return all
         .filter((p) => p.role === "person" && ` ${fold(p.name)}`.includes(` ${q}`))
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .toSorted((a, b) => a.name.localeCompare(b.name))
         .slice(0, most);
 }

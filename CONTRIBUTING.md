@@ -42,6 +42,7 @@ Chrome tests use your installed Chrome; set `CHROME_PATH` for another copy. For 
 - Add a test for each rule you add or fix.
 - Files that Node runs itself, in `monitor`, `.github` and three in `tests`, are TypeScript without a build step, so they can't use syntax that needs compiling, such as enums.
 - Fix the design rather than disabling a boundary or lint rule. If an exception is right, give the reason after `--` in the comment that makes it; lint asks for one.
+- When a mistake could come back, stop it with a lint or import rule where one can tell, and add code that breaks the rule to `tests/architecture.ts`.
 - Keep functions small and types strict. Interface text uses plain words and sentence case.
 - Prefer a maintained library over new code when it does the whole job.
 - Lint asks for a `/** */` comment on functions, classes, types and exports, and `npm run docs` on constants that hold a bare number or a pattern. Say the purpose first, then the contract and constraints, with the unit of a number. Leave out what the name or code already says. Inside a function, comment only on reasons the code can't show.

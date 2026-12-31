@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { unreadTotals } from "../domain/inbox.ts";
 import { LabelBadge, NetworkBadge } from "./bits.tsx";
 import { useInbox } from "./data.ts";
-import { useUi } from "./state.ts";
+import { useParts } from "./state.ts";
 import { usePhone } from "./touch.ts";
 import { useViews } from "./useViews.ts";
 import type { ViewItem } from "./views.ts";
@@ -62,7 +62,7 @@ function RailButton({
 /** The narrow bar with the views, networks, labels and settings: at the side, or at the bottom of a phone. */
 export function Rail() {
     const { all, networks, labels } = useInbox();
-    const { view, network, label, letterKeys, set } = useUi();
+    const { view, network, label, letterKeys, set } = useParts("view", "network", "label", "letterKeys", "set");
     const everywhere = !network && !label;
     // Activity stays open for a network or label. The other lists give way to the inbox.
     const within = view === "activity" ? view : "inbox";

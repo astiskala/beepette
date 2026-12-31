@@ -119,6 +119,7 @@ export function useAlerts(inbox: Inbox): void {
                         open(source, c),
                     );
         };
+        // eslint-disable-next-line leaks/no-leaked-timeout -- a later change must not take back this alert, so all of them end with the inbox
         const timer = setTimeout(() => {
             const { alertSound } = useUi.getState();
             // The inbox may close while the chime waits for the browser. Its timers are then gone.

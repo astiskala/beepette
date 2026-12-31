@@ -67,7 +67,7 @@ export class UnreadMessages {
             .getLiveTimeline()
             .getEvents()
             .filter((e) => e.status === null);
-        const loaded = sent.map((e) => placeOf(e, room.myUserId)).reverse();
+        const loaded = sent.map((e) => placeOf(e, room.myUserId)).toReversed();
         const here = new Set(loaded.map((p) => p.id));
         const older = this.older.get(room.roomId)?.places.filter((p) => !here.has(p.id)) ?? [];
         const places = [...loaded, ...older];

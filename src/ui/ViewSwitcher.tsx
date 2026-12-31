@@ -3,14 +3,14 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import type { Ref } from "react";
 import type { View } from "../domain/inbox.ts";
 import { useInbox } from "./data.ts";
-import { useUi } from "./state.ts";
+import { useParts } from "./state.ts";
 import { useViews } from "./useViews.ts";
 import { MenuPanel } from "./Panel.tsx";
 
 /** Names the list on screen, and offers the others within the same network or label. */
 export function ViewSwitcher({ trigger }: { trigger: Ref<HTMLButtonElement> }) {
     const { dir, labels } = useInbox();
-    const { view, network, label, letterKeys, set } = useUi();
+    const { view, network, label, letterKeys, set } = useParts("view", "network", "label", "letterKeys", "set");
     const named = labels.find((l) => l.id === label);
     const scope = { network, label: named?.id };
     const items = useViews(scope);

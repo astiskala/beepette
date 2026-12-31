@@ -31,7 +31,7 @@ export function labelsOf(client: MatrixClient): Label[] {
     return client
         .getRooms()
         .filter((r) => isOwn(r) && labelOf(r))
-        .sort((a, b) => createdAt(a) - createdAt(b) || a.roomId.localeCompare(b.roomId))
+        .toSorted((a, b) => createdAt(a) - createdAt(b) || a.roomId.localeCompare(b.roomId))
         .map((r) => ({
             id: r.roomId,
             name: str(stateOf(r, "m.room.name")[0]?.getContent().name) ?? "Label",

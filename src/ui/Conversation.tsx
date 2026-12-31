@@ -13,7 +13,7 @@ import { MessageInfo } from "./MessageInfo.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { ReactDialog } from "./QuickReactions.tsx";
 import { RequestBar } from "./RequestBar.tsx";
-import { useUi } from "./state.ts";
+import { useUi, useParts } from "./state.ts";
 import { MOD } from "./keys.ts";
 import { showTroubleshooting } from "./notice.ts";
 import { focusRow, nearest } from "./rowFocus.ts";
@@ -181,7 +181,7 @@ function Typing({ c }: { c: Convo }) {
 /** The open chat, with its header, messages and composer. */
 export function Conversation({ c }: { c: Convo }) {
     const { dir } = useInbox();
-    const { details, thread, letterKeys, set } = useUi();
+    const { details, thread, letterKeys, set } = useParts("details", "thread", "letterKeys", "set");
     const places = placesOf(c, dir);
     const { over, handlers } = useDrop(c.id);
     return (

@@ -25,7 +25,7 @@ export function peopleToAdd(chats: Chat[], group: Chat): Participant[] {
         .filter((c) => accountOf(c) === here)
         .flatMap((c) => c.participants)
         .filter((p) => p.role === "person" && !inside.has(p.id));
-    return [...new Map(known.map((p) => [p.id, p])).values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...new Map(known.map((p) => [p.id, p])).values()].toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /** The person behind a name in a group, if they can be written to on their own. */
@@ -52,5 +52,5 @@ export function newContacts(chats: Chat[]): { from: Chat; person: Participant }[
             }
         }
     }
-    return contacts.sort((a, b) => byName(a.person, b.person));
+    return contacts.toSorted((a, b) => byName(a.person, b.person));
 }

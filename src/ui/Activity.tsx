@@ -13,7 +13,7 @@ import { ConversationFace, NetworkBadge } from "./bits.tsx";
 import { placeName, useInbox, useSource } from "./data.ts";
 import { dayName, exact, listTime } from "./format.ts";
 import { MessageKind } from "./SearchHit.tsx";
-import { useUi } from "./state.ts";
+import { useUi, useParts } from "./state.ts";
 import { ReadMore } from "./ReadMore.tsx";
 import { useTask } from "./useTask.ts";
 
@@ -157,7 +157,7 @@ function ThreadRow({ t, c }: { t: ListedThread; c: Conversation }) {
 
 /** Whether to list the threads of others too. */
 function EveryThread() {
-    const { everyThread, set } = useUi();
+    const { everyThread, set } = useParts("everyThread", "set");
     return (
         <label className="flex min-h-8 items-center justify-between gap-3 px-2.5 py-1.5 text-sm touch:min-h-11">
             Include threads you aren't in
@@ -263,7 +263,13 @@ function PartList({ part, empty }: { part: Part; empty: ReactNode }) {
 /** The messages that mention the person or reply to them, and threads, in place of the chats. It shows `empty` if there are none. */
 export function Activity({ empty }: { empty: ReactNode }) {
     const { labels } = useInbox();
-    const { activity: part, everyThread, network, label, set } = useUi();
+    const {
+        activity: part,
+        everyThread,
+        network,
+        label,
+        set,
+    } = useParts("activity", "everyThread", "network", "label", "set");
     const scope = { network, label: labels.find((l) => l.id === label)?.id };
     const counts = useActivity(scope, "all", 0, everyThread).found?.counts;
     return (

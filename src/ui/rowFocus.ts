@@ -13,7 +13,7 @@ const rowsOf = (el: HTMLElement | null) => [...(el?.querySelectorAll<HTMLElement
 export function nearest(id: string): string[] {
     const ids = rowsOf(log()).map((r) => r.dataset.msg ?? "");
     const i = ids.indexOf(id);
-    return i < 0 ? [id] : [id, ...ids.slice(i + 1, i + 20), ...ids.slice(Math.max(0, i - 20), i).reverse()];
+    return i < 0 ? [id] : [id, ...ids.slice(i + 1, i + 20), ...ids.slice(Math.max(0, i - 20), i).toReversed()];
 }
 
 /** Focuses the first of these messages that is still there, or else the list of messages. */

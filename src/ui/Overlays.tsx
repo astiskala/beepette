@@ -14,15 +14,14 @@ import {
     X,
     type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listsMessages, searchConversations } from "../domain/inbox.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import { placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { MOD } from "./keys.ts";
-import { showTroubleshooting, undoLast } from "./notice.ts";
-import { useLayout } from "./layout.ts";
+import { showTroubleshooting } from "./notice.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
 import { GroupDialogs } from "./GroupDialogs.tsx";
 import { Help } from "./Help.tsx";
@@ -32,10 +31,11 @@ import { Modal } from "./Modal.tsx";
 import { SearchMessages } from "./SearchMessages.tsx";
 import { NewChat } from "./NewChat.tsx";
 import { Settings } from "./Settings.tsx";
+import { Toast } from "./Toast.tsx";
 import { FILTERS } from "./filters.ts";
 import { useViews } from "./useViews.ts";
-import { useUi } from "./state.ts";
-import { startPicking, usePicking } from "./picking.ts";
+import { useUi, useParts } from "./state.ts";
+import { startPicking } from "./picking.ts";
 
 /** Closes the open dialog. */
 const close = () => useUi.getState().set({ dialog: undefined, settingsAt: undefined });
@@ -67,7 +67,14 @@ function Palette() {
     const { changes } = useSnapshot();
     const { all, byId, dir, labels } = useInbox();
     const { pinned, rest } = useList();
-    const { selected, letterKeys, set, network, label, view } = useUi();
+    const { selected, letterKeys, set, network, label, view } = useParts(
+        "selected",
+        "letterKeys",
+        "set",
+        "network",
+        "label",
+        "view",
+    );
     const input = useRef<HTMLInputElement>(null);
     const labelId = labels.find((l) => l.id === label)?.id;
     const views = useViews({ network, label: labelId });
@@ -283,73 +290,6 @@ function Palette() {
                 ))}
             </div>
         </Modal>
-    );
-}
-
-/** A short message at the bottom, often with a way to undo. It stays while someone points at it. */
-function Toast() {
-    const { toast, selected, letterKeys, set } = useUi();
-    const { list } = useLayout();
-    const picks = usePicking((s) => !!s.ids || !!s.busy);
-    const [held, setHeld] = useState(false);
-    // What failed stays until the person has dealt with it.
-    const stays = !!toast?.again;
-    const dismiss = () => {
-        setHeld(false);
-        set({ toast: undefined });
-    };
-    useEffect(() => {
-        if (!toast || stays || held) return;
-        const t = setTimeout(() => set({ toast: undefined }), 8000);
-        return () => clearTimeout(t);
-    }, [toast, stays, held, set]);
-    const act = toast?.undo ?? toast?.again;
-    return (
-        // Beside the chat rather than on it, where it would look like a part of the messages.
-        <div
-            role="status"
-            style={{ "--w": `${list}px` } as CSSProperties}
-            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:left-14 md:w-(--w) ${picks ? "md:bottom-32" : "md:bottom-9"} ${selected ? "top-16" : picks ? "bottom-32 phone:bottom-52" : "bottom-9 phone:bottom-24"}`}
-        >
-            {toast && (
-                /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
-                   Only the time it stays depends on these. Its buttons do the work. */
-                <div
-                    className="pointer-events-auto flex max-w-xl items-center md:w-full gap-3 rounded-lg bg-ink py-1.5 pr-1.5 pl-3.5 text-sm text-page shadow-lg"
-                    onPointerEnter={() => setHeld(true)}
-                    onPointerLeave={() => setHeld(false)}
-                    onFocus={() => setHeld(true)}
-                    onBlur={() => setHeld(false)}
-                >
-                    <span className="min-w-0 flex-1 wrap-anywhere">{toast.text}</span>
-                    {act && (
-                        <button
-                            type="button"
-                            className="shrink-0 rounded-md px-2 py-1 font-semibold underline underline-offset-2"
-                            title={toast.undo && letterKeys ? "Undo (Z)" : undefined}
-                            onClick={() => {
-                                setHeld(false);
-                                if (undoLast()) return;
-                                dismiss();
-                                act();
-                            }}
-                        >
-                            {toast.undo ? "Undo" : "Try again"}
-                        </button>
-                    )}
-                    {stays && (
-                        <button
-                            type="button"
-                            aria-label="Dismiss"
-                            className="grid size-7 touch:size-9 shrink-0 place-items-center rounded-md"
-                            onClick={dismiss}
-                        >
-                            <X size={15} />
-                        </button>
-                    )}
-                </div>
-            )}
-        </div>
     );
 }
 

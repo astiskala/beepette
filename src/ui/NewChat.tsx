@@ -63,7 +63,7 @@ function useContacts(reach: Reach[] | undefined, begin: (starter: Starter, perso
                     detail: `${placeName(from, dir)} · In ${from.name}`,
                     start: () => void startDirect(source, all, from, person.id, person.name),
                 })),
-        ].sort((a, b) => Number(a.late) - Number(b.late) || byName(a.person, b.person));
+        ].toSorted((a, b) => Number(a.late) - Number(b.late) || byName(a.person, b.person));
     }, [reach, chats, dir, all, source, begin]);
 }
 

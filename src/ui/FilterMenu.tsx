@@ -3,7 +3,7 @@ import { Check, ListFilter } from "lucide-react";
 import { unreadTotals } from "../domain/inbox.ts";
 import { useInbox } from "./data.ts";
 import { filterName, UNREAD_KEY, WHAT, WHO } from "./filters.ts";
-import { useUi } from "./state.ts";
+import { useUi, useParts } from "./state.ts";
 import { MenuPanel } from "./Panel.tsx";
 
 /** One part of the filter, of which one choice applies. */
@@ -43,7 +43,7 @@ function Part<T extends string>({
 /** Narrows the list on screen. While it does, the button says to what, so that no chat goes missing unnoticed. */
 export function FilterMenu() {
     const { all } = useInbox();
-    const { view, network, label, filter, set } = useUi();
+    const { view, network, label, filter, set } = useParts("view", "network", "label", "filter", "set");
     // The same number as on the inbox, its networks and labels. Other lists have none there either.
     const totals = unreadTotals(all);
     const unread = label ? totals.byLabel.get(label) : network ? totals.byNetwork.get(network) : totals.all;

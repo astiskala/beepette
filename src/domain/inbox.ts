@@ -85,7 +85,7 @@ function toConversation(
     dir: Directory,
     snoozed?: number,
 ): Conversation {
-    const sorted = [...chats].sort((a, b) => b.lastActivity - a.lastActivity) as [Chat, ...Chat[]];
+    const sorted = chats.toSorted((a, b) => b.lastActivity - a.lastActivity) as [Chat, ...Chat[]];
     const pins = chats.map((c) => c.pinOrder).filter((p) => p !== undefined);
     const aside = pins.length === 0 && chats.every((c) => c.aside) ? sorted[0].aside : undefined;
     const snoozedUntil = snoozeOf(chats, snoozed);
@@ -219,8 +219,8 @@ export function listFor(all: Conversation[], view: View, { network, label }: Sco
     return {
         pinned: shown
             .filter((c) => c.pinOrder !== undefined)
-            .sort((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0) || newest(a, b)),
-        rest: shown.filter((c) => c.pinOrder === undefined).sort(newest),
+            .toSorted((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0) || newest(a, b)),
+        rest: shown.filter((c) => c.pinOrder === undefined).toSorted(newest),
     };
 }
 
@@ -251,7 +251,7 @@ export function searchConversations(all: Conversation[], query: string, limit = 
     if (!q)
         return [...all]
             .filter((c) => !c.archived)
-            .sort((a, b) => b.lastActivity - a.lastActivity)
+            .toSorted((a, b) => b.lastActivity - a.lastActivity)
             .slice(0, limit);
     const scored: [number, Conversation][] = [];
     for (const c of all) {
@@ -262,7 +262,7 @@ export function searchConversations(all: Conversation[], query: string, limit = 
         scored.push([rank * 2 + (c.archived ? 1 : 0), c]);
     }
     return scored
-        .sort((a, b) => a[0] - b[0] || b[1].lastActivity - a[1].lastActivity)
+        .toSorted((a, b) => a[0] - b[0] || b[1].lastActivity - a[1].lastActivity)
         .slice(0, limit)
         .map(([, c]) => c);
 }

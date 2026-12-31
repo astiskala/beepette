@@ -18,7 +18,7 @@ import { Outbox } from "./Outbox.tsx";
 import { PickActions, PickHead } from "./PickBar.tsx";
 import { pickTo, startPicking, toggleAll, usePicking } from "./picking.ts";
 import { RequestsHead } from "./RequestRows.tsx";
-import { useUi, type Density } from "./state.ts";
+import { type Density, useParts } from "./state.ts";
 import { SwipeWays } from "./ChatSwipe.tsx";
 import { useChatSwipe } from "./useChatSwipe.ts";
 import { ViewSwitcher } from "./ViewSwitcher.tsx";
@@ -43,7 +43,7 @@ const ROOM: Record<Density, number> = { compact: -12, comfortable: 0, spacious: 
 /** Says why the list is empty, and offers a way on. */
 function Nothing() {
     const { all } = useInbox();
-    const { view, network, label, filter, set } = useUi();
+    const { view, network, label, filter, set } = useParts("view", "network", "label", "filter", "set");
     const requests = listFor(all, "requests", { network, label }).rest.length;
     // The filter is for chats.
     const name = listsMessages(view) ? "" : filterName(filter);
@@ -92,7 +92,17 @@ export function ChatList() {
     const { status, first, changes } = useSnapshot();
     const { ids: picked, busy } = usePicking();
     const picks = !!picked || !!busy;
-    const { view, network, label, filter, selected, landing, letterKeys, density, set } = useUi();
+    const { view, network, label, filter, selected, landing, letterKeys, density, set } = useParts(
+        "view",
+        "network",
+        "label",
+        "filter",
+        "selected",
+        "landing",
+        "letterKeys",
+        "density",
+        "set",
+    );
     const { list, split } = useLayout();
     const scroller = useRef<HTMLDivElement>(null);
     const pins = useRef<HTMLDivElement>(null);

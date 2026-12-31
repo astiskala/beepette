@@ -52,7 +52,7 @@ export function pickTo(order: Conversation[], id: string, start: string | undefi
     const first = [from?.id, start, id].find((x) => at(x) >= 0);
     if (first === undefined) return;
     const base = first === from?.id ? from.ids : new Set<string>();
-    const [a, b] = [at(first), at(id)].sort((x, y) => x - y);
+    const [a, b] = [at(first), at(id)].toSorted((x, y) => x - y);
     const range = order.slice(a, (b ?? 0) + 1).map((c) => c.id);
     usePicking.setState({ ids: new Set([...base, ...range]), from: { id: first, ids: base } });
 }

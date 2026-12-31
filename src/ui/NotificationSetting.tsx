@@ -4,7 +4,7 @@ import { NetworkBadge } from "./bits.tsx";
 import { chime } from "./chime.ts";
 import { useInbox } from "./data.ts";
 import { Choice, Fold, Group, Toggle } from "./SettingParts.tsx";
-import { useUi, type Alerts, type AlertSound } from "./state.ts";
+import { useUi, type Alerts, type AlertSound, useParts } from "./state.ts";
 
 /** The choices for what a notification shows, in the order they are offered. */
 const ALERTS: [Alerts, string][] = [
@@ -71,7 +71,13 @@ const permitted = (): boolean => "Notification" in window && Notification.permis
 
 /** What notifies on this device, what it shows and how it sounds. It also asks the browser for permission. */
 export function Notifications() {
-    const { alerts, alertsFor, alertSound, settingsAt, set } = useUi();
+    const { alerts, alertsFor, alertSound, settingsAt, set } = useParts(
+        "alerts",
+        "alertsFor",
+        "alertSound",
+        "settingsAt",
+        "set",
+    );
     const [refused, setRefused] = useState(false);
     const choose = async (value: Alerts) => {
         const allowed =

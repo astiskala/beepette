@@ -37,5 +37,5 @@ export function narrow(
 export function inOrder({ pinned, rest }: ListResult, ids: string[]): ListResult {
     const at = new Map(ids.map((id, i) => [id, i]));
     const place = (c: Conversation) => at.get(c.id) ?? ids.length;
-    return { pinned: [], rest: [...pinned, ...rest].sort((a, b) => place(a) - place(b)) };
+    return { pinned: [], rest: [...pinned, ...rest].toSorted((a, b) => place(a) - place(b)) };
 }

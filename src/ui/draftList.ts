@@ -32,7 +32,7 @@ useUi.subscribe((now, before) => {
 export const draftIds = (s: Written): string[] =>
     [...new Set([...Object.keys(s.drafts), ...Object.keys(s.attached)])]
         .filter((id) => hasDraft(s, id))
-        .sort((a, b) => (s.draftedAt[b] ?? 0) - (s.draftedAt[a] ?? 0));
+        .toSorted((a, b) => (s.draftedAt[b] ?? 0) - (s.draftedAt[a] ?? 0));
 
 /** Those of these drafts that belong to a conversation, in its chat or in its threads. */
 export const draftsOf = (c: Conversation, ids: string[]): string[] => ids.filter((id) => isOf(c, id));

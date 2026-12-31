@@ -133,7 +133,7 @@ const networkIdFrom = (id: string): string => id.replace(/^gmessages-(?:sms|rcs)
 /** Reads `m.bridge` state, newest first. An empty record means the bridge has gone. */
 export function bridgeRecords(events: { at: number; content: Json }[]): BridgeRecord[] {
     return [...events]
-        .sort((a, b) => b.at - a.at)
+        .toSorted((a, b) => b.at - a.at)
         .flatMap(({ content }) => {
             const protocol = obj(content.protocol);
             const id = str(protocol.id);
@@ -176,7 +176,7 @@ export function routeOf(records: BridgeRecord[]): Route {
     const [first] = records;
     if (!first || !records.every((r) => r.certain)) return { state: "unknown" };
     if (new Set(records.map((r) => r.networkId)).size > 1)
-        return { state: "conflict", names: [...new Set(records.map((r) => r.name))].sort() };
+        return { state: "conflict", names: [...new Set(records.map((r) => r.name))].toSorted() };
     const logins = new Set(records.flatMap((r) => r.login ?? []));
     if (logins.size > 1 || (logins.size && !first.login)) return { state: "conflict", names: [first.name] };
     return { state: "clear", accountId: first.networkId };

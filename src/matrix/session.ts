@@ -116,6 +116,8 @@ export class Connection {
     private readonly desk: SearchDesk | undefined;
     private stopped = false;
     private verifying = false;
+    /** Whether the last look at the verification failed. */
+    private unchecked = false;
     private readonly backupKey: BackupKey;
     private saves = true;
     readonly source: MatrixSource;
@@ -171,7 +173,7 @@ export class Connection {
                     Promise.resolve(this.key && keys[this.key.id] ? [this.key.id, this.key.bytes] : null),
             },
         });
-        this.backupKey = new BackupKey(this.client, () => void this.checkVerified());
+        this.backupKey = new BackupKey(this.client, () => this.recheck());
         this.client.on(sdk.HttpApiEvent.SessionLoggedOut, () => {
             // Every request that was under way says so, and so does signing out itself.
             if (this.ended()) return;
@@ -214,15 +216,15 @@ export class Connection {
             if ((state === sdk.SyncState.Prepared || state === sdk.SyncState.Syncing) && !ready) {
                 ready = true;
                 this.source.attach(this.client);
-                void this.checkVerified();
-            }
+                this.recheck();
+            } else if (this.unchecked) this.recheck();
             if (state === sdk.SyncState.Syncing) this.upToDate();
             else if (state === sdk.SyncState.Prepared || state === sdk.SyncState.Catchup)
                 this.source.setStatus({ kind: "connecting", text: "Catching up", syncing: true });
             else if (state === sdk.SyncState.Reconnecting || state === sdk.SyncState.Error)
                 this.source.setStatus({ kind: "offline", text: "Offline. Trying again" });
         });
-        this.client.on(CryptoEvent.KeysChanged, () => void this.checkVerified());
+        this.client.on(CryptoEvent.KeysChanged, () => this.recheck());
         const token = await this.store.getSavedSyncToken();
         if (this.ended()) return;
         if (!token) this.source.setStatus({ kind: "connecting", text: "Getting your chats", syncing: true });
@@ -233,6 +235,12 @@ export class Connection {
     private upToDate(): void {
         const text = this.saves ? "Up to date" : CANT_SAVE;
         this.source.setStatus({ kind: "live", text });
+    }
+
+    /** Checks it while nothing waits for the answer. Without one the app can't send, so the next sync tries again. */
+    private recheck(): void {
+        this.unchecked = false;
+        this.checkVerified().catch(() => (this.unchecked = true));
     }
 
     /** Checks whether the account has verified this browser, and allows sending only then. */

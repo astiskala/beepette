@@ -152,3 +152,27 @@ test("the lint rules keep requests, permissions and storage in the files that ow
     assert.equal((await told("a.innerHTML = 1 as never;", "src/matrix/guard.ts")).length, 2);
     assert.equal((await told("void fetch(1); new WebSocket(1);", "src/matrix/history.ts")).length, 2);
 });
+
+/** Code that compiles and goes wrong later, with the rule that stops it. */
+const TRAPS = [
+    ["useUi();", "no-restricted-syntax"],
+    ["list.sort(byName);", "no-restricted-syntax"],
+    ["[...list].reverse();", "no-restricted-syntax"],
+    ["let n = 0; export const add = async () => { n += await next(); };", "require-atomic-updates"],
+    ["useEffect(() => { setTimeout(tick, 1); }, []);", "leaks/no-leaked-timeout"],
+    ["useEffect(() => { setInterval(tick, 1); }, []);", "leaks/no-leaked-interval"],
+    ['useEffect(() => { window.addEventListener("focus", tick); }, []);', "leaks/no-leaked-event-listener"],
+] as const;
+
+test("the lint rules stop habits that go wrong later", async () => {
+    const lint = new ESLint({ ruleFilter: ({ ruleId }) => TRAPS.some(([, rule]) => rule === ruleId) });
+    /** The rules that this code breaks in a component. */
+    const broken = async (code: string) =>
+        (await lint.lintText(`import { useEffect } from "react"; ${code}`, { filePath: "src/ui/Toast.tsx" })).flatMap(
+            (r) => r.messages.map((m) => m.ruleId),
+        );
+    for (const [code, rule] of TRAPS) assert.deepEqual(await broken(code), [rule], code);
+    const good =
+        "useParts('view'); list.toSorted(byName); useEffect(() => { const t = setTimeout(tick, 1); return () => clearTimeout(t); }, []);";
+    assert.deepEqual(await broken(good), []);
+});

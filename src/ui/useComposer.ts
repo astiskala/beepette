@@ -28,7 +28,7 @@ function lastEditable(source: Source, c: Convo): Message | undefined {
         const last = source.page(chat.id).messages.findLast((m) => m.mine && m.body.kind !== "deleted");
         return last ? [{ last, chat }] : [];
     });
-    const newest = mine.sort((a, b) => b.last.at - a.last.at)[0];
+    const newest = mine.toSorted((a, b) => b.last.at - a.last.at)[0];
     return newest && allowedFor(newest.last, newest.chat, true, Date.now()).edit ? newest.last : undefined;
 }
 

@@ -40,7 +40,7 @@ export function joinPages(pages: { messages: Message[]; hasOlder: boolean }[]): 
         messages: lists
             .flat()
             .filter((x) => x.at >= floor)
-            .sort((a, b) => a.at - b.at)
+            .toSorted((a, b) => a.at - b.at)
             .map((x) => x.message),
         next: starts.flatMap((s, i) => (s !== undefined && s === furthest ? i : [])),
         blank: starts.includes(Infinity),

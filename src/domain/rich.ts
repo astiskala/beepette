@@ -29,7 +29,7 @@ interface Allows {
 const finders = (people: Person[]): Allows["people"] =>
     people
         .filter((p) => people.every((x) => x.name !== p.name || x.id === p.id))
-        .sort((a, b) => b.name.length - a.name.length)
+        .toSorted((a, b) => b.name.length - a.name.length)
         .map((person) => ({
             person,
             test: new RegExp(`(?<![\\p{L}\\p{N}])@${escapeRegExp(person.name)}(?![\\p{L}\\p{N}])`, "u"),

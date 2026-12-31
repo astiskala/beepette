@@ -68,7 +68,7 @@ export class Searching implements SearchCare {
         return this.host
             .chats()
             .filter((c) => !c.aside && c.lastActivity > Date.now() - RECENT.days * 86_400_000)
-            .sort((a, b) => b.lastActivity - a.lastActivity)
+            .toSorted((a, b) => b.lastActivity - a.lastActivity)
             .slice(0, RECENT.chats)
             .map((c) => c.id);
     }
