@@ -12,6 +12,9 @@ import {
     CHAT,
     FRIEND,
     ME,
+    member,
+    native,
+    PEER,
     people,
     raw,
     receive,
@@ -58,8 +61,10 @@ const problem = () => source.page(CHAT).messages.at(-1)?.problem;
 const writes = () =>
     left.filter((p) => /\/(?:send|redact|upload)/.test(p)).map((p) => /send|redact|upload/.exec(p)?.[0]);
 const live = () => source.setStatus({ kind: "live", text: "Up to date" });
-const open = async (...events: Json[]): Promise<Room> => {
-    const room = await testRoom(client, [...people(), ...events]);
+/** Opens a chat with someone on a network. */
+const open = (...events: Json[]) => openRoom([...people(), ...events]);
+const openRoom = async (events: Json[]): Promise<Room> => {
+    const room = await testRoom(client, events);
     const files = new Map<string, Blob>();
     source = new MatrixSource(undefined, () => undefined, guard, {
         saveOutbox: () => Promise.resolve(),
@@ -224,6 +229,43 @@ describe("where a waiting message goes", () => {
         await receive(room, [login("first"), text(FRIEND, "meanwhile")]);
         live();
         await vi.waitFor(() => expect(writes()).toEqual(["send"]));
+    });
+});
+
+describe("a chat between two people on Beeper", () => {
+    const hello = () => text(PEER, "Lunch?");
+    it("sends, and names Beeper as its network", async () => {
+        await openRoom([...native(), hello()]);
+        const { chats, networks } = source.snapshot();
+        expect(chats.find((c) => c.id === CHAT)?.route).toEqual({ state: "clear", accountId: "beeper" });
+        expect(networks).toMatchObject([{ id: "beeper", name: "Beeper" }]);
+        source.send(CHAT, { text: "Yes" });
+        live();
+        await vi.waitFor(() => expect(writes()).toEqual(["send"]));
+    });
+    it.each([
+        ["a bridge takes the chat over", () => bridged()],
+        ["someone from a network turns out to be in it", () => member(FRIEND, "Dana")],
+    ])("holds a waiting message back when %s", async (_, event) => {
+        const room = await openRoom([...native(), hello()]);
+        source.send(CHAT, { text: "for Beeper" });
+        await receive(room, [event()]);
+        live();
+        await vi.waitFor(() => expect(problem()).toMatch(/network or account changed/));
+        expect(writes()).toEqual([]);
+    });
+    it("counts a message as sent once Beeper has it, so that a thread can start from it", async () => {
+        await openRoom([...native(), { ...text(ME, "Who can host?"), unsigned: { transaction_id: "beepette-1" } }]);
+        const [first] = source.page(CHAT).messages;
+        if (!first) throw new Error("Not loaded");
+        expect(first.delivery).toBe("sent");
+        source.send(CHAT, { text: "I can", thread: { first, last: first.id } });
+        live();
+        await vi.waitFor(() => expect(writes()).toEqual(["send"]));
+    });
+    it("stays closed where a bridged chat has lost its record", async () => {
+        await open(state("m.room.create", {}), text(FRIEND, "hi"));
+        expect(() => source.send(CHAT, { text: "x" })).toThrow(/no network recorded/);
     });
 });
 

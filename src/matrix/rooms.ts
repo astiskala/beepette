@@ -3,7 +3,7 @@
  * them, and what may be done there. Nothing here keeps state.
  */
 
-import { capabilitiesFrom } from "../beeper/features.ts";
+import { capabilitiesFrom, NATIVE } from "../beeper/features.ts";
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room, RoomMember } from "matrix-js-sdk";
 import {
@@ -13,6 +13,7 @@ import {
     isRemovalRecordRoom,
     mergedMembers,
     mergeLimit,
+    nativeRecord,
     networkFrom,
     moment,
     num,
@@ -140,16 +141,35 @@ export const membersOf = (room: Room): string[] =>
  * Whether an event was sent by the person or by Beeper's own server, the only one that hosts bridges. Without this,
  * whoever made a room could pass for one, or group chats.
  */
-const isTrusted = (e: MatrixEvent, me: string): boolean =>
-    e.getSender() === me || e.getSender()?.endsWith(":beeper.local") === true;
+const isTrusted = (e: MatrixEvent, me: string): boolean => e.getSender() === me || isBridged(e.getSender());
 
-/** The networks and accounts that a room is linked to, as its trusted bridges say. */
+/** Whether an account lives on the server where Beeper keeps its bridges, their bots and the people they speak for. */
+const isBridged = (userId: string | undefined): boolean => userId?.endsWith(":beeper.local") === true;
+
+/**
+ * Whether a room is a chat between Matrix accounts, such as two people on Beeper, with no network behind it. A bridged
+ * chat that lost its record must never pass for one, so any trace of a bridge rules it out. Members load late, but
+ * whoever made the room and the summary are there from the first sync.
+ */
+export function isNative(room: Room): boolean {
+    const maker = stateOf(room, "m.room.create")[0]?.getSender();
+    if (!maker || isBridged(maker)) return false;
+    const records = ["m.bridge", "com.beeper.room_features"].flatMap((type) => stateOf(room, type));
+    if (records.some((e) => isTrusted(e, room.myUserId))) return false;
+    const powers = stateOf(room, "m.room.power_levels").flatMap((e) => Object.keys(obj(e.getContent().users)));
+    const members = stateOf(room, "m.room.member").map((e) => e.getStateKey());
+    return ![...powers, ...members, room.guessDMUserId()].some(isBridged);
+}
+
+/** The networks and accounts that a room is linked to, as its trusted bridges say. Beeper itself, if it has none. */
 export const bridgesOf = (room: Room): BridgeRecord[] =>
-    bridgeRecords(
-        stateOf(room, "m.bridge")
-            .filter((e) => isTrusted(e, room.myUserId))
-            .map((e) => ({ at: e.getTs(), content: e.getContent() })),
-    );
+    isNative(room)
+        ? [nativeRecord(room.getInvitedAndJoinedMemberCount() > 2)]
+        : bridgeRecords(
+              stateOf(room, "m.bridge")
+                  .filter((e) => isTrusted(e, room.myUserId))
+                  .map((e) => ({ at: e.getTs(), content: e.getContent() })),
+          );
 
 /** The network a chat is on, and which of the person's accounts there it belongs to, if the bridge says. */
 export interface Place {
@@ -358,9 +378,10 @@ function rightsIn(room: Room, group: GroupRules): GroupRules {
 
 /**
  * What the network and the person's rights allow in a chat. The bridge describes it, under the same key as its
- * `m.bridge` record. Nobody else's word counts.
+ * `m.bridge` record. Nobody else's word counts. A chat without a network has no bridge to ask.
  */
 export function capabilitiesOf(room: Room): Capabilities {
+    if (isNative(room)) return NATIVE;
     const newest = (events: MatrixEvent[]) =>
         events
             .filter((e) => isTrusted(e, room.myUserId))

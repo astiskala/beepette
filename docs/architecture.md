@@ -66,7 +66,7 @@ These rules come before every other goal, because a message that goes to the wro
 1. A message is fixed to one chat when it is sent. Changing the route later never moves it.
 2. In a merged chat, a reply goes to the network of the message it answers. Otherwise the person's choice wins, then the usual route described below. If the right network can't be determined, Beepette asks.
 3. While something is written, attached or recorded, new activity never changes where it goes.
-4. A chat with no network, or with conflicting ones, can be read but not written to, and the reason is shown. Another network is never a stand-in.
+4. A chat with no network, or with conflicting ones, can be read but not written to, and the reason is shown. Another network is never a stand-in. A chat between Matrix accounts, such as two people on Beeper, counts as on Beeper itself, but only if nothing in it points to a bridge (`isNative` in `src/matrix/rooms.ts`).
 5. Waiting, sending, held by Beeper, sent, delivered, failed and "can't tell" are separate states.
 6. A message that can't be decrypted is shown as such, never left out.
 7. An action that the network doesn't declare isn't offered, because the bridge would drop it after it was sent.

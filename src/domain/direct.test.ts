@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { directWith, newContacts, personIn } from "./direct.ts";
-import type { Chat, Participant } from "./types.ts";
+import { canStart, directWith, newContacts, personIn } from "./direct.ts";
+import { BEEPER, type Chat, type Participant } from "./types.ts";
 
 const dana: Participant = { id: "dana", name: "Dana", role: "person" };
 const none = {} as Chat["capabilities"];
@@ -37,6 +37,20 @@ describe("the chat with one person of a group", () => {
         expect(personIn(chat("direct"), "dana")).toBeUndefined();
         expect(personIn({ ...group, route: { state: "unknown" } }, "dana")).toBeUndefined();
         expect(personIn(undefined, "dana")).toBeUndefined();
+    });
+});
+
+describe("people on Beeper itself", () => {
+    const route = { state: "clear", accountId: BEEPER } as const;
+    const club = chat("club", { group: true, route });
+    it("aren't offered a new chat, which no bridge would set up, but one there is already opens", () => {
+        expect([canStart(group), canStart(club), canStart(chat("x", { route: { state: "unknown" } }))]).toEqual([
+            true,
+            false,
+            false,
+        ]);
+        expect(newContacts([club])).toEqual([]);
+        expect(directWith([club, chat("direct", { route })], club, "dana")?.id).toBe("direct");
     });
 });
 

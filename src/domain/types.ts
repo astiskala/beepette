@@ -13,6 +13,9 @@ export interface Network {
     hue: number;
 }
 
+/** The id of Beeper itself, the network of chats between Beeper and other Matrix accounts that go through no bridge. */
+export const BEEPER = "beeper";
+
 /** One of the person's accounts on a network. */
 export interface Account {
     id: string;
