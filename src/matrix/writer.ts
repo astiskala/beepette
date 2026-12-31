@@ -12,7 +12,7 @@ import { peopleIn } from "../domain/mentions.ts";
 import { toHtml } from "../domain/rich.ts";
 import type { Media, Rich } from "../domain/types.ts";
 import type { Organise } from "../source/source.ts";
-import { allowing, type Check, type GuardState, type Sending } from "./guard.ts";
+import { allowing, STOPPED, type Check, type GuardState, type Sending } from "./guard.ts";
 import { smallOf } from "./queue.ts";
 import { fileContent, STICKER, upload, type Upload } from "./media.ts";
 import { raw } from "./rawClient.ts";
@@ -35,6 +35,7 @@ export const isCutOff = (e: unknown): boolean =>
 export function refusal(e: unknown): string {
     if (e instanceof Blocked) return e.message;
     if (e instanceof sdk.MatrixError) {
+        if (e.errcode === STOPPED) return "Beepette stopped it before it was sent.";
         if (e.errcode === "M_FORBIDDEN") return "Beeper didn't allow it.";
         if (e.errcode === "M_TOO_LARGE") return "It's too big.";
         if (e.errcode === "M_UNKNOWN_TOKEN") return "This browser is signed out.";

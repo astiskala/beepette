@@ -55,6 +55,39 @@ async function join(name: string, tag: string, callbacks = {}): Promise<MatrixCl
     return client;
 }
 
+/**
+ * Signs someone in on a device that has run out of the keys others need to reach it, as a phone that was put away years
+ * ago has.
+ */
+export async function forgottenDevice({ user, password }: { user: string; password: string }): Promise<string> {
+    const r = await fetch(`${SYNAPSE}/_matrix/client/v3/login`, {
+        method: "POST",
+        body: JSON.stringify({ type: "m.login.password", identifier: { type: "m.id.user", user }, password }),
+    });
+    const who = (await r.json()) as { user_id: string; device_id: string; access_token: string };
+    const isListed = Promise.withResolvers<undefined>();
+    const client = sdk.createClient({
+        baseUrl: SYNAPSE,
+        userId: who.user_id,
+        deviceId: who.device_id,
+        accessToken: who.access_token,
+        logger: quiet,
+        fetchFn: async (input, init) => {
+            const isUpload = String(input instanceof Request ? input.url : input).endsWith("/keys/upload");
+            if (!isUpload || typeof init?.body !== "string") return fetch(input, init);
+            const { device_keys } = JSON.parse(init.body) as Json;
+            const answer = await fetch(input, { ...init, body: JSON.stringify({ device_keys }) });
+            if (device_keys) isListed.resolve(undefined);
+            return answer;
+        },
+    });
+    await client.initRustCrypto({ useIndexedDB: false });
+    void start(client).catch(() => undefined);
+    await isListed.promise;
+    client.stopClient();
+    return who.device_id;
+}
+
 /** Starts to receive, and waits for the first sync. */
 const start = async (client: MatrixClient) => {
     const ready = new Promise((r) => client.once(sdk.ClientEvent.Sync, r));

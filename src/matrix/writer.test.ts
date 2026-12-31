@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Json } from "../beeper/formats.ts";
 import type { Queued } from "../domain/outbox.ts";
 import type { Rich } from "../domain/types.ts";
-import { newGuard, type GuardState } from "./guard.ts";
+import { guardedFetch, newGuard, type GuardState } from "./guard.ts";
 import { bridged, CHAT, FRIEND, people, raw, state, testClient, testRoom, text } from "./testing.ts";
 import { deliver, organise, react, redact, refusal, vote } from "./writer.ts";
 
@@ -489,4 +489,11 @@ it("sends a sticker as an event of its own kind", async () => {
     expect(request?.path).toContain("/send/m.sticker/");
     expect(request?.body).toMatchObject({ body: "cat", url: "mxc://beeper.local/file" });
     expect(request?.body).not.toHaveProperty("msgtype");
+});
+it("doesn't blame Beeper for a request that was stopped here", async () => {
+    const reach = vi.fn<typeof fetch>();
+    const client = testClient(guardedFetch("https://matrix.example", newGuard(), undefined, reach));
+    const stopped: unknown = await client.sendToDevice("m.unheard_of", new Map()).catch((e: unknown) => e);
+    expect(refusal(stopped)).toBe("Beepette stopped it before it was sent.");
+    expect(reach).not.toHaveBeenCalled();
 });

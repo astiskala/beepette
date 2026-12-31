@@ -14,6 +14,7 @@ it("allows reading, signing in and this browser's own keys", () => {
         ["POST", "/keys/upload"],
         ["POST", "/keys/query"],
         ["PUT", "/sendToDevice/m.room_key_request/1"],
+        ["PUT", "/sendToDevice/m.room_key.withheld/1"],
     ] as const) {
         expect([p, ok(m, p)]).toEqual([p, true]);
     }
