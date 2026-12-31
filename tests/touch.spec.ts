@@ -199,6 +199,37 @@ test("a reload with a chat open leaves no dead step Back", async ({ page }) => {
     await expect.poll(() => steps(page)).toBe(0);
 });
 
+test("a reload while the details open doesn't leave the page", async ({ page }) => {
+    // Chrome then keeps the number of the new step, but stands at the one before it.
+    const adding = new Promise<void>((resolve) => void page.exposeFunction("addingLast", resolve));
+    await page.addInitScript(() => {
+        const push = history.pushState.bind(history);
+        history.pushState = (state: { depth: number }, title) => {
+            if (state.depth === 2) {
+                (window as unknown as { addingLast: () => void }).addingLast();
+                const start = performance.now();
+                while (performance.now() - start < 100);
+            }
+            push(state, title);
+        };
+    });
+    await page.reload();
+    await chat(page, "Studio move").tap();
+    // The reload can come before the tap is over.
+    const opened = page
+        .getByRole("button", { name: "Details", exact: true })
+        .tap({ position: { x: 60, y: 20 } })
+        .catch(() => undefined);
+    await adding;
+    await page.reload();
+    await opened;
+    await expect(chat(page, "Studio move")).toBeVisible();
+    // Going back takes a moment.
+    await page.waitForTimeout(1000);
+    await expect(chat(page, "Studio move")).toBeVisible();
+    expect(await steps(page)).toBe(0);
+});
+
 test("a swipe on a message answers it", async ({ page }) => {
     await chat(page, "Studio move").tap();
     await pull(bubble(page, "Do we need boxes"), { x: 110 });
@@ -310,7 +341,7 @@ test("everything fits, and buttons are large enough for a finger", async ({ page
     expect(await sideways()).toBe(false);
     expect(await axe()).toEqual([]);
     // Safari enlarges the page around a field with smaller text.
-    const size = await page.locator("#composer").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const size = await page.locator("#composer").evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(16);
 });
 

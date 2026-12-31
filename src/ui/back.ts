@@ -29,14 +29,15 @@ function match(): void {
     planned = undefined;
     if (walking) return;
     for (let n = depth(); n < layers.length; n++) history.pushState({ depth: n + 1 }, "");
-    const extra = depth() - layers.length;
-    if (extra <= 0) return;
+    if (depth() <= layers.length) return;
     // Some browsers drop entries without a word. Nothing would ever arrive then.
     walking = setTimeout(() => {
         walking = undefined;
         history.replaceState({ depth: layers.length }, "");
     }, 1000);
-    history.go(-extra);
+    // One at a time, and the number is read again after each. After a reload that came while an entry was being added,
+    // Chrome gives a number that is one too high, and going back that far would leave the page.
+    history.back();
 }
 
 /** Waits until everything has opened and closed, as a menu often makes way for a dialog. */
