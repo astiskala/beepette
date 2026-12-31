@@ -1,13 +1,29 @@
-/** @file Small pictures that many parts of the page use: faces, and the badges of networks and labels. */
+/** @file Small pictures that many parts of the page use: faces, the badges of networks and labels, and the sign to wait. */
 
-import { Tag } from "lucide-react";
-import type { CSSProperties } from "react";
+import { LoaderCircle, Tag } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
 import { membersShown, type Conversation } from "../domain/inbox.ts";
 import { firstLetter, hueOf } from "../domain/text.ts";
 import type { Label, Network } from "../domain/types.ts";
 import { useInbox } from "./data.ts";
 import { usePicture } from "./pictures.ts";
 import { protocolLogo } from "./protocol-logos.ts";
+
+/**
+ * Turns for as long as something is on its way. It is only a picture, so words beside it or on its button say what that
+ * is.
+ */
+export const Spinner = ({ size = 15 }: { size?: number }) => (
+    <LoaderCircle aria-hidden size={size} className="shrink-0 animate-spin" />
+);
+
+/** Words about something that is on its way. */
+export const Waiting = ({ children }: { children: ReactNode }) => (
+    <span className="inline-flex items-center gap-1.5">
+        <Spinner size={13} />
+        <span>{children}</span>
+    </span>
+);
 
 /** Passes the hue of a colour on to the styles. */
 const hue = (h: number) => ({ "--h": h }) as CSSProperties;

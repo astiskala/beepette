@@ -2,6 +2,7 @@ import { Mic, Square, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { fitFile } from "../domain/allowed.ts";
 import type { Chat } from "../domain/types.ts";
+import { Waiting } from "./bits.tsx";
 import { minutes } from "./format.ts";
 import { canRecord, record, VOICE_TYPE, type Recording } from "./record.ts";
 import { omit, useUi } from "./state.ts";
@@ -100,14 +101,16 @@ export function VoiceButton({
     if (preparing) {
         return (
             <span role="status" className="text-sm text-soft">
-                Preparing voice message…
+                <Waiting>Preparing voice message</Waiting>
             </span>
         );
     }
     if (waiting) {
         return (
             <span className="flex items-center gap-1 text-sm text-soft">
-                <span role="status">Waiting for microphone…</span>
+                <span role="status">
+                    <Waiting>Waiting for the microphone</Waiting>
+                </span>
                 <button
                     type="button"
                     className="icon-btn"

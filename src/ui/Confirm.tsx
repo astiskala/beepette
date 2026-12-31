@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Spinner } from "./bits.tsx";
 import { Modal } from "./Modal.tsx";
 import { useTask } from "./useTask.ts";
 
@@ -46,6 +47,7 @@ export function Confirm({
                         className={`btn ${danger ? "btn-danger" : "btn-main"}`}
                         onClick={() => run(onConfirm)}
                     >
+                        {busy && <Spinner />}
                         {action}
                     </button>
                 </div>

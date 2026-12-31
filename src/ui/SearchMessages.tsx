@@ -5,6 +5,7 @@ import { chatsToSearch, narrowOf, type SearchFilter } from "../domain/searchFilt
 import type { Found } from "../source/source.ts";
 import { arrowStep } from "./arrows.ts";
 import { openAt } from "./actions.ts";
+import { Spinner } from "./bits.tsx";
 import { useInbox, useSource } from "./data.ts";
 import { dayName } from "./format.ts";
 import { Modal } from "./Modal.tsx";
@@ -89,7 +90,7 @@ function nothingIn(
 
 /** The line under the results: how many there are, and what was searched. */
 function searchStatus(answer: Answer | undefined, { query, filtered, here, chatless }: Asked, count: number): string {
-    if (!answer) return "Searching…";
+    if (!answer) return "Searching";
     if (!answer.found) return answer.error;
     const reach = reachText(answer.found, here);
     if (answer.found.cleared || (!query.trim() && !filtered)) return reach;
@@ -129,6 +130,7 @@ function Outcome({
             <div
                 className={`flex min-h-11 flex-wrap items-center gap-x-3 border-t border-line px-4 py-1.5 text-xs text-soft ${bare && about.chatless ? "sr-only" : ""}`}
             >
+                {!answer && !error && <Spinner size={13} />}
                 <p className="min-w-48 flex-1" role="status">
                     {/* Where it stands above in larger letters, it is only read out here. */}
                     {nothing && !error && <span className={bare ? "sr-only" : undefined}>{nothing}. </span>}

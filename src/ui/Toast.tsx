@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
+import { Spinner } from "./bits.tsx";
 import { useLayout } from "./layout.ts";
 import { undoLast } from "./notice.ts";
 import { usePicking } from "./picking.ts";
@@ -11,8 +12,9 @@ export function Toast() {
     const { list } = useLayout();
     const picks = usePicking((s) => !!s.ids || !!s.busy);
     const [held, setHeld] = useState(false);
-    // What failed stays until the person has dealt with it.
-    const stays = !!toast?.again;
+    // What failed stays until the person has dealt with it, and what is under way until it is over.
+    const failed = !!toast?.again;
+    const stays = failed || !!toast?.busy;
     const dismiss = () => {
         setHeld(false);
         set({ toast: undefined });
@@ -35,12 +37,13 @@ export function Toast() {
                 /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
                    Only the time it stays depends on these. Its buttons do the work. */
                 <div
-                    className="pointer-events-auto flex max-w-xl items-center md:w-full gap-3 rounded-lg bg-ink py-1.5 pr-1.5 pl-3.5 text-sm text-page shadow-lg"
+                    className="toast pointer-events-auto flex max-w-xl items-center md:w-full gap-3 rounded-lg bg-ink py-1.5 pr-1.5 pl-3.5 text-sm text-page shadow-lg"
                     onPointerEnter={() => setHeld(true)}
                     onPointerLeave={() => setHeld(false)}
                     onFocus={() => setHeld(true)}
                     onBlur={() => setHeld(false)}
                 >
+                    {toast.busy && <Spinner />}
                     <span className="min-w-0 flex-1 wrap-anywhere">{toast.text}</span>
                     {act && (
                         <button
@@ -57,7 +60,7 @@ export function Toast() {
                             {toast.undo ? "Undo" : "Try again"}
                         </button>
                     )}
-                    {stays && (
+                    {failed && (
                         <button
                             type="button"
                             aria-label="Dismiss"

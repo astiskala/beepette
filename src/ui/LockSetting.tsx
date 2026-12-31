@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { Spinner } from "./bits.tsx";
 import { SessionContext } from "./session.ts";
 import { useTask } from "./useTask.ts";
 
@@ -71,6 +72,7 @@ export function LockSetting() {
                                 Cancel
                             </button>
                             <button type="submit" disabled={busy} className="btn btn-main">
+                                {busy && <Spinner />}
                                 {SAVE[step]}
                             </button>
                         </div>

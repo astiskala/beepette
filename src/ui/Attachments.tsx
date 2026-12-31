@@ -1,10 +1,14 @@
+/** @file The files that wait in the composer, and the sign that more are being added. */
+
 import { FileText, X } from "lucide-react";
 import { useRef } from "react";
 import type { Fit } from "../domain/allowed.ts";
+import { Waiting } from "./bits.tsx";
 import { dropFile } from "./tray.ts";
 import { cutName, fileSize } from "./format.ts";
 import { Player } from "./MediaView.tsx";
-import type { Attached } from "./state.ts";
+import { type Attached, useUi } from "./state.ts";
+import { useLate } from "./useLate.ts";
 
 /** A file's name, shortened in the middle so that its ending stays in view. */
 const FileName = ({ name }: { name: string }) => {
@@ -18,16 +22,16 @@ const FileName = ({ name }: { name: string }) => {
 };
 
 /** An attached file, and how it can go to the chat it waits for. */
-interface Waiting {
+interface Held {
     file: Attached;
     fit: Fit;
 }
 
 /** How many there are, and which of them need a look, since the list below may be scrolled past those. */
-function Summary({ files, find }: { files: Waiting[]; find: (id: string) => void }) {
+function Summary({ files, find }: { files: Held[]; find: (id: string) => void }) {
     const refused = files.filter(({ fit }) => !fit.ok && fit.reason);
     const placed = files.filter(({ file }) => file.mayNamePlace);
-    const look = (some: Waiting[], text: string) =>
+    const look = (some: Held[], text: string) =>
         some[0] && (
             <button
                 type="button"
@@ -47,7 +51,7 @@ function Summary({ files, find }: { files: Waiting[]; find: (id: string) => void
 }
 
 /** The files that wait to be sent, each with a way to remove it. */
-export function Tray({ convo, files }: { convo: string; files: Waiting[] }) {
+export function Tray({ convo, files }: { convo: string; files: Held[] }) {
     const list = useRef<HTMLUListElement>(null);
     const find = (id: string) =>
         list.current?.querySelector(`[data-file="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
@@ -102,6 +106,20 @@ export function Tray({ convo, files }: { convo: string; files: Waiting[] }) {
                     </li>
                 ))}
             </ul>
+        </div>
+    );
+}
+
+/** Says that files are being made ready. Most take no time at all. */
+export function ReadingFiles({ convo }: { convo: string }) {
+    const late = useLate(useUi((s) => (s.reading[convo] ?? 0) > 0));
+    return (
+        <div role="status" className="text-sm text-soft">
+            {late && (
+                <p className="border-b border-line px-3 py-2">
+                    <Waiting>Adding files</Waiting>
+                </p>
+            )}
         </div>
     );
 }

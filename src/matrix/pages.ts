@@ -6,7 +6,7 @@ import type { Message } from "../domain/types.ts";
 import type { MessagePage } from "../source/source.ts";
 import { withChanges } from "./changes.ts";
 import { loadOlder } from "./history.ts";
-import { deletedIn, unlock } from "./latest.ts";
+import { deletedIn, sinceReceipt, unlock } from "./latest.ts";
 import { typingIn, withReaders } from "./others.ts";
 import { withQueued } from "./queue.ts";
 
@@ -65,8 +65,10 @@ export class Pages {
             const gone = [...deletedIn(room)];
             const typing = typingIn(room, me);
             const hasOlder = !!room.getLiveTimeline().getPaginationToken(sdk.EventTimeline.BACKWARDS);
+            const unread = sinceReceipt(room, me, this.host.settled);
             page = {
                 messages,
+                ...(unread ? { unread } : {}),
                 hasOlder,
                 loading: this.loading.has(id),
                 ...(this.failed.has(id) ? { failed: true } : {}),

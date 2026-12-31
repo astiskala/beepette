@@ -4,8 +4,9 @@ import type { Contact } from "../domain/contacts.ts";
 import { BIGGEST_CARD } from "../domain/shared.ts";
 import type { Media, Message } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
+import { Spinner } from "./bits.tsx";
 import { useSource } from "./data.ts";
-import { download } from "./files.ts";
+import { useDownload } from "./files.ts";
 import { FileCard } from "./MediaView.tsx";
 import { useSeen } from "./useSeen.ts";
 
@@ -41,6 +42,7 @@ const Person = ({ contact: { name, company, ways } }: { contact: Contact }) => (
 /** A contact card in a message. Until it is read, and if it can't be, it is a file to save. */
 export function Contacts({ m, media }: { m: Message; media: Media }) {
     const source = useSource();
+    const { saving, save } = useDownload(m, media);
     const box = useRef<HTMLDivElement>(null);
     const seen = useSeen(box);
     const [people, setPeople] = useState<Contact[]>([]);
@@ -65,10 +67,11 @@ export function Contacts({ m, media }: { m: Message; media: Media }) {
                     </ul>
                     <button
                         type="button"
-                        onClick={() => download(source, m, media)}
+                        aria-busy={saving}
+                        onClick={save}
                         className="mt-1.5 flex items-center gap-1 rounded-md py-0.5 text-xs text-soft hover:text-ink"
                     >
-                        <Download size={12} /> Save contact
+                        {saving ? <Spinner size={12} /> : <Download size={12} />} Save contact
                     </button>
                 </>
             ) : (

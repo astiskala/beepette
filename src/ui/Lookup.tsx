@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { lacksCountryCode, lookupFor, type Reachable } from "../domain/newChats.ts";
 import type { Starter } from "../source/source.ts";
-import { Face } from "./bits.tsx";
+import { Face, Spinner } from "./bits.tsx";
 import { accountName, useInbox } from "./data.ts";
 import { useTask } from "./useTask.ts";
 
@@ -48,7 +48,7 @@ function OneLookup({ starter, typed, onPick }: { starter: Starter; typed: string
                 onClick={() => run(async () => setFound(await starter.find(typed)))}
             >
                 <span className="grid size-8 shrink-0 place-items-center">
-                    <Search size={16} />
+                    {busy ? <Spinner size={16} /> : <Search size={16} />}
                 </span>
                 <span className="min-w-0 wrap-anywhere">
                     Look up “{typed}” on {place}

@@ -3,14 +3,15 @@
  * loads.
  */
 
-import { Download, FileText, Image as ImageIcon, Pause, Play, TriangleAlert, Video } from "lucide-react";
+import { Download, FileText, Image as ImageIcon, Pause, Play, TriangleAlert } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import type { Media, Message } from "../domain/types.ts";
-import { useSource } from "./data.ts";
-import { download, useFile } from "./files.ts";
+import { Spinner } from "./bits.tsx";
+import { useDownload, useFile } from "./files.ts";
 import { fileSize, minutes } from "./format.ts";
 import { wantsLessMotion } from "./look.ts";
 import { useUi } from "./state.ts";
+import { useLate } from "./useLate.ts";
 import { useSeen } from "./useSeen.ts";
 
 /** The most room a picture takes in a chat, in pixels each way. */
@@ -61,6 +62,11 @@ const Frame = ({ media, children }: { media: Media; children: ReactNode }) => (
 const Centre = ({ children }: { children: ReactNode }) => (
     <span className="absolute inset-0 grid place-items-center">{children}</span>
 );
+
+/** What stands in a frame until its picture is there: a sign of the kind it is, which turns if that takes longer. */
+function PictureWait({ on }: { on: boolean }) {
+    return useLate(on) ? <Spinner size={22} /> : <ImageIcon size={22} />;
+}
 
 /** The size of a file, for its label. A size that turned out wrong is not repeated. */
 const sizeOf = ({ bytes }: Media, wrong: boolean) =>
@@ -131,7 +137,7 @@ export function Picture({ m, media }: { m: Message; media: Media }) {
                         className="size-full object-contain"
                     />
                 ) : (
-                    !paused && <Centre>{heavy ? <Download size={22} /> : <ImageIcon size={22} />}</Centre>
+                    !paused && <Centre>{heavy ? <Download size={22} /> : <PictureWait on={seen} />}</Centre>
                 )}
                 {paused && (
                     <Centre>
@@ -209,7 +215,7 @@ export function Clip({ m, media }: { m: Message; media: Media }) {
                         {poster.url && <img src={poster.url} alt="" className="size-full object-contain" />}
                         <Centre>
                             <span className="flex items-center gap-1.5 rounded-full bg-page px-3 py-1.5 text-sm text-ink shadow">
-                                {asked ? <Video size={16} /> : <Play size={16} />}
+                                {asked ? <Spinner size={16} /> : <Play size={16} />}
                                 {asked
                                     ? "Loading"
                                     : [media.seconds && minutes(media.seconds), media.bytes && fileSize(media.bytes)]
@@ -294,7 +300,8 @@ export function Player({
                 onClick={play}
                 className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-on-accent disabled:opacity-50"
             >
-                {playing ? <Pause size={15} /> : <Play size={15} />}
+                {loading && <Spinner />}
+                {!loading && (playing ? <Pause size={15} /> : <Play size={15} />)}
             </button>
             <span className="min-w-0 flex-1">
                 {media.kind === "audio" && <span className="block truncate text-sm font-medium">{media.name}</span>}
@@ -341,11 +348,12 @@ export function Player({
 
 /** A file in a message, with a way to save it. It never opens in the page. */
 export function FileCard({ m, media }: { m: Message; media: Media }) {
-    const source = useSource();
+    const { saving, save } = useDownload(m, media);
     return (
         <button
             type="button"
-            onClick={() => download(source, m, media)}
+            aria-busy={saving}
+            onClick={save}
             className="flex max-w-full items-center gap-2.5 rounded-lg text-left"
         >
             <FileText size={22} className="shrink-0 text-soft" />
@@ -355,7 +363,8 @@ export function FileCard({ m, media }: { m: Message; media: Media }) {
                     {media.name}
                 </span>
                 <span className="flex items-center gap-1 text-xs text-soft">
-                    <Download size={12} /> {media.bytes === undefined ? "Save" : fileSize(media.bytes)}
+                    {saving ? <Spinner size={12} /> : <Download size={12} />}{" "}
+                    {media.bytes === undefined ? "Save" : fileSize(media.bytes)}
                 </span>
             </span>
         </button>

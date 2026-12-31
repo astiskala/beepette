@@ -5,6 +5,7 @@ import type { Filter } from "../domain/filter.ts";
 import { listFor, listsMessages, type Conversation, type View } from "../domain/inbox.ts";
 import type { Status } from "../source/source.ts";
 import { Activity } from "./Activity.tsx";
+import { Spinner, Waiting } from "./bits.tsx";
 import { ChatRow, DraftedChat, PinnedChat, RequestedChat } from "./ChatRows.tsx";
 import { useInbox, useList, useSnapshot } from "./data.ts";
 import { DraftsHead } from "./DraftRows.tsx";
@@ -49,6 +50,7 @@ function Nothing() {
     // The filter is for chats.
     const name = listsMessages(view) ? "" : filterName(filter);
     const caughtUp = view === "inbox" && filter.what === "unread" && !filter.who;
+    const behind = useSnapshot().status.kind === "connecting";
     const [title, text] = name
         ? [caughtUp ? "You're all caught up" : "No chats match", `The filter is on: ${name}.`]
         : EMPTY[view];
@@ -62,8 +64,17 @@ function Nothing() {
           ];
     return (
         <div className="px-6 py-16 text-center">
-            <p className="font-medium">{title}</p>
-            <p className="mt-1 text-sm text-soft">{text}</p>
+            {/* Something may be on its way that belongs here. */}
+            {behind && (caughtUp || !name) ? (
+                <p className="text-sm text-soft">
+                    <Waiting>Checking for new messages</Waiting>
+                </p>
+            ) : (
+                <>
+                    <p className="font-medium">{title}</p>
+                    <p className="mt-1 text-sm text-soft">{text}</p>
+                </>
+            )}
             {way && (
                 <button type="button" className="side-btn mx-auto mt-3" onClick={way[1]}>
                     {way[0]}
@@ -79,11 +90,8 @@ const rowsFor = (view: View, filter: Filter): Rows => {
     return view === "requests" ? "requests" : "chats";
 };
 
-/** The color of the light beside the connection. */
-const lightOf = ({ kind, trouble }: Status): string => {
-    if (kind === "live" && !trouble) return "bg-good";
-    return kind === "connecting" ? "bg-accent" : "bg-danger";
-};
+/** The color of the light beside the connection, once there is one or there can't be. */
+const lightOf = ({ kind, trouble }: Status): string => (kind === "live" && !trouble ? "bg-good" : "bg-danger");
 
 /** What the list says above its rows, about drafts and requests. */
 function Head({ kind, order, picks }: { kind: Rows; order: Conversation[]; picks: boolean }) {
@@ -322,7 +330,11 @@ export function ChatList() {
             )}
             {picks && <PickActions order={order} />}
             <p className="flex items-center gap-2 border-t border-line px-3.5 py-1.5 text-xs text-soft" role="status">
-                <span className={`size-1.5 rounded-full ${lightOf(status)}`} />{" "}
+                {status.kind === "connecting" ? (
+                    <Spinner size={12} />
+                ) : (
+                    <span className={`size-1.5 rounded-full ${lightOf(status)}`} />
+                )}{" "}
                 <button
                     type="button"
                     title="Troubleshooting"

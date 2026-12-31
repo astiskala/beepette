@@ -6,7 +6,8 @@ import { threadId } from "../domain/threads.ts";
 import type { Message } from "../domain/types.ts";
 import type { Draft } from "../source/source.ts";
 import { keepOpen } from "./archiveOnReply.ts";
-import { Tray } from "./Attachments.tsx";
+import { ReadingFiles, Tray } from "./Attachments.tsx";
+import { Spinner } from "./bits.tsx";
 import { AttachButton, NewKinds } from "./ComposerButtons.tsx";
 import { EmojiButton } from "./ComposerTools.tsx";
 import { useSource } from "./data.ts";
@@ -120,7 +121,7 @@ function Notes({ id, draft, via }: { id: string; draft: ReturnType<typeof useCom
 }
 
 /** Sends what was written, or saves the edit. */
-function SendButton({ draft: { edit, why, ready, send } }: { draft: ReturnType<typeof useComposer> }) {
+function SendButton({ draft: { edit, why, ready, waits, send } }: { draft: ReturnType<typeof useComposer> }) {
     const touch = useTouch();
     return (
         <button
@@ -133,7 +134,8 @@ function SendButton({ draft: { edit, why, ready, send } }: { draft: ReturnType<t
             onClick={send}
             className="grid size-8 touch:size-10 place-items-center rounded-lg bg-accent text-on-accent enabled:hover:brightness-110 enabled:active:brightness-95 disabled:bg-hover disabled:text-soft"
         >
-            {edit ? <Check size={18} /> : <ArrowUp size={18} />}
+            {waits && <Spinner size={18} />}
+            {!waits && (edit ? <Check size={18} /> : <ArrowUp size={18} />)}
         </button>
     );
 }
@@ -215,6 +217,7 @@ export function Composer({ c, thread }: { c: Convo; thread?: Draft["thread"] }) 
                     clearEdit={clearEdit}
                     clearReply={clearReply}
                 />
+                <ReadingFiles convo={id} />
                 {files.length > 0 && <Tray convo={id} files={files} />}
                 <MentionList mentions={mentions} />
                 <textarea

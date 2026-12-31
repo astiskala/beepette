@@ -187,6 +187,8 @@ export class MatrixSource implements Source {
         this.status = status;
         this.updateOnline();
         if (status.kind === "live" && this.snap.status.kind !== "live") {
+            // Whoever sees that the chats are up to date has to see them so.
+            this.flush();
             this.searchCare.fill();
             this.lookups.retry(this.snap.chats);
         }
@@ -287,7 +289,6 @@ export class MatrixSource implements Source {
             }
         }
         this.dirty.clear();
-        const limit = rooms.mergeLimitOf(client);
         const directory = rooms.directory([...this.chats.values()]);
         this.snap = {
             ...this.snap,
@@ -299,7 +300,7 @@ export class MatrixSource implements Source {
             unsent: this.outbox.size || undefined,
             outbox: this.unsent.list(me, directory),
             first: undefined,
-            maxMerged: Number.isFinite(limit) ? limit : undefined,
+            maxMerged: rooms.knownLimit(client),
         };
         for (const m of this.snap.merged) this.expiry.watch(m.id, [m.snoozedUntil]);
         for (const r of this.snap.reminders ?? []) this.expiry.watch(r.chatId, [r.at]);

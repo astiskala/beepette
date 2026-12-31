@@ -1,4 +1,4 @@
-/** @file What shows while an account's first chats are on their way. */
+/** @file What shows while chats and their messages are on their way. */
 
 import { useEffect, useState } from "react";
 import { useSnapshot } from "./data.ts";
@@ -72,5 +72,21 @@ export const ComingRows = () => (
                 </span>
             </div>
         ))}
+    </div>
+);
+
+/** Stands where the messages of a chat will be, when there is nothing else to show in it yet. */
+export const ComingMessages = () => (
+    <div aria-hidden="true" className="late">
+        <div className="flex animate-pulse flex-col gap-2">
+            {[55, 40, -35, 60, -50, -25, 45].map((width, i) => (
+                <span
+                    key={i}
+                    // Below zero it stands on the person's own side.
+                    className={`h-10 rounded-2xl bg-line ${width < 0 ? "self-end" : ""}`}
+                    style={{ width: `${Math.abs(width)}%` }}
+                />
+            ))}
+        </div>
     </div>
 );

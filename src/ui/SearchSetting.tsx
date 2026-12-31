@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react";
 import type { Coverage } from "../source/source.ts";
+import { Spinner, Waiting } from "./bits.tsx";
 import { useSnapshot, useSource } from "./data.ts";
 import { dateName, fileSize } from "./format.ts";
 import { wordsOf } from "./notice.ts";
@@ -103,6 +104,7 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} className="side-btn text-danger" onClick={onClear}>
+                {busy && <Spinner />}
                 {busy ? "Clearing" : "Clear the index"}
             </button>
             <button type="button" data-next className="side-btn" onClick={onCancel}>
@@ -138,7 +140,7 @@ export function SearchSetting() {
     const problem = task.error || (now ? "" : error);
     return (
         <div role="group" aria-label="Search index" {...focus}>
-            {now ? <Facts of={now} /> : !error && <p className="text-soft">Counting messages</p>}
+            {now ? <Facts of={now} /> : !error && <Waiting>Counting messages</Waiting>}
             {now?.progress && <Reading {...now.progress} onStop={() => act(() => searchCare.stop())} />}
             {problem && (
                 <p role="alert" className={task.error ? "mt-2 text-danger" : "text-soft"}>

@@ -4,6 +4,7 @@ import type { Conversation } from "../domain/inbox.ts";
 import { sharedIn } from "../domain/shared.ts";
 import type { Media, Message } from "../domain/types.ts";
 import { openAt } from "./actions.ts";
+import { Spinner } from "./bits.tsx";
 import { useTimeline } from "./data.ts";
 import { useFile } from "./files.ts";
 import { fileSize, listTime } from "./format.ts";
@@ -125,6 +126,7 @@ export function Shared({ c, onAction }: { c: Conversation; onAction: (() => void
             {none && <p className="text-sm text-soft">No photos, files or links in the messages loaded so far.</p>}
             {hasOlder && (
                 <button type="button" disabled={loading} className="side-btn mt-2" onClick={loadOlder}>
+                    {loading && <Spinner />}
                     {loading ? "Loading older messages" : "Look in older messages"}
                 </button>
             )}

@@ -10,7 +10,7 @@ import type { Activity as Found } from "../source/source.ts";
 import { arrowStep } from "./arrows.ts";
 import { openAt, openThreadAt } from "./actions.ts";
 import { useActivity } from "./useActivity.ts";
-import { ConversationFace, NetworkBadge } from "./bits.tsx";
+import { ConversationFace, NetworkBadge, Waiting } from "./bits.tsx";
 import { placeName, useInbox, useSource } from "./data.ts";
 import { dayName, exact, listTime } from "./format.ts";
 import { MessageKind } from "./SearchHit.tsx";
@@ -233,7 +233,13 @@ function PartList({ part, empty }: { part: Part; empty: ReactNode }) {
     const everyThread = useUi((s) => part === "threads" && s.everyThread);
     const { found, error, chatIds } = useActivity({ network, label }, part, most, everyThread);
     const owners = useMemo(() => new Map(all.flatMap((c) => c.chats.map((x) => [x.id, c] as const))), [all]);
-    if (!found) return <p className="px-6 py-16 text-center text-sm text-soft">{error ?? "Looking for activity…"}</p>;
+    if (!found) {
+        return (
+            <p className="px-6 py-16 text-center text-sm text-soft">
+                {error ?? <Waiting>Looking for activity</Waiting>}
+            </p>
+        );
+    }
     const none = PARTS.find((p) => p.id === part)?.empty;
     const shown = found.items.length + found.threads.length;
     return (

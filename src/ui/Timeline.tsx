@@ -5,9 +5,11 @@ import { threadsIn } from "../domain/threads.ts";
 import { firstNew, layoutTimeline, withoutDeleted } from "../domain/timeline.ts";
 import type { Message } from "../domain/types.ts";
 import { markRead } from "./actions.ts";
+import { Waiting } from "./bits.tsx";
 import { useSnapshot, useSource, useTimeline } from "./data.ts";
 import { startReply } from "./messageTools.ts";
 import { Rows } from "./Rows.tsx";
+import { ComingMessages } from "./FirstLoad.tsx";
 import { canForward } from "./forwarding.ts";
 import { focusRow, messageAt, moveFocus, nearest } from "./rowFocus.ts";
 import { Seeking } from "./Seeking.tsx";
@@ -15,6 +17,7 @@ import { useUi } from "./state.ts";
 import { openThread, replyInThread } from "./threads.ts";
 import { noteSpot } from "./trail.ts";
 import { useAllowed } from "./useAllowed.ts";
+import { useCatchUp } from "./useCatchUp.ts";
 import { useJump } from "./useJump.ts";
 import { rowId, useTarget } from "./useTarget.ts";
 
@@ -107,6 +110,7 @@ export function Timeline({ c }: { c: Convo }) {
         c,
         useMemo(() => ({ ...timeline, messages }), [timeline, messages]),
     );
+    useCatchUp(c);
     // A search result far back widens the window, with some messages above it.
     const size = Math.max(WINDOW + extra, target.index < 0 ? 0 : messages.length - target.index + 20);
     const shown = useMemo(() => layoutTimeline(messages).slice(-size), [messages, size]);
@@ -267,6 +271,7 @@ export function Timeline({ c }: { c: Convo }) {
                 tabIndex={0}
                 role="log"
                 aria-live="off"
+                aria-busy={loading}
                 aria-label={`Messages with ${c.name}`}
                 className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [overflow-anchor:none] [scrollbar-width:thin] sm:px-6"
             >
@@ -282,7 +287,11 @@ export function Timeline({ c }: { c: Convo }) {
                     className="mx-auto flex min-h-full max-w-3xl flex-col justify-end"
                 >
                     <div className="grid h-12 shrink-0 place-items-center text-xs text-soft">
-                        {loading && "Loading older messages"}
+                        {loading && (
+                            <span className="late">
+                                <Waiting>Loading older messages</Waiting>
+                            </span>
+                        )}
                         {!loading && (hidden || hasOlder) && (
                             <button
                                 type="button"
@@ -294,6 +303,7 @@ export function Timeline({ c }: { c: Convo }) {
                         )}
                         {!loading && !hidden && !hasOlder && (all.length ? "Start of this chat" : "No messages here")}
                     </div>
+                    {loading && !all.length && <ComingMessages />}
                 </Rows>
             </div>
             {away && <Latest newest={messages.at(-1)} onClick={toLatest} />}

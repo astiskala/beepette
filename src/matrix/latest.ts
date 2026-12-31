@@ -31,6 +31,18 @@ function removalsIn(room: Room): Map<string, MatrixEvent> {
 /** Messages deleted in what is loaded, whether or not they are loaded themselves. */
 export const deletedIn = (room: Room): Set<string> => new Set(removalsIn(room).keys());
 
+/**
+ * How many messages of others came after the read receipt. Nothing if the message it is on isn't loaded, because there
+ * may be more.
+ */
+export function sinceReceipt(room: Room, me: string, settled: (e: MatrixEvent) => boolean): number | undefined {
+    // Asking the library about each message would search the whole chat every time.
+    const upTo = room.getEventReadUpTo(me);
+    const events = room.getLiveTimeline().getEvents();
+    const read = events.findLastIndex((e) => e.getId() === upTo);
+    return read < 0 ? undefined : events.slice(read + 1).filter((e) => settled(e) && e.getSender() !== me).length;
+}
+
 /** How many messages of others the person hasn't read. */
 export function unreadIn(
     room: Room,
@@ -43,11 +55,7 @@ export function unreadIn(
     // The server doesn't count muted chats, so count those here from the read receipt.
     if (count || !latest || room.hasUserReadEvent(me, latest.id)) return count;
     if (rooms.roomData(room, "m.fully_read").event_id === latest.id) return 0;
-    // Asking the library about each message would search the whole chat every time.
-    const upTo = room.getEventReadUpTo(me);
-    const events = room.getLiveTimeline().getEvents();
-    const read = events.findLastIndex((e) => e.getId() === upTo);
-    return read < 0 ? 0 : events.slice(read + 1).filter((e) => settled(e) && e.getSender() !== me).length;
+    return sinceReceipt(room, me, settled) ?? 0;
 }
 
 /** The newest message of every chat. What was saved stands in until the server sends something newer. */

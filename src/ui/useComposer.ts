@@ -105,6 +105,8 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
     const something = !!words || (files.length > 0 && !edit);
     const ready =
         changes === "on" && !reading && !recording && something && excess <= 0 && files.every((f) => f.fit.ok);
+    /** It can go as soon as Beepette has caught up. */
+    const waits = changes === "starting" && something;
     const to = target?.id;
     // Leaving the chat, or picking another network, ends it.
     useEffect(() => {
@@ -161,6 +163,7 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
         files,
         excess,
         ready: ready && !!target,
+        waits,
         canPick: c.merged && !draft.bound && !recording,
         why,
         send,

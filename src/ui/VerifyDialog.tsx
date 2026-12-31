@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { CompareEmoji } from "../source/source.ts";
+import { Spinner } from "./bits.tsx";
 import { Modal } from "./Modal.tsx";
 import { SessionContext, useVerification } from "./session.ts";
 import { useTask } from "./useTask.ts";
@@ -26,7 +27,8 @@ function Compare({
     return (
         <>
             {/* One element throughout, so that each step is read out. */}
-            <p role="status" className="text-sm text-soft">
+            <p role="status" className="flex items-center gap-2 text-sm text-soft">
+                {!asks && <Spinner />}
                 {!now && "Open Beeper on a verified device and accept the request."}
                 {asks && "Check that both devices show these emojis in the same order."}
                 {now?.confirmed && "Waiting for the other device to finish."}
@@ -161,8 +163,8 @@ export function VerifyDialog({ onClose }: { onClose: () => void }) {
                                     disabled={busy}
                                     className={`btn ${backup ? "btn-main" : "border border-line"}`}
                                 >
-                                    {busy && "Working"}
-                                    {!busy && (backup ? "Unlock" : "Verify")}
+                                    {busy && <Spinner />}
+                                    {backup ? "Unlock" : "Verify"}
                                 </button>
                             </div>
                         </form>

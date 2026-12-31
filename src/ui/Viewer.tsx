@@ -1,16 +1,36 @@
 import { Download, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useRef } from "react";
 import type { Media, Message } from "../domain/types.ts";
-import { useSource } from "./data.ts";
-import { download, useFile } from "./files.ts";
+import { Spinner, Waiting } from "./bits.tsx";
+import { useDownload, useFile } from "./files.ts";
 import { Modal } from "./Modal.tsx";
 import { useZoom } from "./useZoom.ts";
 import { MOST } from "./zoom.ts";
 
+/** The small picture in the place and size of the photo, until that is there. */
+const Coming = ({ media, small, error }: { media: Media; small: string | undefined; error: string | undefined }) => (
+    <>
+        {small && (
+            <img
+                src={small}
+                alt=""
+                width={media.width}
+                height={media.height}
+                className="col-start-1 row-start-1 max-h-full max-w-full object-contain"
+            />
+        )}
+        <span className="late z-10 col-start-1 row-start-1 rounded-lg bg-page px-3 py-2 text-sm text-soft">
+            {error ?? <Waiting>Loading</Waiting>}
+        </span>
+    </>
+);
+
 /** One photo, as large as the window allows, which can be enlarged further. */
 export function Viewer({ m, media, onClose }: { m: Message; media: Media; onClose: () => void }) {
-    const source = useSource();
+    const { saving, save } = useDownload(m, media);
     const { url, error } = useFile(m, "file", true);
+    // The chat has often loaded the small one already.
+    const small = useFile(m, "preview", !!media.preview && !url).url;
     const stage = useRef<HTMLDivElement>(null);
     const { zoom, drop, glides, closer, further, fit } = useZoom(stage, onClose);
     const { scale, x, y } = zoom;
@@ -63,9 +83,10 @@ export function Viewer({ m, media, onClose }: { m: Message; media: Media; onClos
                     className="icon-btn"
                     aria-label="Save photo"
                     title="Save"
-                    onClick={() => download(source, m, media)}
+                    aria-busy={saving}
+                    onClick={save}
                 >
-                    <Download size={17} />
+                    {saving ? <Spinner size={17} /> : <Download size={17} />}
                 </button>
                 <button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={onClose}>
                     <X size={18} />
@@ -84,7 +105,7 @@ export function Viewer({ m, media, onClose }: { m: Message; media: Media; onClos
                         className={`max-h-full max-w-full object-contain ${scale > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"} ${glides ? "transition-transform" : ""}`}
                     />
                 ) : (
-                    <span className="p-6 text-sm text-soft">{error ?? "Loading"}</span>
+                    <Coming media={media} small={small} error={error} />
                 )}
             </div>
         </Modal>
