@@ -1,7 +1,7 @@
 import { Pencil, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import type { Chat, GroupRules } from "../domain/types.ts";
-import { Spinner } from "./bits.tsx";
+import { Label } from "./bits.tsx";
 import { useSnapshot, useSource } from "./data.ts";
 import { useUi } from "./state.ts";
 import { useTask } from "./useTask.ts";
@@ -59,8 +59,9 @@ function Edit({ chat, rules, onDone }: { chat: Chat; rules: GroupRules; onDone: 
                     Cancel
                 </button>
                 <button type="submit" className="btn btn-main" disabled={!ready}>
-                    {busy && <Spinner />}
-                    {busy ? "Saving" : "Save"}
+                    <Label busy={busy} now="Saving">
+                        Save
+                    </Label>
                 </button>
             </div>
         </form>

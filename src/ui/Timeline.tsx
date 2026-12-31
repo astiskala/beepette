@@ -273,7 +273,7 @@ export function Timeline({ c }: { c: Convo }) {
                 aria-live="off"
                 aria-busy={loading}
                 aria-label={`Messages with ${c.name}`}
-                className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [overflow-anchor:none] [scrollbar-width:thin] sm:px-6"
+                className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 [overflow-anchor:none] [scrollbar-width:thin] sm:px-6"
             >
                 <Seeking c={c} message={target.searching} oldest={messages[0]} />
                 <Rows

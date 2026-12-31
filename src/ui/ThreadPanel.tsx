@@ -6,7 +6,7 @@ import { replyCount, threadId, threadOf } from "../domain/threads.ts";
 import { layoutTimeline, withoutDeleted, type TimelineRow } from "../domain/timeline.ts";
 import type { Chat, Message } from "../domain/types.ts";
 import type { MessagePage } from "../source/source.ts";
-import { Spinner } from "./bits.tsx";
+import { Label } from "./bits.tsx";
 import { Composer } from "./Composer.tsx";
 import { placeName, useInbox, usePage, useSource } from "./data.ts";
 import { useLayout } from "./layout.ts";
@@ -70,8 +70,9 @@ function Missing({ chatId, page }: { chatId: string; page: MessagePage }) {
                     className="side-btn mt-2"
                     onClick={() => void source.loadOlder(chatId)}
                 >
-                    {page.loading && <Spinner />}
-                    {page.loading ? "Loading older messages" : offer}
+                    <Label busy={page.loading} now="Loading older messages">
+                        {offer}
+                    </Label>
                 </button>
             )}
         </div>

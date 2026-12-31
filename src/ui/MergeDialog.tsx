@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { canMerge, mergeOptions, type Conversation } from "../domain/inbox.ts";
-import { ConversationFace, Spinner } from "./bits.tsx";
+import { ConversationFace, Label } from "./bits.tsx";
 import { placesOf, useInbox, useSnapshot, useSource } from "./data.ts";
 import { addTo, merge } from "./merging.ts";
 import { Modal } from "./Modal.tsx";
@@ -49,7 +49,7 @@ function Picker({ c }: { c: Conversation }) {
     };
     return (
         <form
-            className="flex max-h-[76vh] flex-col p-5"
+            className={`flex flex-col p-5 ${full ? "max-h-[76vh]" : "h-[min(38rem,76vh)]"}`}
             onSubmit={(e) => {
                 e.preventDefault();
                 if (picked.length && !busy) run(save);
@@ -109,8 +109,7 @@ function Picker({ c }: { c: Conversation }) {
                 </button>
                 {!full && (
                     <button type="submit" disabled={busy || !picked.length} className="btn btn-main">
-                        {busy && <Spinner />}
-                        {c.merged ? "Add" : "Merge"}
+                        <Label busy={busy}>{c.merged ? "Add" : "Merge"}</Label>
                     </button>
                 )}
             </div>

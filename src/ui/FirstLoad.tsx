@@ -60,6 +60,20 @@ export function FirstLoad() {
     );
 }
 
+/** Stands where people to pick from will be, in rows as high as theirs. */
+export const ComingPeople = () => (
+    <div aria-hidden="true" className="late">
+        <div className="animate-pulse">
+            {[45, 60, 35, 50].map((width, i) => (
+                <div key={i} className="flex h-12 items-center gap-3 px-2">
+                    <span className="size-8 shrink-0 rounded-full bg-line" />
+                    <span className="h-2.5 rounded-full bg-line" style={{ width: `${width}%` }} />
+                </div>
+            ))}
+        </div>
+    </div>
+);
+
 /** Stands where the rows of the chat list will be. */
 export const ComingRows = () => (
     <div aria-hidden="true" className="animate-pulse">

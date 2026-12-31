@@ -1,5 +1,5 @@
 import { networkIdOf, type Conversation } from "../domain/inbox.ts";
-import { Spinner } from "./bits.tsx";
+import { Label } from "./bits.tsx";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
 import { answering, elsewhere, requestIn } from "./requests.ts";
 import { useUi } from "./state.ts";
@@ -50,8 +50,9 @@ export function RequestBar({ c }: { c: Conversation }) {
                                 disabled={busy}
                                 onClick={() => run(() => source.accept(chat.id))}
                             >
-                                {busy && <Spinner />}
-                                {busy ? "Accepting" : "Accept"}
+                                <Label busy={busy} now="Accepting">
+                                    Accept
+                                </Label>
                             </button>
                         )}
                     </div>

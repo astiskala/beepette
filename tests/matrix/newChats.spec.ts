@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { settled } from "../browsers.ts";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy, type Asked, type Proxy } from "./proxy.ts";
 import { bridged, createWorld, isBroken, received, until, type World } from "./world.ts";
@@ -29,6 +30,7 @@ async function bridge(request: Asked): Promise<{ status?: number; body: unknown 
         return { body: { resolve_identifier: people, group_creation: name === "whatsapp" ? { group } : {} } };
     }
     if (path === "logins") return { body: { login_ids: [`${name}-login`] } };
+    if (path === "contacts") await slow;
     if (path === "contacts") return { body: { contacts: [someone] } };
     if (path === "resolve_identifier/+15550105") return { body: someone };
     if (path === "create_dm/5") {
@@ -40,6 +42,9 @@ async function bridge(request: Asked): Promise<{ status?: number; body: unknown 
     const mxid = await bridged(world, { name: title, network: "WhatsApp", kind: "group" });
     return next === "lose the answer" ? undefined : { body: { mxid, failed_participants: { 5: { reason: "x" } } } };
 }
+
+/** While set, the contacts of every network wait for it. */
+let slow: Promise<undefined> | undefined;
 
 /** Fills in the form for a group with Priya. */
 const fill = async (name: string) => {
@@ -83,6 +88,24 @@ test("asks no bridge before the browser is verified", async () => {
     await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
     await page.locator(`[data-chat="${world.chats.basic}"]`).click();
     await expect(page.getByRole("textbox", { name: /^Message / })).toBeEnabled({ timeout: 30_000 });
+});
+
+test("keeps the size of its window while a slow network gives its people", async () => {
+    const { promise, resolve: answer } = Promise.withResolvers<undefined>();
+    slow = promise;
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "New chat" });
+    await expect(dialog.getByText("Loading people", { exact: true })).toBeVisible();
+    await settled(page);
+    const before = await dialog.boundingBox();
+    // Quick networks show without the slow one after two seconds.
+    await expect(dialog.getByText("Loading people on WhatsApp")).toBeVisible();
+    expect(await dialog.boundingBox()).toEqual(before);
+    answer(undefined);
+    slow = undefined;
+    await expect(dialog.getByRole("button", { name: /Priya.*WhatsApp/ })).toBeVisible();
+    expect(await dialog.boundingBox()).toEqual(before);
+    await page.keyboard.press("Escape");
 });
 
 test("looks up a number and starts a chat that can be written in", async () => {

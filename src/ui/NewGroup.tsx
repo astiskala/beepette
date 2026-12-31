@@ -118,6 +118,7 @@ function Invite({
             title="New group"
             action="Create group"
             danger={false}
+            tall
             disabled={locked || problem !== undefined}
             onClose={onClose}
             onConfirm={async () => {
