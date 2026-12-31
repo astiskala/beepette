@@ -5,7 +5,7 @@
 
 import { cleanBoxes } from "./boxes.ts";
 import { cleanPng, cleanWebp } from "./chunks.ts";
-import { blankPlace } from "./exif.ts";
+import { blankPlace, mayHoldPlace } from "./exif.ts";
 
 /** Bytes that can be changed in place. */
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -53,7 +53,7 @@ const sure = (clean: (photo: Bytes) => Bytes) => (photo: Bytes) => ({ data: clea
  * Looks for a place in a TIFF picture, which most raw photos are too. The whole file is one EXIF record, and XMP can lie
  * anywhere in it, so nothing is changed.
  */
-const checkTiff = (photo: Bytes): Cleaned => ({ data: photo, unsure: blankPlace(photo.slice()) });
+const checkTiff = (photo: Bytes): Cleaned => ({ data: photo, unsure: mayHoldPlace(photo) });
 
 /** Each format that can name a place, with the bytes that give it away and where they are. */
 const KINDS: { at: number; mark: Uint8Array; clean: (photo: Bytes) => Cleaned }[] = [

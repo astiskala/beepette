@@ -400,4 +400,19 @@ describe("other kinds of picture", () => {
             expect(cleaned(plain)).toEqual({ data: plain, unsure: false });
         },
     );
+    it.each<[string, { entries: Entry[]; next?: number }[]]>([
+        ["XMP", [{ entries: [upright, [700, 1, 9, 200]] }]],
+        ["IPTC", [{ entries: [[33723, 7, 9, 200]] }]],
+        ["Photoshop's records", [{ entries: [[34377, 1, 9, 200]] }]],
+        ["a later list", [{ entries: [upright], next: 26 }, { entries: [[700, 1, 9, 200]] }]],
+        ["the only list below another", [{ entries: [[330, 4, 1, 26]] }, { entries: [[700, 1, 9, 200]] }]],
+        ["one of the lists below another", [{ entries: [[330, 4, 2, 60]] }]],
+        ["a list outside the file", [{ entries: [upright], next: 9000 }]],
+    ])("warns of a TIFF that may name a place in %s", (_, lists) => {
+        const tiff = new Uint8Array(exif(lists).slice(10));
+        // Where the case with several lists finds them: the first is empty, and the second lies outside the file.
+        new DataView(tiff.buffer).setUint32(60, 100, true);
+        new DataView(tiff.buffer).setUint32(64, 9000, true);
+        expect(cleaned(tiff)).toEqual({ data: tiff, unsure: true });
+    });
 });
