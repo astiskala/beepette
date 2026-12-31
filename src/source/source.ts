@@ -5,6 +5,7 @@
 
 import type { ActivityRequest, Collected } from "../domain/activity.ts";
 import type { Entry, Narrow } from "../domain/findable.ts";
+import type { GroupLimits, Reachable, Ways } from "../domain/newChats.ts";
 import type { Unsent } from "../domain/unsent.ts";
 import type {
     Account,
@@ -201,6 +202,32 @@ export interface Within {
 /** A message's file, the smaller picture that stands for it, or the picture of one of its links. */
 export type Part = "file" | "preview" | { link: number };
 
+/** What became of a new group. */
+export type MadeGroup =
+    /** `missing` names those the network left out. The chat may take a while longer to show up. */
+    | { kind: "made"; chatId: string; shown: boolean; missing: string[] }
+    /** The network turned it down, so it can be changed and tried again. */
+    | { kind: "refused"; reason: string }
+    /** The answer was lost. The group may be there, so trying again could make a second one. */
+    | { kind: "unknown" };
+
+/** One of the person's accounts where new chats can be started, with what its network allows. */
+export interface Starter {
+    accountId: string;
+    /** Left out when the network doesn't take new direct chats this way. */
+    ways?: Ways;
+    /** Left out when the network doesn't take new groups this way. */
+    group?: GroupLimits;
+    /** The account's contacts and the people in its chats. `complete` is false when the contacts couldn't be read. */
+    people(): Promise<{ people: Reachable[]; complete: boolean }>;
+    /** Asks the network for whoever these words name. It learns what was typed. */
+    find(typed: string): Promise<Reachable[]>;
+    /** Opens the direct chat with someone, and makes it if there is none yet. Resolves with its id once it shows. */
+    start(person: Reachable): Promise<string>;
+    /** Makes a group with these people, who may be notified. */
+    create(name: string, people: Reachable[]): Promise<MadeGroup>;
+}
+
 /** Feeds the interface. Snapshots and pages keep their identity until they change. */
 export interface Source {
     /** Calls back after every change. Returns a way to stop. */
@@ -244,6 +271,8 @@ export interface Source {
      * its id once it can be shown.
      */
     startChat(chatId: string, personId: string): Promise<string>;
+    /** The accounts where new chats can be started, as their networks say now. Asking changes nothing. */
+    starters(): Promise<Starter[]>;
     /** Tells the others in a chat that the person is typing, or has stopped. Nothing depends on it arriving. */
     typing(chatId: string, on: boolean): void;
     /** Deletes the person's own message for everyone. */

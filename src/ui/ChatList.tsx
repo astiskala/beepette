@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ListChecks, Search } from "lucide-react";
+import { ListChecks, Search, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Filter } from "../domain/filter.ts";
 import { listFor, listsMessages, type Conversation, type View } from "../domain/inbox.ts";
@@ -205,6 +205,15 @@ export function ChatList() {
                     <>
                         <div className="flex min-w-0 items-center gap-1">
                             <ViewSwitcher trigger={switcher} />
+                            <button
+                                type="button"
+                                className="icon-btn"
+                                aria-label="New chat"
+                                title="New chat"
+                                onClick={() => set({ dialog: "new" })}
+                            >
+                                <SquarePen size={16} />
+                            </button>
                             {!listsMessages(view) && <FilterMenu />}
                             {!listsMessages(view) && changes === "on" && order.length > 0 && (
                                 <button

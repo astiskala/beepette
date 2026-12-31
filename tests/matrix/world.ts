@@ -62,6 +62,37 @@ const start = async (client: MatrixClient) => {
     await ready;
 };
 
+/** Makes a chat with the friend, as the bridge of a network would. With a kind other than `dm` it is a group. */
+export async function bridged(
+    { owner, friend, bridge }: Pick<World, "owner" | "friend" | "bridge">,
+    { name, network, features = {}, kind = "dm" }: { name: string; network: string; features?: object; kind?: string },
+): Promise<string> {
+    const bot = bridge.getSafeUserId();
+    const { room_id } = await owner.createRoom({
+        name,
+        preset: sdk.Preset.PrivateChat,
+        invite: [friend.getSafeUserId(), bot],
+        power_level_content_override: { state_default: 0 },
+        initial_state: [
+            { type: "m.room.encryption", state_key: "", content: { algorithm: "m.megolm.v1.aes-sha2" } },
+            {
+                type: "m.bridge",
+                state_key: "bridge",
+                content: {
+                    bridgebot: bot,
+                    protocol: { id: network.toLowerCase(), displayname: network },
+                    "com.beeper.bridge_name": network.toLowerCase(),
+                    "com.beeper.room_type.v2": kind,
+                },
+            },
+            { type: "com.beeper.room_features", state_key: "bridge", content: features },
+        ],
+    });
+    await friend.joinRoom(room_id);
+    await bridge.joinRoom(room_id);
+    return room_id;
+}
+
 /** Makes an account with verified keys and a backup, and a few bridged chats. Every name is invented. */
 export async function createWorld(): Promise<World> {
     const tag = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
@@ -92,31 +123,8 @@ export async function createWorld(): Promise<World> {
     await start(friend);
     await start(bridge);
 
-    const chat = async (name: string, network: string, features: object): Promise<string> => {
-        const bot = bridge.getSafeUserId();
-        const { room_id } = await owner.createRoom({
-            name,
-            preset: sdk.Preset.PrivateChat,
-            invite: [friend.getSafeUserId(), bot],
-            power_level_content_override: { state_default: 0 },
-            initial_state: [
-                { type: "m.room.encryption", state_key: "", content: { algorithm: "m.megolm.v1.aes-sha2" } },
-                {
-                    type: "m.bridge",
-                    state_key: "bridge",
-                    content: {
-                        bridgebot: bot,
-                        protocol: { id: network.toLowerCase(), displayname: network },
-                        "com.beeper.room_type.v2": "dm",
-                    },
-                },
-                { type: "com.beeper.room_features", state_key: "bridge", content: features },
-            ],
-        });
-        await friend.joinRoom(room_id);
-        await bridge.joinRoom(room_id);
-        return room_id;
-    };
+    const chat = (name: string, network: string, features: object) =>
+        bridged({ owner, friend, bridge }, { name, network, features });
     const whatsapp = await chat("Dana (WhatsApp)", "WhatsApp", {
         reply: 2,
         thread: 2,

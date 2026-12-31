@@ -4,7 +4,7 @@ import { rearranged } from "../domain/pins.ts";
 import { previewOf } from "../domain/preview.ts";
 import type { Chat, Message, Poll } from "../domain/types.ts";
 import type { Draft, Snapshot } from "../source/source.ts";
-import { people } from "./invented.ts";
+import { FULL, people } from "./invented.ts";
 
 /** Puts these pinned chats in this order. */
 export function arranged(snap: Snapshot, ids: string[]): Snapshot {
@@ -33,8 +33,13 @@ export function withMember(snap: Snapshot, id: string, personId: string, inside:
 
 /** A new chat with one member of a group. */
 export const direct = (id: string, { route, capabilities }: Chat, person: Chat["participants"][number]): Chat => ({
-    ...{ id, name: person.name, route, capabilities, group: false, participants: people(person.name), preview: "" },
-    ...(person.picture ? { picture: person.picture } : {}),
+    ...started(id, person.name, route, [person.name]),
+    ...{ capabilities, ...(person.picture ? { picture: person.picture } : {}) },
+});
+
+/** A new chat without messages. */
+export const started = (id: string, name: string, route: Chat["route"], names: string[], group = false): Chat => ({
+    ...{ id, name, route, capabilities: FULL, group, participants: people(...names), preview: "" },
     ...{ archived: false, lowPriority: false, muted: false, unread: 0, markedUnread: false, mentions: 0 },
     ...{ lastActivity: Date.now(), lastMessage: "none" },
 });
@@ -65,4 +70,14 @@ export function related({ replyTo, thread }: Draft): Partial<Message> {
         ...(of ? { replyTo: { id: of.id, senderName: of.senderName, text: previewOf(of, false) } } : {}),
         ...(thread ? { thread: thread.first.id } : {}),
     };
+}
+
+/** A message with the person's reaction added or taken back. */
+export function reacted(m: Message, key: string, on: boolean): Message {
+    const list = m.reactions ?? [];
+    const old = list.find((r) => r.key === key) ?? { key, label: key, count: 0, mine: false };
+    const by = [...(old.by?.filter((name) => name !== "You") ?? []), ...(on ? ["You"] : [])];
+    const next = { ...old, count: old.count + Number(on) - Number(old.mine), mine: on, by };
+    const others = list.filter((r) => r.key !== key);
+    return { ...m, reactions: next.count ? [...others, next] : others };
 }

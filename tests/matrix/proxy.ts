@@ -16,6 +16,15 @@ export type Fault =
     | "too fast"
     | "refuse";
 
+/** A request to a bridge. The path is the part behind the version. */
+export interface Asked {
+    method: string;
+    bridge: string;
+    path: string;
+    login: string | null;
+    body: unknown;
+}
+
 /** A running proxy, with what it does to requests and what it saw. */
 export interface Proxy {
     /** Applied to the next messages, one each. */
@@ -40,6 +49,8 @@ export interface Proxy {
     writes: Map<string, number>;
     /** What each upload gave away beside its bytes. */
     uploads: { named: boolean; type: string }[];
+    /** Answers a request to a bridge, or cuts the answer short by giving nothing. Without one there are no bridges to ask. */
+    bridge: ((asked: Asked) => Promise<{ status?: number; body: unknown } | undefined>) | undefined;
     close: () => void;
 }
 
@@ -47,6 +58,8 @@ export interface Proxy {
 const INBOX = /^\/_matrix\/client\/unstable\/com\.beeper\.inbox\/user\/([^/]+)\/rooms\/([^/]+)\/inbox_state$/;
 /** A request that sends a message: its chat, its type and its id. */
 const SEND = /\/rooms\/([^/]+)\/send\/([^/]+)\/([^/?]+)/;
+/** A request that Beeper passes on to a bridge: which bridge, and what it asks for. */
+const BRIDGE = /^\/_matrix\/client\/unstable\/com\.beeper\.bridge\/([^/]+)\/_matrix\/provision\/v3\/([^?]+)/;
 /** A request for older messages. */
 const HISTORY = /\/rooms\/[^/]+\/messages\?/;
 const CORS = {
@@ -79,6 +92,7 @@ export function startProxy(target: string, port: number): Proxy {
         sends: [],
         writes: new Map(),
         uploads: [],
+        bridge: undefined,
         close: () => undefined,
     };
 
@@ -119,10 +133,12 @@ export function startProxy(target: string, port: number): Proxy {
     }
 
     /** Notes what the app tries to change, and picks what goes wrong with a message. */
-    function record(method: string, url: string): Fault | undefined {
-        const [, chatId, type, id] = SEND.exec(url) ?? [];
-        if (chatId && type && id) {
-            proxy.sends.push({ chatId: decodeURIComponent(chatId), type, id });
+    function record(method: string, url: string, type = ""): Fault | undefined {
+        if (method === "POST" && url.includes("/media/v3/upload"))
+            proxy.uploads.push({ named: url.includes("?"), type });
+        const [, chatId, kind, id] = SEND.exec(url) ?? [];
+        if (chatId && kind && id) {
+            proxy.sends.push({ chatId: decodeURIComponent(chatId), type: kind, id });
             const fault = proxy.lost.has(id) ? "lose request" : proxy.faults.shift();
             if (fault === "lose request") proxy.lost.add(id);
             if (fault === "lose every answer") proxy.unanswered.add(id);
@@ -147,10 +163,12 @@ export function startProxy(target: string, port: number): Proxy {
         }
         const body = await read(req);
         const auth = headers.authorization ?? "";
-        const fault = record(method, url);
-        if (method === "POST" && url.includes("/media/v3/upload"))
-            proxy.uploads.push({ named: url.includes("?"), type: headers["content-type"] ?? "" });
+        const fault = record(method, url, headers["content-type"]);
         await release(url);
+        if (proxy.bridge && BRIDGE.test(url)) {
+            await askBridge(proxy.bridge, method, url, body.toString(), res);
+            return;
+        }
         const [, user, room] = INBOX.exec(url) ?? [];
         if (user && room && proxy.refused.has(decodeURIComponent(room)))
             answer(res, 403, { errcode: "M_FORBIDDEN", error: "No" });
@@ -169,6 +187,26 @@ export function startProxy(target: string, port: number): Proxy {
             const type = headers["content-type"];
             const upstream = await forward({ method, path: url, auth, type }, new Uint8Array(body));
             await passOn(upstream, url, res, () => fault === "lose answer" && req.socket.destroy());
+        }
+    }
+
+    /** Passes a request on to the bridges of the test. */
+    async function askBridge(
+        ask: NonNullable<Proxy["bridge"]>,
+        method: string,
+        url: string,
+        body: string,
+        res: ServerResponse,
+    ): Promise<void> {
+        const [, bridge = "", path = ""] = BRIDGE.exec(url) ?? [];
+        const login = new URL(url, target).searchParams.get("login_id");
+        const asked = { method, bridge, path: decodeURIComponent(path), login };
+        const said = await ask({ ...asked, body: body ? (JSON.parse(body) as unknown) : undefined });
+        if (said) answer(res, said.status ?? 200, said.body);
+        else {
+            // Chrome repeats a request by itself if the connection breaks before the headers.
+            res.writeHead(200, { ...CORS, "Content-Type": "application/json", "Content-Length": 99 });
+            res.write("{", () => res.socket?.destroy());
         }
     }
 

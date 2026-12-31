@@ -9,6 +9,7 @@ import {
     Moon,
     Search,
     Settings as Cog,
+    SquarePen,
     Sun,
     X,
     type LucideIcon,
@@ -29,6 +30,7 @@ import { VerifyDialog } from "./VerifyDialog.tsx";
 import { MergeDialog } from "./MergeDialog.tsx";
 import { Modal } from "./Modal.tsx";
 import { SearchMessages } from "./SearchMessages.tsx";
+import { NewChat } from "./NewChat.tsx";
 import { Settings } from "./Settings.tsx";
 import { FILTERS } from "./filters.ts";
 import { useViews } from "./useViews.ts";
@@ -134,6 +136,7 @@ function Palette() {
                       },
                   ]
                 : []),
+            { id: "new", icon: icon(SquarePen), label: "New chat", run: () => set({ dialog: "new" }) },
             {
                 id: "settings",
                 icon: icon(Cog),
@@ -355,6 +358,7 @@ export function Overlays() {
     const dialog = useUi((s) => s.dialog);
     return (
         <>
+            {dialog === "new" && <NewChat onClose={close} />}
             {dialog === "palette" && <Palette />}
             {dialog === "help" && <Help onClose={close} />}
             {dialog === "search" && <SearchMessages onClose={close} />}
