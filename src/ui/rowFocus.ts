@@ -2,6 +2,7 @@
 
 import type { TimelineRow } from "../domain/timeline.ts";
 import type { Message } from "../domain/types.ts";
+import { arrowStep } from "./arrows.ts";
 import { rowId } from "./useTarget.ts";
 
 /** The part of the page that holds the messages. */
@@ -32,7 +33,7 @@ export function messageAt(rows: TimelineRow[], el: EventTarget | null): Message 
 
 /** Moves the focus up or down a list of messages, from the list itself to its last. Returns true if it moved. */
 export function moveFocus(list: HTMLElement, from: Node, key: string): boolean {
-    const step = key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0;
+    const step = arrowStep(key);
     const rows = rowsOf(list);
     const row = rows.findIndex((r) => r === from);
     if (!step || (row < 0 && from !== list)) return false;

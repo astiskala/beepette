@@ -137,8 +137,9 @@ describe("the chat list", () => {
         };
         expect(muted({ muted_until: -1 })).toBe(true);
         expect(muted({ muted_until: Date.now() + 60_000 })).toBe(true);
-        for (const over of [{ muted_until: Date.now() - 1 }, { muted_until: 0 }, {}, { muted_until: "x" }])
+        for (const over of [{ muted_until: Date.now() - 1 }, { muted_until: 0 }, {}, { muted_until: "x" }]) {
             expect(muted(over)).toBe(false);
+        }
     });
     it("moves a chat up for a reaction, without unarchiving it", async () => {
         const mine = text(ME, "Lunch?");
@@ -769,8 +770,9 @@ describe("merged chats", () => {
         await withUnion(A, B, C);
         start();
         held = [...held, mine("m.space.child", { via: "beeper.com" }, "!odd:s")];
-        for (const change of [() => source.regroup(UNION, C, false), () => source.split(UNION)])
+        for (const change of [() => source.regroup(UNION, C, false), () => source.split(UNION)]) {
             await expect(change()).rejects.toThrow("Beepette doesn't know");
+        }
         expect(writes()).toEqual([]);
     });
     it("keeps at least two chats together", async () => {
@@ -836,8 +838,9 @@ describe("merged chats", () => {
             () => source.merge("", [A, B]),
             () => source.regroup(UNION, C, true),
             () => source.split(UNION),
-        ])
+        ]) {
             await expect(ask()).rejects.toThrow("Verify this browser");
+        }
     });
 });
 

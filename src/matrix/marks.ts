@@ -73,11 +73,12 @@ export class Reminders {
     /** Every reminder that is loaded, with the newest one for each message. */
     read(): Reminder[] {
         const found = new Map<string, Reminder>();
-        for (const room of this.rooms())
+        for (const room of this.rooms()) {
             for (const e of room.getLiveTimeline().getEvents()) {
                 const reminder = this.reminderOf(e, room.myUserId);
                 if (reminder) found.set(reminder.messageId, reminder);
             }
+        }
         return [...found.values()];
     }
 

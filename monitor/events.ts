@@ -119,13 +119,13 @@ function csp(value: unknown): string | null {
     }
     const directive = body.effectiveDirective ?? body["effective-directive"];
     const target = destination(body.blockedURL ?? body["blocked-uri"]);
-    return typeof directive === "string" && directives.has(directive) && target ? directive + "/" + target : null;
+    return typeof directive === "string" && directives.has(directive) && target ? `${directive}/${target}` : null;
 }
 
 /** The browser with its main version, and the system, from what the browser says about itself. */
 function platform(ua: string): Pick<Report, "browser" | "os"> {
     const m = /(Edg|Firefox|Chrome|Version)\/(\d{1,3})\b/.exec(ua.replace(/^.*(?=Edg\/)/, ""));
-    const browser = m ? (m[1] === "Version" ? "Safari" : m[1]) + " " + m[2] : "Other";
+    const browser = m ? `${m[1] === "Version" ? "Safari" : m[1]} ${m[2]}` : "Other";
     const os = ["Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux"].find((x) => ua.includes(x)) ?? "Other";
     return { browser, os };
 }
@@ -137,7 +137,7 @@ function platform(ua: string): Pick<Report, "browser" | "os"> {
 export function limitKey(request: Request): string {
     const path = new URL(request.url).pathname;
     const group = /^\/_reports\/app\/[a-f0-9]{8}$/.test(path) ? "app" : "csp";
-    return group + ":" + (request.headers.get("cf-connecting-ip") ?? "unknown");
+    return `${group}:${request.headers.get("cf-connecting-ip") ?? "unknown"}`;
 }
 
 /**
@@ -154,8 +154,9 @@ export async function parse(request: Request): Promise<Report[]> {
         internal
             ? type !== "text/plain" || request.headers.get("origin") !== origin
             : !["application/csp-report", "application/reports+json"].includes(type)
-    )
+    ) {
         return [];
+    }
     if (!request.body || Number(request.headers.get("content-length")) > 16384) return [];
     let data = "";
     const decoder = new TextDecoder();
@@ -199,6 +200,13 @@ export function learn(state: Counters, release: string | undefined): void {
 export const isKnown = (state: Pick<Counters, "releases">, release: string): boolean =>
     (state.releases ?? []).includes(release);
 
+/** How many reports of a kind within ten minutes are worth an alert. */
+function thresholdOf(kind: string): number {
+    if (kind.startsWith("script-src") || ["storage", "startup", "crypto", "import", "render"].includes(kind)) return 1;
+    if (["script", "rejection", "delivery"].includes(kind)) return 2;
+    return kind === "sync" ? 3 : 5;
+}
+
 /**
  * Counts a report, and queues an alert if there are enough. It counts by category and build, never by visitor. A public
  * page can't hold a secret, so anyone can forge a report. Forged ones may cause an alert, but must not hide a real
@@ -210,7 +218,9 @@ export function record(state: Counters, event: Report, now: number): void {
         state.unknown = (state.unknown ?? 0) + 1;
         return;
     }
-    const entry = (state.groups[release + " " + kind] ??= { recent: [], last: null, total: 0, detail: "" });
+    const group = `${release} ${kind}`;
+    const entry = state.groups[group] ?? { recent: [], last: null, total: 0, detail: "" };
+    state.groups[group] = entry;
     entry.total++;
     entry.detail = [kind, release, browser, os].filter(Boolean).join(" | ");
     entry.recent = entry.recent.filter((t) => t > now - 10 * minute).slice(-4);
@@ -221,21 +231,13 @@ export function record(state: Counters, event: Report, now: number): void {
         entry.since = (entry.since ?? 0) + 1;
         if (entry.since < (entry.next ?? 10)) return;
         entry.next = entry.since * 10;
-        state.pending.push(entry.detail + " | " + entry.since + " more since the first alert");
+        state.pending.push(`${entry.detail} | ${entry.since} more since the first alert`);
         return;
     }
     // One broken installation may be the only report a small deployment ever receives.
-    const threshold =
-        kind.startsWith("script-src") || ["storage", "startup", "crypto", "import", "render"].includes(kind)
-            ? 1
-            : ["script", "rejection", "delivery"].includes(kind)
-              ? 2
-              : kind === "sync"
-                ? 3
-                : 5;
-    if (entry.recent.length < threshold) return;
+    if (entry.recent.length < thresholdOf(kind)) return;
     Object.assign(entry, { last: now, since: 0, next: 10 });
-    state.pending.push(entry.detail + " | " + entry.recent.length + " in 10 min");
+    state.pending.push(`${entry.detail} | ${entry.recent.length} in 10 min`);
 }
 
 /**
@@ -270,11 +272,12 @@ export function probe(state: Counters, healthy: boolean, now: number): void {
         const counts = Object.values(state.groups)
             .filter((x) => x.total)
             .sort((a, b) => b.total - a.total);
-        const lines = share(counts, (x) => x.detail).map((x) => x.total + " x " + x.detail);
-        if (counts.length > 20) lines.push("and " + (counts.length - 20) + " more categories");
-        if (state.unknown) lines.push(state.unknown + " x ignored, from builds the site never served");
-        if (lines.length)
-            state.pending.push("Daily summary (UTC), counts with last observed platform:\n" + lines.join("\n"));
+        const lines = share(counts, (x) => x.detail).map((x) => `${x.total} x ${x.detail}`);
+        if (counts.length > 20) lines.push(`and ${counts.length - 20} more categories`);
+        if (state.unknown) lines.push(`${state.unknown} x ignored, from builds the site never served`);
+        if (lines.length) {
+            state.pending.push(`Daily summary (UTC), counts with last observed platform:\n${lines.join("\n")}`);
+        }
         state.unknown = 0;
         const current = ({ recent, last }: Group) =>
             recent.some((t) => t > now - 10 * minute) || (last !== null && now - last <= 6 * 60 * minute);

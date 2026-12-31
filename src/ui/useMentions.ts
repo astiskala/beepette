@@ -56,9 +56,9 @@ export function useMentions(
     const onKeyDown = (e: KeyboardEvent) => {
         const chosen = options[active];
         if (!chosen || e.nativeEvent.isComposing || e.shiftKey || e.metaKey || e.ctrlKey) return false;
-        if (e.key === "ArrowDown" || e.key === "ArrowUp")
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             setIndex((active + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
-        else if (e.key === "Enter" || e.key === "Tab") pick(chosen);
+        } else if (e.key === "Enter" || e.key === "Tab") pick(chosen);
         else if (e.key === "Escape") setClosed(at?.from);
         else return false;
         e.preventDefault();
@@ -73,8 +73,9 @@ export function useMentions(
         onKeyDown,
         onCaret: (next) => {
             setCaret(next);
-            if (closed !== undefined && queryAt(input.current?.value ?? "", next)?.from !== closed)
+            if (closed !== undefined && queryAt(input.current?.value ?? "", next)?.from !== closed) {
                 setClosed(undefined);
+            }
         },
         pick,
     };

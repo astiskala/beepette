@@ -242,8 +242,14 @@ describe("verifying with another device", () => {
         const cancel = vi.fn(() => Promise.resolve());
         const dialog = new AbortController();
         const request = {
-            ...{ initiatedByMe: true, isSelfVerification: true, pending: true, timeout: null, phase: 2 },
-            ...{ on: vi.fn(), off: vi.fn(), cancel },
+            initiatedByMe: true,
+            isSelfVerification: true,
+            pending: true,
+            timeout: null,
+            phase: 2,
+            on: vi.fn(),
+            off: vi.fn(),
+            cancel,
         };
         const { guard, verify } = connect({ ask: () => Promise.resolve(request) });
         const result = expect(verify(dialog.signal)).rejects.toThrow();

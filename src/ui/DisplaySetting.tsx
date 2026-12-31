@@ -62,8 +62,14 @@ function ListWidth() {
 const AT = new Date(2026, 0, 5, 9, 30).getTime();
 /** An invented message for the preview. */
 const says = (n: number, mine: boolean, text: string, rest: Partial<Message> = {}): Message => ({
-    ...{ id: `preview-${n}`, chatId: "preview", senderId: mine ? "me" : "sam", senderName: mine ? "You" : "Sam" },
-    ...{ mine, at: AT + n * 60_000, body: { kind: "text", text }, ...rest },
+    id: `preview-${n}`,
+    chatId: "preview",
+    senderId: mine ? "me" : "sam",
+    senderName: mine ? "You" : "Sam",
+    mine,
+    at: AT + n * 60_000,
+    body: { kind: "text", text },
+    ...rest,
 });
 const EXAMPLE = layoutTimeline([
     says(0, false, "Are you coming to the market on Saturday?"),

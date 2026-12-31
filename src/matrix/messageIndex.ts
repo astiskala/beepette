@@ -154,7 +154,7 @@ export class MessageIndex implements SearchDesk {
         // Saved before the author was, so edits of it can't be checked. Its chat is read again.
         const old = new Set(all.flatMap((e) => (e.by === undefined ? e.chatId : [])));
         for (const id of old) this.changed.add(partOf(id));
-        parts.forEach((p, i) => p && this.present.add(i));
+        for (const [i, p] of parts.entries()) if (p) this.present.add(i);
         // Edits are saved without their words, so their chats are read again too.
         const wordless = new Set(edits?.map((x) => x.chatId));
         const lost = (id: string) => edits === null || old.has(id) || wordless.has(id) || !this.present.has(partOf(id));
@@ -164,13 +164,19 @@ export class MessageIndex implements SearchDesk {
             (edits ?? []).filter(stays),
         );
         for (const e of all) if (!stays(e)) this.changed.add(partOf(e.chatId));
-        for (const [id, d] of Object.entries(depth ?? {}))
-            if (lost(id) || this.dropped?.has(id) || this.restarted?.has(id)) this.depthChanged = true;
-            else if (!this.depth.has(id)) this.depth.set(id, d);
+        this.restoreDepth(depth ?? {}, lost);
         this.dropped = undefined;
         this.restarted = undefined;
         this.expire();
         this.saveSoon();
+    }
+
+    /** Takes over how far each chat reached when it was saved, unless messages of it were lost or it started afresh. */
+    private restoreDepth(saved: Record<string, Depth>, lost: (id: string) => boolean): void {
+        for (const [id, d] of Object.entries(saved)) {
+            if (lost(id) || this.dropped?.has(id) || this.restarted?.has(id)) this.depthChanged = true;
+            else if (!this.depth.has(id)) this.depth.set(id, d);
+        }
     }
 
     /** Takes in changes, and saves the parts they touch a little later. */
@@ -205,8 +211,9 @@ export class MessageIndex implements SearchDesk {
 
     /** Plans a save, if there is anything to save. */
     private saveSoon(): void {
-        if (this.changed.size || this.depthChanged)
+        if (this.changed.size || this.depthChanged) {
             this.timer ??= setTimeout(() => void this.flush().catch(() => undefined), SAVE_EVERY);
+        }
     }
 
     /** Searches the messages of these chats, or of all of them. */

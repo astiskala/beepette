@@ -38,5 +38,6 @@ if (demo !== null) {
 }
 
 // Without it the app only needs a connection to open.
-if (import.meta.env.PROD && "serviceWorker" in navigator)
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(offlineFailed);
+}

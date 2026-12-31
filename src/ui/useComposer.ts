@@ -126,7 +126,8 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
             people,
         });
     };
-    const why = !route.ok ? route.reason : changes === "on" ? `Send on ${label}` : "Connecting";
+    const sends = changes === "on" ? `Send on ${label}` : "Connecting";
+    const why = route.ok ? sends : route.reason;
 
     const isEmpty = !recording && !text && !attached.length;
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {

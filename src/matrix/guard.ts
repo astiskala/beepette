@@ -215,8 +215,9 @@ function toBridge(m: string, path: string, state: GuardState, body: unknown, que
     const what = BRIDGE.exec(path.slice(BRIDGES.length))?.[1] ?? "";
     if (m === "GET" && BRIDGE_READS.test(what)) return { allow: true };
     const call = [...state.bridging].find((c) => c.path === path && c.query === query && c.body === body);
-    if (m !== "POST" || !BRIDGE_CALLS.test(what) || !state.changes || !call || call.stop() !== undefined)
+    if (m !== "POST" || !BRIDGE_CALLS.test(what) || !state.changes || !call || call.stop() !== undefined) {
         return refuse(m, "ask a bridge");
+    }
     state.bridging.delete(call);
     return { allow: true };
 }

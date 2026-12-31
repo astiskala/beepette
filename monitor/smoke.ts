@@ -21,12 +21,17 @@ export async function smoke(): Promise<void> {
         // Keep synthetic activity out of analytics and reports, and prevent any contact with Beeper.
         await page.route("**/*", (route) => {
             const url = new URL(route.request().url());
-            if (url.origin !== origin || url.pathname.startsWith("/_reports/") || url.pathname.startsWith("/cdn-cgi/"))
+            if (
+                url.origin !== origin ||
+                url.pathname.startsWith("/_reports/") ||
+                url.pathname.startsWith("/cdn-cgi/")
+            ) {
                 return route.abort();
+            }
             return route.continue();
         });
-        const response = await page.goto(origin + "/?demo", { waitUntil: "domcontentloaded" });
-        if (!response?.ok() || !releaseOf(new Headers(await response.allHeaders()))) throw new Error();
+        const response = await page.goto(`${origin}/?demo`, { waitUntil: "domcontentloaded" });
+        if (!response?.ok() || !releaseOf(new Headers(await response.allHeaders()))) throw new Error("No page");
         step = "opening the demo inbox";
         await page.locator('[data-chat="family"]').click();
         step = "sending in the demo";
@@ -34,9 +39,9 @@ export async function smoke(): Promise<void> {
         await box.fill("Demo check");
         await box.press("Control+Enter");
         await page.getByRole("log").getByText("Demo check", { exact: true }).waitFor();
-        if (failures) throw new Error();
+        if (failures) throw new Error("The page reported errors");
     } catch {
-        throw new Error("Beepette failed while " + step);
+        throw new Error(`Beepette failed while ${step}`);
     } finally {
         await browser.close();
     }
@@ -47,7 +52,7 @@ export async function smoke(): Promise<void> {
  * would end the detection of outages without a word.
  */
 export async function heartbeat(request: (url: string, init: RequestInit) => Promise<Response> = fetch): Promise<void> {
-    const response = await request(origin + "/_reports/health", {
+    const response = await request(`${origin}/_reports/health`, {
         redirect: "manual",
         signal: AbortSignal.timeout(15000),
     });

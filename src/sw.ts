@@ -45,8 +45,9 @@ const ANY = { ignoreVary: true };
  */
 async function answer(request: Request): Promise<Response> {
     const cache = await caches.open(NAME);
-    if (request.mode === "navigate")
+    if (request.mode === "navigate") {
         return load(request).catch(async (e: unknown) => (await cache.match("/", ANY)) ?? Promise.reject(e as Error));
+    }
     return (await cache.match(request, ANY)) ?? load(request);
 }
 listen("fetch", (e: Load) => {

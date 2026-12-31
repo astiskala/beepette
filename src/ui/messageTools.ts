@@ -59,8 +59,10 @@ export async function copy(text: string): Promise<void> {
 }
 
 /** The words of a message, if it has any. */
-export const copyable = (m: Message) =>
-    m.body.kind === "text" || m.body.kind === "notice" ? m.body.text : "mime" in m.body ? m.body.caption : undefined;
+export const copyable = ({ body }: Message): string | undefined => {
+    if (body.kind === "text" || body.kind === "notice") return body.text;
+    return "mime" in body ? body.caption : undefined;
+};
 
 /** What there is to say about a message, as the name of a menu item: who read it and reacted, or how it stands. */
 export function infoLabel(m: Message): string | undefined {

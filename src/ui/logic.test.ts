@@ -226,8 +226,9 @@ describe("working with a message", () => {
             message({ body: { kind: "deleted" } }),
             message({ body: { kind: "locked", reason: "No key" } }),
             message({ mine: true, delivery: "sent" }),
-        ])
+        ]) {
             expect([hasItems(m, no, false), infoLabel(m)]).toEqual([true, "About this message"]);
+        }
     });
 });
 
@@ -473,8 +474,9 @@ describe("keeping drafts", () => {
         for (const { reply: copy } of [
             kept({ ...none, replies: { a: secret } }).a!,
             { reply: restored(saved, none).replies.a },
-        ])
+        ]) {
             expect(copy).toMatchObject({ id: "$m", body: { kind: "text", text: "" } });
+        }
     });
     it("doesn't save what the answered message quotes, which may be from one that disappears", () => {
         const quoting = { ...reply, replyTo: { id: "$s", senderName: "Dana", text: "12" } };
@@ -495,7 +497,7 @@ describe("keeping drafts", () => {
         vi.useFakeTimers();
         const drafts = vi
             .fn()
-            .mockRejectedValueOnce(new Error())
+            .mockRejectedValueOnce(new Error("offline"))
             .mockResolvedValue({ a: { text: "old" } });
         const saveDrafts = vi.fn();
         const stop = watchDrafts({ drafts, saveDrafts });

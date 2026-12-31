@@ -21,9 +21,9 @@ const exists = (path: string) => files.some((f) => f === path || f.startsWith(`$
 const anchorOf = (heading: string) =>
     heading
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+        .replaceAll(/[^\p{L}\p{N}\s_-]/gu, "")
         .trim()
-        .replace(/\s/g, "-");
+        .replaceAll(/\s/g, "-");
 
 /** What each match of a pattern holds in its first group that matched. */
 const found = (text: string, pattern: RegExp): string[] =>
@@ -67,11 +67,12 @@ for (const doc of docs) {
 
 test("every document can be reached from the README", () => {
     const reached = new Set(["README.md"]);
-    for (const doc of reached)
+    for (const doc of reached) {
         for (const target of targetsIn(readFileSync(doc, "utf8"))) {
             const file = normalize(join(dirname(doc), target.replace(/#.*/, "") || basename(doc)));
             if (docs.includes(file)) reached.add(file);
         }
+    }
     // Coding agents look for this one by its name.
     assert.deepEqual(
         docs.filter((doc) => !reached.has(doc) && doc !== "AGENTS.md"),

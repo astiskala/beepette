@@ -23,12 +23,13 @@ export function Toast() {
         return () => clearTimeout(t);
     }, [toast, stays, held, set]);
     const act = toast?.undo ?? toast?.again;
+    const low = picks ? "bottom-32 phone:bottom-52" : "bottom-9 phone:bottom-24";
     return (
         // Beside the chat rather than on it, where it would look like a part of the messages.
         <div
             role="status"
             style={{ "--w": `${list}px` } as CSSProperties}
-            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:left-14 md:w-(--w) ${picks ? "md:bottom-32" : "md:bottom-9"} ${selected ? "top-16" : picks ? "bottom-32 phone:bottom-52" : "bottom-9 phone:bottom-24"}`}
+            className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-2 md:top-auto md:right-auto md:left-14 md:w-(--w) ${picks ? "md:bottom-32" : "md:bottom-9"} ${selected ? "top-16" : low}`}
         >
             {toast && (
                 /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --

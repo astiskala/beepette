@@ -61,8 +61,9 @@ describe("names", () => {
     const hello = { msgtype: "m.text", body: "hello" };
 
     it("takes a name from the message when the bridge sent it", async () => {
-        for (const sender of [FRIEND, BOT])
+        for (const sender of [FRIEND, BOT]) {
             expect((await only({ ...hello, ...profile("Channel") }, sender)).senderName).toBe("Channel");
+        }
     });
     it("ignores a name from someone the bridge doesn't speak for", async () => {
         const states = [...people(), member(STRANGER, "Sam"), bridged()];
@@ -104,8 +105,9 @@ describe("what a message holds", () => {
     });
     it("keeps a line the person quoted themself, which only looks like what older apps add", async () => {
         const reply = { "m.relates_to": { "m.in_reply_to": { event_id: "$x" } } };
-        for (const words of ["> all of it", "> one\n\ntwo", "> <@a:b> no blank line"])
+        for (const words of ["> all of it", "> one\n\ntwo", "> <@a:b> no blank line"]) {
             expect(await body({ msgtype: "m.text", body: words, ...reply })).toMatchObject({ text: words });
+        }
     });
     it("leaves the quoted message out of a reply", async () => {
         const quoted = "> <@a:b> first\n> second\n\nanswer";
@@ -181,8 +183,9 @@ describe("what a message holds", () => {
         expect(reasonFor(DecryptionFailureCode.HISTORICAL_MESSAGE_WORKING_BACKUP)).toEqual(missing);
         expect(reasonFor(DecryptionFailureCode.HISTORICAL_MESSAGE_BACKUP_UNCONFIGURED)).toEqual(missing);
         const unexplained = { kind: "locked", reason: "This browser couldn't unlock it." };
-        for (const code of [DecryptionFailureCode.UNKNOWN_ERROR, DecryptionFailureCode.UNKNOWN_SENDER_DEVICE, null])
+        for (const code of [DecryptionFailureCode.UNKNOWN_ERROR, DecryptionFailureCode.UNKNOWN_SENDER_DEVICE, null]) {
             expect(reasonFor(code)).toEqual(unexplained);
+        }
     });
     it("says that something locked may not be a message when it refers to another", async () => {
         const about = { rel_type: "m.reference", event_id: "$poll" };

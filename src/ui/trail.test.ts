@@ -9,8 +9,19 @@ import type * as Trail from "./trail.ts";
 
 const dir = { networks: new Map(), accounts: new Map([["a", { id: "a", networkId: "n", label: "A" }]]) };
 const chat = (id: string): Chat => ({
-    ...{ id, name: id, group: false, participants: [], capabilities: {}, preview: "", lastActivity: 1 },
-    ...{ archived: false, lowPriority: false, muted: false, unread: 3, markedUnread: false, mentions: 0 },
+    id,
+    name: id,
+    group: false,
+    participants: [],
+    capabilities: {},
+    preview: "",
+    lastActivity: 1,
+    archived: false,
+    lowPriority: false,
+    muted: false,
+    unread: 3,
+    markedUnread: false,
+    mentions: 0,
     route: { state: "clear", accountId: "a" },
 });
 /** The inbox with these chats, and perhaps some of them merged. */

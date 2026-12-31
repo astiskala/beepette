@@ -33,7 +33,8 @@ function peer({ timeout = null as number | null, emoji = true } = {}) {
         timeout,
         verifier: undefined,
         startVerification: vi.fn(() => Promise.resolve(verifier)),
-        ...{ on, off },
+        on,
+        off,
     };
     return {
         request: state as unknown as VerificationRequest,

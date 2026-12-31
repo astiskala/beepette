@@ -127,15 +127,17 @@ export function startProxy(target: string, port: number): Proxy {
             const order = body.done.at_order === undefined ? {} : { at_order: body.done.at_order };
             await put(`${data}/com.beeper.inbox.done`, "PUT", { ...done, ...order });
         }
-        if (body.marked_unread !== undefined)
+        if (body.marked_unread !== undefined) {
             await put(`${data}/m.marked_unread`, "PUT", { unread: body.marked_unread, ts });
+        }
         if (body.read_markers) await put(`/rooms/${room}/read_markers`, "POST", body.read_markers);
     }
 
     /** Notes what the app tries to change, and picks what goes wrong with a message. */
     function record(method: string, url: string, type = ""): Fault | undefined {
-        if (method === "POST" && url.includes("/media/v3/upload"))
+        if (method === "POST" && url.includes("/media/v3/upload")) {
             proxy.uploads.push({ named: url.includes("?"), type });
+        }
         const [, chatId, kind, id] = SEND.exec(url) ?? [];
         if (chatId && kind && id) {
             proxy.sends.push({ chatId: decodeURIComponent(chatId), type: kind, id });
@@ -146,7 +148,7 @@ export function startProxy(target: string, port: number): Proxy {
             return fault;
         }
         if (method !== "GET") {
-            const what = `${method} ${url.replace(/\?.*/, "").replace(/%[24][^/]*|[!@$][^/]+/g, "…")}`;
+            const what = `${method} ${url.replace(/\?.*/, "").replaceAll(/%[24][^/]*|[!@$][^/]+/g, "…")}`;
             proxy.writes.set(what, (proxy.writes.get(what) ?? 0) + 1);
         }
         if (!HISTORY.test(url)) return undefined;
@@ -170,9 +172,9 @@ export function startProxy(target: string, port: number): Proxy {
             return;
         }
         const [, user, room] = INBOX.exec(url) ?? [];
-        if (user && room && proxy.refused.has(decodeURIComponent(room)))
+        if (user && room && proxy.refused.has(decodeURIComponent(room))) {
             answer(res, 403, { errcode: "M_FORBIDDEN", error: "No" });
-        else if (user && room) {
+        } else if (user && room) {
             await inboxState(user, room, auth, body.toString());
             answer(res, 200, {});
         } else if (fault === "too fast") answer(res, 429, { errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 300 });
@@ -217,8 +219,9 @@ export function startProxy(target: string, port: number): Proxy {
             proxy.held.has(target) ||
             (proxy.deaf && url.includes("/sync?")) ||
             (proxy.history === "wait" && HISTORY.test(url))
-        )
+        ) {
             await new Promise((r) => setTimeout(r, 50));
+        }
     }
 
     /** Gives the app what Synapse answered. `cut` can break the connection first. */

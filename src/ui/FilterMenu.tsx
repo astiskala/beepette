@@ -46,7 +46,8 @@ export function FilterMenu() {
     const { view, network, label, filter, set } = useParts("view", "network", "label", "filter", "set");
     // The same number as on the inbox, its networks and labels. Other lists have none there either.
     const totals = unreadTotals(all);
-    const unread = label ? totals.byLabel.get(label) : network ? totals.byNetwork.get(network) : totals.all;
+    const outside = network ? totals.byNetwork.get(network) : totals.all;
+    const unread = label ? totals.byLabel.get(label) : outside;
     const name = filterName(filter);
     return (
         <Menu.Root>

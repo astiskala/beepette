@@ -67,7 +67,9 @@ export function isConversationRoom(room: Room, me: string): boolean {
  * Other people choose these names.
  */
 export const nameOf = (room: Room): string =>
-    stateOf(room, "m.room.name")[0]?.getContent().name ? room.name : room.name.replace(/ \(@[^\s():]+:[^\s()]+\)/g, "");
+    stateOf(room, "m.room.name")[0]?.getContent().name
+        ? room.name
+        : room.name.replaceAll(/ \(@[^\s():]+:[^\s()]+\)/g, "");
 
 /** What Beeper says is switched on for this account. */
 const flagsOf = (client: MatrixClient): Json | undefined =>

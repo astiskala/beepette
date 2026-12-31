@@ -66,7 +66,8 @@ function OneRow({
 }: Props) {
     const m = row.message;
     const id = rowId(m);
-    const leads = inThread ? "inside" : thread || m.thread !== undefined ? "leads to one" : undefined;
+    const outside = thread || m.thread !== undefined ? "leads to one" : undefined;
+    const leads = inThread ? "inside" : outside;
     const tools = [allowed.react, allowed.reply, allowed.edit, hasItems(m, allowed, !!leads)].filter(Boolean).length;
     return (
         <div

@@ -58,14 +58,10 @@ export function draftsFor({ chat, text, reply, thread, edits, files, people }: R
 }
 
 /** What the empty box invites to. */
-export const invitation = (files: Ready["files"], inThread = false): string =>
-    !files.length
-        ? inThread
-            ? "Reply in thread"
-            : "Write a message"
-        : takesCaption(files)
-          ? "Add a caption"
-          : "Write a message to go after the files";
+export function invitation(files: Ready["files"], inThread = false): string {
+    if (files.length) return takesCaption(files) ? "Add a caption" : "Write a message to go after the files";
+    return inThread ? "Reply in thread" : "Write a message";
+}
 
 /** The formatting that markers can make. */
 const MARKED: RichTag[] = ["b", "i", "s", "spoiler", "code", "pre", "quote", "ul", "ol", "a"];
@@ -82,11 +78,12 @@ export function hints(text: string, files: Ready["files"], chat: Chat, place: st
     }
     const can = chat.capabilities.formatting ?? [];
     const used = markers ? tagsIn(parseMarkers(text, MARKED) ?? []).filter((t) => MARKED.includes(t)) : [];
-    if (used.some((t) => !can.includes(t)))
+    if (used.some((t) => !can.includes(t))) {
         out.push(
             MARKED.some((t) => can.includes(t))
                 ? `${place} doesn't take some of this formatting, so its marks go as typed.`
                 : `${place} doesn't take formatting, so the marks go as typed.`,
         );
+    }
     return out;
 }

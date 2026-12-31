@@ -139,7 +139,7 @@ export function buildConversations(
             .filter((c) => c !== undefined);
         const [first, ...rest] = members;
         if (!first) continue;
-        members.forEach((c) => taken.add(c.id));
+        for (const c of members) taken.add(c.id);
         const c = toConversation(
             m.id,
             m.name || first.name,
@@ -206,15 +206,12 @@ export interface ListResult {
  */
 export function listFor(all: Conversation[], view: View, { network, label }: Scope = {}): ListResult {
     const out = view === "inbox";
-    const shown = all.filter(
-        (c) =>
-            inView(c, view) &&
-            (label
-                ? c.labels.includes(label)
-                : network
-                  ? c.networkIds.includes(network) && (c.aside !== "request" || !out)
-                  : !c.aside || !out),
-    );
+    const shown = all.filter((c) => {
+        if (!inView(c, view)) return false;
+        if (label) return c.labels.includes(label);
+        if (network) return c.networkIds.includes(network) && (c.aside !== "request" || !out);
+        return !c.aside || !out;
+    });
     const newest = (a: Conversation, b: Conversation) => b.lastActivity - a.lastActivity || a.id.localeCompare(b.id);
     return {
         pinned: shown
@@ -248,17 +245,19 @@ export function unreadTotals(all: Conversation[]): {
 /** Ranks name matches: start of name, start of a word, then anywhere. Archived chats come last in each group. */
 export function searchConversations(all: Conversation[], query: string, limit = 50): Conversation[] {
     const q = fold(query.trim());
-    if (!q)
+    if (!q) {
         return [...all]
             .filter((c) => !c.archived)
             .toSorted((a, b) => b.lastActivity - a.lastActivity)
             .slice(0, limit);
+    }
     const scored: [number, Conversation][] = [];
     for (const c of all) {
         const n = fold(c.name);
         const at = n.indexOf(q);
         if (at < 0) continue;
-        const rank = at === 0 ? 0 : /[\p{L}\p{N}]/u.test(n.charAt(at - 1)) ? 2 : 1;
+        const inWord = /[\p{L}\p{N}]/u.test(n.charAt(at - 1));
+        const rank = at && (inWord ? 2 : 1);
         scored.push([rank * 2 + (c.archived ? 1 : 0), c]);
     }
     return scored
@@ -280,7 +279,7 @@ export const mergeable = (c: Chat): boolean => !c.group && !c.aside && c.route.s
 export const canMerge = (c: Conversation): boolean => !c.merged && c.chats.every(mergeable);
 
 /** A name without differences in case, accents or spacing, to compare it with another. */
-const plain = (name: string) => fold(name).replace(/\s+/g, " ").trim();
+const plain = (name: string) => fold(name).replaceAll(/\s+/g, " ").trim();
 
 /** Chats to offer for a merge. Someone's other chats usually carry the same name, so those come first. */
 export function mergeOptions(all: Conversation[], name: string, without: string[], query: string): Conversation[] {

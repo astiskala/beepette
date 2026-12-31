@@ -35,7 +35,7 @@ export const termsOf = (query: string): string[] =>
         .map(([all, phrase]) =>
             fold(phrase ?? all)
                 .trim()
-                .replace(/\s+/g, " "),
+                .replaceAll(/\s+/g, " "),
         )
         .filter(Boolean);
 
@@ -67,9 +67,12 @@ function tokensOf(query: string): Token[] {
         const [text, name, phrase, plain] = m;
         const operator = OPERATORS.find((o) => o.name === name?.toLowerCase())?.name;
         return {
-            ...{ start: m.index, end: m.index + text.length, text },
+            start: m.index,
+            end: m.index + text.length,
+            text,
             ...(operator ? { operator } : {}),
-            ...{ value: (phrase ?? plain ?? "").trim(), quoted: phrase !== undefined },
+            value: (phrase ?? plain ?? "").trim(),
+            quoted: phrase !== undefined,
         };
     });
 }
@@ -88,7 +91,7 @@ const IS = new Map<string, "direct" | "groups">([
 ]);
 
 /** A name without spaces, marks and capitals, so that "Google Messages" is found without its space. */
-const bare = (name: string) => fold(name).replace(/[^\p{L}\p{N}]/gu, "");
+const bare = (name: string) => fold(name).replaceAll(/[^\p{L}\p{N}]/gu, "");
 
 /** The network or account with this name. Nothing if two have it, since a guess could hide what the person looks for. */
 function placeOf(part: Place["part"], value: string, places: Place[]): string | undefined {
@@ -173,7 +176,7 @@ export function adjusted(
         return meaning && changed.some((part) => part.some((k) => meaning[k] !== undefined));
     });
     const left = out.reduceRight((q, t) => q.slice(0, t.start) + q.slice(t.end), query);
-    return { query: out.length ? left.replace(/\s+/g, " ").trim() : query, filter };
+    return { query: out.length ? left.replaceAll(/\s+/g, " ").trim() : query, filter };
 }
 
 /** Something to complete an operator with. */
@@ -195,17 +198,18 @@ export interface Suggested {
 const MOST = 6;
 /** Written so that it is read as one value. */
 const written = (value: string) =>
-    /[\s"“”„]|^(?:me|others)$/i.test(value) ? `"${value.replace(/["“”„]/g, "")}"` : value;
+    /[\s"“”„]|^(?:me|others)$/i.test(value) ? `"${value.replaceAll(/["“”„]/g, "")}"` : value;
 
 /** What an operator can be followed by. */
 function valuesOf(operator: Operator, { places, names, now }: Sources): Suggestion[] {
-    if (operator === "from")
+    if (operator === "from") {
         return [
             { text: "me", says: "Sent by me" },
             { text: "others", says: "Sent by others" },
             ...names.map((n) => ({ text: written(n), says: "" })),
         ];
-    if (operator === "has")
+    }
+    if (operator === "has") {
         return [
             { text: "image", says: "Photos" },
             { text: "video", says: "Videos" },
@@ -213,15 +217,18 @@ function valuesOf(operator: Operator, { places, names, now }: Sources): Suggesti
             { text: "voice", says: "Voice messages" },
             { text: "link", says: "Links" },
         ];
-    if (operator === "is")
+    }
+    if (operator === "is") {
         return [
             { text: "dm", says: "Direct chats" },
             { text: "group", says: "Groups" },
         ];
-    if (operator === "network" || operator === "account")
+    }
+    if (operator === "network" || operator === "account") {
         return places
             .filter((p) => p.part === operator)
             .flatMap(({ names: [name] }) => (name ? [{ text: written(name), says: "" }] : []));
+    }
     const [today, date] = [fieldOf(now), new Date(now)];
     const days = [
         { text: today, says: "Today" },
@@ -247,8 +254,9 @@ const EXACT: Suggestion = { text: '"', says: "these exact words, in this order" 
 export function suggest(query: string, cursor: number, sources: Sources): Suggested {
     const offered = OPERATORS.filter(({ name }) => name !== "account" || sources.places.some((p) => p.part === name));
     const asOperators = (list: typeof offered) => list.map((o) => ({ text: `${o.name}:`, says: o.says }));
-    if (!query.trim())
+    if (!query.trim()) {
         return { start: 0, end: query.length, list: [...asOperators(offered), EXACT], unfinished: false };
+    }
     const token = tokensOf(query).find((t) => t.start < cursor && cursor <= t.end);
     if (!token) return { start: cursor, end: cursor, list: [], unfinished: false };
     const { start, end, operator, value, text } = token;

@@ -9,7 +9,7 @@ import { obj, str } from "../beeper/formats.ts";
 import type { ActivityRequest } from "../domain/activity.ts";
 import { entryOf, type Narrow } from "../domain/findable.ts";
 import type { Activity } from "../source/source.ts";
-import { coveredBy, keptOf } from "./covered.ts";
+import { coveredBy, keptOf, type Reach } from "./covered.ts";
 import { lasts, stateOf } from "./readable.ts";
 import { aboutMe, disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Goal, type Results, type SearchDesk } from "./messageIndex.ts";
@@ -21,16 +21,6 @@ const PAGE = 50;
 const AT_ONCE = 50;
 /** How long reading loaded messages may hold up the page at a time, in milliseconds. */
 const SLICE = 8;
-
-/** How far back a search went in the chats it covered. */
-export interface Reach {
-    /** Everything the chats hold since then can be found. Missing when that isn't known. */
-    since?: number;
-    /** Everything they ever held can be found. */
-    whole: boolean;
-    /** How many of their messages were found but can't be read yet. */
-    locked?: number;
-}
 
 /** Older messages of a chat, and the place in it that they were asked for from. */
 type Page = Awaited<ReturnType<MatrixClient["createMessagesRequest"]>> & { from: string };
@@ -69,13 +59,14 @@ export class Indexer {
     async start(): Promise<void> {
         const [depths, { cleared }] = await Promise.all([this.desk.open(), this.desk.about()]);
         if (cleared) this.empty();
-        for (const [id, { goal }] of Object.entries(depths))
+        for (const [id, { goal }] of Object.entries(depths)) {
             if (goal !== undefined && !this.left.has(id)) this.goals.set(id, goal);
-        for (const [id, saved] of Object.entries(depths))
-            if (!this.restarted.has(id)) {
-                for (const e of saved.locked ?? []) this.lockedIn(id).add(e);
-                this.note(id, saved);
-            }
+        }
+        for (const [id, saved] of Object.entries(depths)) {
+            if (this.restarted.has(id)) continue;
+            for (const e of saved.locked ?? []) this.lockedIn(id).add(e);
+            this.note(id, saved);
+        }
         await this.relate();
     }
 
@@ -419,8 +410,9 @@ export class Indexer {
             .getEvents()
             .filter((e) => e.shouldAttemptDecryption() || e.isBeingDecrypted());
         // A few at a time, so that a long chat doesn't hold up the page.
-        for (let i = 0; i < events.length; i += AT_ONCE)
+        for (let i = 0; i < events.length; i += AT_ONCE) {
             await Promise.allSettled(events.slice(i, i + AT_ONCE).map((e) => this.client.decryptEventIfNeeded(e)));
+        }
         this.readRoom(room);
     }
 
@@ -437,8 +429,8 @@ export class Indexer {
     /** Reads the next page of older messages in a chat, and adds them to the index. */
     async readPage(chatId: string): Promise<void> {
         const from = this.depth.get(chatId)?.from;
-        if (typeof from === "string" && this.client.getRoom(chatId))
-            await this.takeIn(chatId, await this.ask(chatId, from));
+        if (typeof from !== "string" || !this.client.getRoom(chatId)) return;
+        await this.takeIn(chatId, await this.ask(chatId, from));
     }
 
     /** Adds a page to the index. The chat reaches further back if the page follows on from what was read. */

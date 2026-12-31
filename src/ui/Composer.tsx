@@ -71,7 +71,7 @@ function Bound({
     clearEdit: () => void;
     clearReply: () => void;
 }) {
-    if (edit)
+    if (edit) {
         return (
             <Banner
                 icon={<Pencil size={14} />}
@@ -81,7 +81,8 @@ function Bound({
                 onStop={clearEdit}
             />
         );
-    if (first)
+    }
+    if (first) {
         return (
             <Banner
                 icon={<MessagesSquare size={14} />}
@@ -89,6 +90,7 @@ function Bound({
                 text={bodyText(first.body) || "An earlier message"}
             />
         );
+    }
     return reply ? (
         <Banner
             icon={<CornerUpLeft size={14} />}
@@ -177,7 +179,7 @@ export function Composer({ c, thread }: { c: Convo; thread?: Draft["thread"] }) 
         el.style.height = `${el.scrollHeight}px`;
     }, [text, textSize]);
 
-    if (changes === "unverified")
+    if (changes === "unverified") {
         return (
             <Notice>
                 Verify this browser to send messages.
@@ -192,6 +194,7 @@ export function Composer({ c, thread }: { c: Convo; thread?: Draft["thread"] }) 
                 )}
             </Notice>
         );
+    }
     if (changes === "ended") return <Notice>This session has ended, so nothing can be sent from here.</Notice>;
     if (!route.ok && !route.canChoose && !bound) {
         return (

@@ -97,8 +97,9 @@ test("can be installed", async ({ page }) => {
     const manifest = (await answer.json()) as { icons: { src: string; type: string }[]; display: string };
     // The window then has the browser's own Back button.
     expect(manifest.display).toBe("minimal-ui");
-    for (const { src, type } of manifest.icons)
+    for (const { src, type } of manifest.icons) {
         expect((await page.request.get(src)).headers()["content-type"]).toContain(type);
+    }
 });
 
 test("sends a large photo", async ({ page }) => {
@@ -107,8 +108,9 @@ test("sends a large photo", async ({ page }) => {
         const canvas = new OffscreenCanvas(800, 600);
         const pen = canvas.getContext("2d")!;
         const noise = pen.createImageData(800, 600);
-        for (let at = 0; at < noise.data.length; at += 65_536)
+        for (let at = 0; at < noise.data.length; at += 65_536) {
             crypto.getRandomValues(noise.data.subarray(at, at + 65_536));
+        }
         pen.putImageData(noise, 0, 0);
         const blob = await canvas.convertToBlob({ type: "image/png" });
         const reader = new FileReader();

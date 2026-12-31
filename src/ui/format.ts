@@ -28,7 +28,8 @@ export const exact = (at: number) => full.format(at);
 export function listTime(at: number): string {
     if (!at) return "";
     const d = daysAgo(at);
-    return d <= 0 ? time.format(at) : d < 7 ? weekday.format(at) : short.format(at);
+    if (d <= 0) return time.format(at);
+    return (d < 7 ? weekday : short).format(at);
 }
 /** A time ahead, or one that just passed. */
 export function dueTime(at: number): string {
@@ -40,7 +41,8 @@ export const reminderText = (at: number): string => `Reminder ${at <= Date.now()
 /** A day in words, for the line between two days. */
 export function dayName(at: number): string {
     const d = daysAgo(at);
-    return d === 0 ? "Today" : d === 1 ? "Yesterday" : longDate.format(at);
+    if (d === 0) return "Today";
+    return d === 1 ? "Yesterday" : longDate.format(at);
 }
 /** The size of a file in words. */
 export const fileSize = (n: number) =>

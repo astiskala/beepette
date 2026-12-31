@@ -63,7 +63,7 @@ function linkOf(el: Element, children: Rich[]): Rich[] {
 function read(node: Node, depth: number, exact: boolean): Rich[] {
     if (node.nodeType === Node.TEXT_NODE) {
         const text = node.textContent ?? "";
-        const shown = exact ? text : text.replace(/[ \t\r\n]+/g, " ");
+        const shown = exact ? text : text.replaceAll(/[ \t\r\n]+/g, " ");
         return shown ? [shown] : [];
     }
     if (!(node instanceof Element)) return [];

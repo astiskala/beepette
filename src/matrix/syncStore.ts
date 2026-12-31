@@ -64,8 +64,9 @@ export class EncryptedSyncStore extends MemoryStore {
     /** Takes in a sync, and remembers which parts of the saved copy it touches. */
     override setSyncData(data: ISyncResponse): Promise<void> {
         const rooms = data.rooms as Partial<IRooms> | undefined;
-        for (const id of [...Object.keys(rooms?.join ?? {}), ...Object.keys(rooms?.leave ?? {})])
+        for (const id of [...Object.keys(rooms?.join ?? {}), ...Object.keys(rooms?.leave ?? {})]) {
             this.changed.add(partOf(id));
+        }
         this.sync.accumulate(data);
         this.pending = true;
         return Promise.resolve();

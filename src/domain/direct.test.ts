@@ -5,9 +5,20 @@ import type { Chat, Participant } from "./types.ts";
 const dana: Participant = { id: "dana", name: "Dana", role: "person" };
 const none = {} as Chat["capabilities"];
 const chat = (id: string, o: Partial<Chat> = {}): Chat => ({
-    ...{ id, name: id, group: false, participants: [dana], capabilities: none, preview: "" },
-    ...{ route: { state: "clear", accountId: "a" }, archived: false, lowPriority: false, muted: false },
-    ...{ unread: 0, markedUnread: false, mentions: 0, lastActivity: 0 },
+    id,
+    name: id,
+    group: false,
+    participants: [dana],
+    capabilities: none,
+    preview: "",
+    route: { state: "clear", accountId: "a" },
+    archived: false,
+    lowPriority: false,
+    muted: false,
+    unread: 0,
+    markedUnread: false,
+    mentions: 0,
+    lastActivity: 0,
     ...o,
 });
 const group = chat("group", { group: true, participants: [dana, { id: "me", name: "You", role: "self" }] });

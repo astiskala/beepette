@@ -77,8 +77,9 @@ function forbidsThread(room: Room, known: Chat | undefined, root: string): strin
     if (!event) return "The first message of this thread isn't loaded. Scroll up to it, then try again.";
     const first = toMessage(room, event, room.myUserId);
     if (first.body.kind === "deleted") return "The first message of this thread was deleted, so it takes no replies.";
-    if (first.delivery === "accepted" && isFromHere(event))
+    if (first.delivery === "accepted" && isFromHere(event)) {
         return "The first message of this thread hasn't reached the network yet.";
+    }
     return forbids(room, known, root, "thread");
 }
 
@@ -87,8 +88,9 @@ function outdated(room: Room, known: Chat | undefined, item: Queued): string | u
     const can = rooms.capabilitiesOf(room);
     if (item.edits) {
         if (room.findEventById(item.edits)) return forbids(room, known, item.edits, "edit");
-        if (item.editsAt === undefined)
+        if (item.editsAt === undefined) {
             return "The message this changes isn't loaded. Scroll up to it, then try again.";
+        }
         return canEdit(can, item.editsAt, Date.now()) ? undefined : NOT_ALLOWED;
     }
     const stopped = item.thread && forbidsThread(room, known, item.thread.id);
@@ -117,8 +119,9 @@ export function placeFor(
     if (blocked) throw new Error(blocked);
     const place = room && rooms.placeOf(room);
     if (!place || !rooms.samePlace(place, shown?.place)) throw new Error(MOVED);
-    if ([edits, replyTo, thread?.first].some((m) => m && m.chatId !== room.roomId))
+    if ([edits, replyTo, thread?.first].some((m) => m && m.chatId !== room.roomId)) {
         throw new Error("That message is in another chat.");
+    }
     const stopped =
         (edits && forbids(room, shown?.chat, edits.id, "edit", edits)) ??
         (replyTo && forbids(room, shown?.chat, replyTo.id, "reply", replyTo)) ??

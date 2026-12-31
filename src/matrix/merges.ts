@@ -45,8 +45,9 @@ async function current(client: MatrixClient, id: string): Promise<StateRecord[]>
         sender: e.sender,
         content: obj(e.content),
     }));
-    if (!isFamiliarMerge(state, client.getSafeUserId()))
+    if (!isFamiliarMerge(state, client.getSafeUserId())) {
         throw new Blocked("This merged chat is in a form Beepette doesn't know, so it was left alone.");
+    }
     return state;
 }
 
@@ -85,8 +86,9 @@ export async function create(client: MatrixClient, guard: GuardState, records: N
         const { room_id } = await during(guard.merging, "create", () => client.createRoom(newMerge(records)));
         return room_id;
     } catch (e) {
-        if (isCutOff(e))
+        if (isCutOff(e)) {
             throw new Blocked("Beeper didn't answer, so it may have been made. Wait a moment before you try again.");
+        }
         throw e;
     }
 }

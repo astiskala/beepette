@@ -31,10 +31,11 @@ export const hasLink = (text: string): boolean => text.search(ADDRESS) >= 0;
 
 /** Every web address that a message holds. */
 export function linksIn(body: Body): string[] {
-    const text =
-        body.kind === "text" || body.kind === "location" ? body.text : "caption" in body ? body.caption : undefined;
     const rich = "rich" in body ? body.rich : undefined;
-    return rich ? linked(rich) : (text?.match(ADDRESS) ?? []);
+    if (rich) return linked(rich);
+    const caption = "caption" in body ? body.caption : undefined;
+    const text = body.kind === "text" || body.kind === "location" ? body.text : caption;
+    return text?.match(ADDRESS) ?? [];
 }
 
 /** What these messages hold besides words, newest first. A link sent more than once shows where it was sent last. */

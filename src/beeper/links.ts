@@ -53,8 +53,7 @@ const LONGEST_ADDRESS = 2048;
 function addressesIn(words: string, body: Body): Set<string> {
     const written = words
         .split(/\s+/)
-        .filter((w) => w.includes(".") && w.length <= LONGEST_ADDRESS)
-        .flatMap((w) => [w, bare(w)]);
+        .flatMap((w) => (w.includes(".") && w.length <= LONGEST_ADDRESS ? [w, bare(w)] : []));
     return new Set([...linksIn(body), ...written].flatMap((w) => (w.includes(".") ? (addressOf(w) ?? []) : [])));
 }
 
@@ -63,7 +62,7 @@ function addressesIn(words: string, body: Body): Set<string> {
  * one site and link to another.
  */
 export function linkInfos(content: Json, body: Body): LinkInfo[] {
-    const words = "text" in body ? (body.text ?? "") : "caption" in body ? (body.caption ?? "") : "";
+    const words = ("text" in body && body.text) || ("caption" in body && body.caption) || "";
     const previews = previewsOf(content);
     if (!previews.length) return [];
     const written = addressesIn(words, body);

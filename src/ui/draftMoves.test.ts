@@ -14,8 +14,15 @@ const message = (id: string, chatId: string) => ({ id, chatId, body: { kind: "te
 
 beforeEach(() => {
     useUi.setState({
-        ...{ drafts: {}, draftedAt: {}, people: {}, replies: {}, attached: {}, edits: {} },
-        ...{ routes: {}, held: {}, preferred: {} },
+        drafts: {},
+        draftedAt: {},
+        people: {},
+        replies: {},
+        attached: {},
+        edits: {},
+        routes: {},
+        held: {},
+        preferred: {},
     });
 });
 

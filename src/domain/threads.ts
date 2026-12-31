@@ -38,12 +38,13 @@ export function threadsIn(messages: Message[]): Map<string, Thread> {
         const id = threadId(m.chatId, m.thread);
         const thread = found.get(id) ?? { count: 0, people: [] };
         thread.count++;
-        if (thread.people.length < FACES && !thread.people.some((p) => p.id === m.senderId))
+        if (thread.people.length < FACES && !thread.people.some((p) => p.id === m.senderId)) {
             thread.people.push({
                 id: m.senderId,
                 name: m.senderName,
                 ...(m.senderPicture ? { picture: m.senderPicture } : {}),
             });
+        }
         found.set(id, thread);
     }
     return found;

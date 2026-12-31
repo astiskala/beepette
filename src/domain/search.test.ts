@@ -13,7 +13,7 @@ const entry = (text: string, o: Partial<Entry> = {}): Entry => ({
 });
 const filled = (...entries: Entry[]) => {
     const index = new SearchIndex();
-    entries.forEach((e) => index.put(e));
+    for (const e of entries) index.put(e);
     return index;
 };
 const texts = (index: SearchIndex, query: string, chats?: string[]) =>
@@ -85,8 +85,9 @@ describe("searching messages", () => {
     it("answers in under 200 ms across 100,000 messages", () => {
         const words = "van table blue Tuesday café message later perhaps keys garden".split(" ");
         const index = new SearchIndex();
-        for (let i = 0; i < 100_000; i++)
+        for (let i = 0; i < 100_000; i++) {
             index.put(entry(Array.from({ length: 14 }, (_, k) => words[(i * 7 + k * k) % 10]).join(" "), { at: i }));
+        }
         for (const query of ["garden table", "nowhere", "a"]) {
             const start = performance.now();
             index.find(query);
@@ -131,7 +132,10 @@ describe("narrowing a search", () => {
     it("finds everything in the chats that the person chose, and nothing in chats they didn't choose", () => {
         const chats = new Set(["c"]);
         expect(index.find("", { chats, narrow: { chosen: true } }).hits.map((h) => h.id)).toEqual([
-            ...["file", "link", "photo", "words"],
+            "file",
+            "link",
+            "photo",
+            "words",
         ]);
         expect([index.find("", { chats }).hits, index.find("", { chats, narrow: {} }).hits]).toEqual([[], []]);
         const many = filled(...Array.from({ length: 101 }, () => entry("x")));

@@ -21,20 +21,22 @@ const offers = (at: At, rule: keyof GroupRules) => () =>
 /** Changes a group's name, its description or both, for everyone in it. */
 export async function editGroup(at: At, { name, about }: GroupChange): Promise<void> {
     const { room } = at;
-    if (name !== undefined)
+    if (name !== undefined) {
         await put(at, {
             type: "m.room.name",
             content: { name },
             stop: offers(at, "name"),
             isThere: () => rooms.stateOf(room, "m.room.name")[0]?.getContent().name === name,
         });
-    if (about !== undefined)
+    }
+    if (about !== undefined) {
         await put(at, {
             type: "m.room.topic",
             content: { topic: about },
             stop: offers(at, "about"),
             isThere: () => (rooms.aboutOf(room).about ?? "") === about,
         });
+    }
 }
 
 /** Adds someone to a group, or takes them out. The network tells the group. */
@@ -42,8 +44,9 @@ export async function setMember(at: At, personId: string, inside: boolean): Prom
     const { room, known } = at;
     const membership = inside ? "invite" : "leave";
     const isIn = () => ["join", "invite"].includes(room.getMember(personId)?.membership ?? "leave");
-    if (!inside && !known?.participants.some((p) => p.id === personId && p.role === "person"))
+    if (!inside && !known?.participants.some((p) => p.id === personId && p.role === "person")) {
         throw new Blocked("This person isn't in this group.");
+    }
     if (isIn() === inside) return;
     await put(at, {
         type: "m.room.member",

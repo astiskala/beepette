@@ -35,7 +35,14 @@ async function searching(chats: Chat[], { desk = newDesk(), keys = true } = {}) 
         return Promise.resolve({ start: "older", chunk: [] });
     });
     const search = new Searching(desk, { chats: () => chats, hasKeys: () => keys });
-    return { search, client, asked, read: () => chats.forEach((c) => search.read(c.id)) };
+    return {
+        search,
+        client,
+        asked,
+        read: () => {
+            for (const c of chats) search.read(c.id);
+        },
+    };
 }
 
 describe("activity", () => {

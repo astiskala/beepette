@@ -34,7 +34,8 @@ export function useChoice(
         step: (by) => {
             const count = hints + hits.length;
             if (!count) return false;
-            const from = active === undefined ? (by > 0 ? -1 : count) : active + hints;
+            const outside = by > 0 ? -1 : count;
+            const from = active === undefined ? outside : active + hints;
             point(((from + by + count) % count) - hints);
             return true;
         },

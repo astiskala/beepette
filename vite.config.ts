@@ -32,7 +32,7 @@ function revision(): string | null {
 // Only the hosted build opts into Cloudflare's versioned beacon. Reports use the same origin.
 const analytics = process.env.BEEPETTE_CLOUDFLARE_ANALYTICS === "1";
 const beacon = "https://static.cloudflareinsights.com/beacon.min.js";
-const scripts = ["script-src 'self' 'wasm-unsafe-eval'", ...(analytics ? [beacon, beacon + "/"] : [])].join(" ");
+const scripts = ["script-src 'self' 'wasm-unsafe-eval'", ...(analytics ? [beacon, `${beacon}/`] : [])].join(" ");
 
 const BEEPER = "https://matrix.beeper.com";
 const HOMESERVER = process.env.BEEPETTE_HOMESERVER ?? BEEPER;
@@ -142,10 +142,10 @@ export default defineConfig({
     define: {
         __PROJECT__: JSON.stringify({
             version: pkg.version,
-            repository: pkg.repository.url.replace(/^git\+|\.git$/g, ""),
+            repository: pkg.repository.url.replaceAll(/^git\+|\.git$/g, ""),
             sha,
         }),
-        __REPORT_PATH__: JSON.stringify(release ? "/_reports/app/" + release : null),
+        __REPORT_PATH__: JSON.stringify(release ? `/_reports/app/${release}` : null),
         __HOMESERVER__: JSON.stringify(HOMESERVER),
     },
     optimizeDeps: { exclude: ["@matrix-org/matrix-sdk-crypto-wasm"] },

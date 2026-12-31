@@ -113,7 +113,7 @@ test("keeps the network picked for a merged chat when its draft is discarded", a
     await expect(page.locator("#route")).toContainText(name);
 });
 
-for (const colorScheme of ["light", "dark"] as const)
+for (const colorScheme of ["light", "dark"] as const) {
     test(`the list of drafts is readable, ${colorScheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await write(page, "studio", "Half a thought");
@@ -125,6 +125,7 @@ for (const colorScheme of ["light", "dark"] as const)
         await page.getByRole("button", { name: "Back to chats" }).click();
         await expect(row(page, "studio")).toBeInViewport({ ratio: 1 });
     });
+}
 
 test("drafts can be selected like other chats, with nothing to discard by mistake", async ({ page }) => {
     await write(page, "studio", "Half a thought");

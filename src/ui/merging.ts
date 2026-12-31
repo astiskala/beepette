@@ -38,8 +38,9 @@ async function keepPlaces(source: Source, before: Conversation[]): Promise<void>
         .map((c) => ({ id: c.id, at: place(c) }))
         .toSorted((a, b) => (a.at === b.at ? 0 : a.at - b.at))
         .map((c) => c.id);
-    if (now.length > 1 && now.join() !== before.map((c) => c.id).join())
+    if (now.length > 1 && now.join() !== before.map((c) => c.id).join()) {
         await source.arrangePins(now).catch(() => undefined);
+    }
 }
 
 /** Merges the picked chats under one name, opens the result and offers to undo it. */
@@ -55,8 +56,9 @@ export async function merge(source: Source, name: string, picked: Conversation[]
         await keepPlaces(source, pinned);
     });
     // Beeper reads a merged chat's pin from the merged chat itself. Here its members' pins show either way.
-    if (picked.some((c) => c.pinOrder !== undefined))
+    if (picked.some((c) => c.pinOrder !== undefined)) {
         await source.organise(id, { pinned: true }).catch(() => undefined);
+    }
     await keepPlaces(source, pins);
 }
 

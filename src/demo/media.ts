@@ -51,8 +51,9 @@ export function tone(seconds: number): Blob {
     const rate = 8000;
     const count = Math.floor(seconds * rate);
     const view = new DataView(new ArrayBuffer(44 + count));
-    const word = (at: number, text: string) =>
-        new TextEncoder().encode(text).forEach((c, i) => view.setUint8(at + i, c));
+    const word = (at: number, text: string) => {
+        for (const [i, c] of new TextEncoder().encode(text).entries()) view.setUint8(at + i, c);
+    };
     word(0, "RIFF");
     view.setUint32(4, 36 + count, true);
     word(8, "WAVEfmt ");

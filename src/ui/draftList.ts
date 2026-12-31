@@ -97,8 +97,12 @@ export function discardDrafts(list: Conversation[], next?: string): void {
     const ids = [...new Set([...list.map((c) => c.id), ...drafted])];
     const without = <T>(all: Record<string, T>) => ids.reduce(omit, all);
     useUi.setState({
-        ...{ drafts: without(old.drafts), draftedAt: without(old.draftedAt), people: without(old.people) },
-        ...{ replies: without(old.replies), attached: without(old.attached), held: without(old.held) },
+        drafts: without(old.drafts),
+        draftedAt: without(old.draftedAt),
+        people: without(old.people),
+        replies: without(old.replies),
+        attached: without(old.attached),
+        held: without(old.held),
         landing: { id: next },
     });
     let undone = false;

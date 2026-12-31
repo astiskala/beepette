@@ -48,12 +48,13 @@ export function useReach(): { reach: Reach[] | undefined; shown: boolean } {
                 late = true;
                 setWaited(true);
             }, TOGETHER);
-            for (const starter of starters)
+            for (const starter of starters) {
                 void peopleOf(starter).then((known) => {
                     if (!active) return;
                     const here = { ...known, loading: false, late };
                     setReach((all) => all?.map((r) => (r.starter === starter ? { ...r, ...here } : r)));
                 });
+            }
         };
         source.starters().then(begin, () => begin([]));
         return () => {

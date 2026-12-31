@@ -4,7 +4,7 @@ import { heartbeat } from "./smoke.ts";
 import { fresh, learn, limitKey, origin, parse, probe, record, releaseOf, take, type Counters } from "./events.ts";
 
 const post = (type: string, body: string, resource = "csp", from = origin) =>
-    new Request(origin + "/_reports/" + resource + "/0123abcd", {
+    new Request(`${origin}/_reports/${resource}/0123abcd`, {
         method: "POST",
         headers: { "Content-Type": type, origin: from, "user-agent": "Synthetic Windows Firefox/132.1" },
         body,
@@ -12,7 +12,7 @@ const post = (type: string, body: string, resource = "csp", from = origin) =>
 const app = (body: string, from?: string) => parse(post("text/plain;charset=UTF-8", body, "app", from));
 const report = (blocked: string, more = {}) => ({
     type: "csp-violation",
-    url: origin + "/?private",
+    url: `${origin}/?private`,
     body: { blockedURL: blocked, effectiveDirective: "connect-src", sample: "never transmit", ...more },
 });
 const reports = (...items: unknown[]) => parse(post("application/reports+json", JSON.stringify(items)));
@@ -23,11 +23,12 @@ test("accepts only fixed same-origin fault codes, with no attached payload", asy
     assert.deepEqual(await app("crypto"), [
         { kind: "crypto", release: "0123abcd", browser: "Firefox 132", os: "Windows" },
     ]);
-    for (const bad of ["site-down", "crypto\nsecret", "x".repeat(17000), "__proto__"])
+    for (const bad of ["site-down", "crypto\nsecret", "x".repeat(17000), "__proto__"]) {
         assert.deepEqual(await app(bad), []);
+    }
     assert.deepEqual(await app("script", "https://outside.invalid"), []);
     assert.deepEqual(await parse(post("text/plain", "script", "csp")), []);
-    assert.deepEqual(await parse(new Request(origin + "/")), []);
+    assert.deepEqual(await parse(new Request(`${origin}/`)), []);
 });
 
 test("discards URLs, code, samples and extension noise from both CSP formats", async () => {
@@ -45,7 +46,7 @@ test("discards URLs, code, samples and extension noise from both CSP formats", a
         "csp-report": {
             "effective-directive": "script-src",
             "blocked-uri": "inline",
-            "document-uri": origin + "/?private",
+            "document-uri": `${origin}/?private`,
             "script-sample": "sensitive",
         },
     };
@@ -105,7 +106,7 @@ test("counts only builds that the site has served, and mentions the rest once a 
     assert.equal(s.pending.length, 1);
     probe(s, true, 86400000);
     assert.match(s.pending[1] ?? "", /1 x script-src\/inline.*\n1 x ignored/);
-    for (let i = 0; i < 9; i++) learn(s, "0000000" + i);
+    for (let i = 0; i < 9; i++) learn(s, `0000000${i}`);
     assert.equal(s.releases.length, 8);
     assert.ok(!s.releases.includes("0123abcd"));
 });
@@ -148,7 +149,7 @@ test("a forged report can't silence a real fault", () => {
 });
 
 test("a flood of one kind can't crowd out the other, and no alert is lost", () => {
-    const many = (kind: string) => Array.from({ length: 50 }, (_, i) => kind + "/" + i);
+    const many = (kind: string) => Array.from({ length: 50 }, (_, i) => `${kind}/${i}`);
     for (const { flood, real } of [
         { flood: many("img-src"), real: "script-src/inline" },
         { flood: many("script-src"), real: "startup" },
@@ -169,7 +170,7 @@ test("a flood of one kind can't crowd out the other, and no alert is lost", () =
         for (const kind of [...flood, ...flood, real]) record(day, fault(kind), 0);
         day.pending = [];
         probe(day, true, 86400000);
-        assert.ok(day.pending[0]?.includes("1 x " + real));
+        assert.ok(day.pending[0]?.includes(`1 x ${real}`));
         assert.match(day.pending[0] ?? "", /and 31 more categories$/);
     }
 });
@@ -195,9 +196,9 @@ test("policy reports and application faults have separate limits shared across r
     const a = post("text/plain", "storage", "app");
     const c = post("application/csp-report", "{}");
     assert.notEqual(limitKey(a), limitKey(c));
-    assert.equal(limitKey(a), limitKey(new Request(origin + "/_reports/app/ffffffff")));
+    assert.equal(limitKey(a), limitKey(new Request(`${origin}/_reports/app/ffffffff`)));
     a.headers.set("cf-connecting-ip", "192.0.2.1");
-    assert.notEqual(limitKey(a), limitKey(new Request(origin + "/_reports/app/ffffffff")));
+    assert.notEqual(limitKey(a), limitKey(new Request(`${origin}/_reports/app/ffffffff`)));
 });
 
 test("reports cannot refresh a missing or stale heartbeat or mask a confirmed outage", () => {
@@ -217,13 +218,14 @@ test("reports cannot refresh a missing or stale heartbeat or mask a confirmed ou
 
 test("the external check rejects redirects, stale probes and a fallback app page", async () => {
     await heartbeat((url, options) => {
-        assert.equal(url, origin + "/_reports/health");
+        assert.equal(url, `${origin}/_reports/health`);
         assert.equal(options.redirect, "manual");
         return Promise.resolve(new Response(null, { status: 204 }));
     });
-    for (const status of [200, 302, 503])
+    for (const status of [200, 302, 503]) {
         await assert.rejects(
             heartbeat(() => Promise.resolve(new Response(null, { status }))),
             /heartbeat/,
         );
+    }
 });

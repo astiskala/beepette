@@ -59,12 +59,14 @@ for (const l of Object.values(loglevel.getLoggers())) {
 function explain(e: unknown): Error {
     if (e instanceof sdk.MatrixError) {
         if (e.errcode === "M_FORBIDDEN") return new Error("That username or password isn't right.");
-        if (e.errcode === "M_LIMIT_EXCEEDED")
+        if (e.errcode === "M_LIMIT_EXCEEDED") {
             return new Error("Too many attempts. Wait a few minutes, then try again.");
+        }
         return new Error(`Beeper answered with an error (${e.errcode ?? e.httpStatus ?? "unknown"}). Try again.`);
     }
-    if (e instanceof sdk.ConnectionError)
+    if (e instanceof sdk.ConnectionError) {
         return new Error("Can't reach Beeper. Check your connection, then try again.");
+    }
     return e instanceof Error ? e : new Error("Something went wrong. Try again.");
 }
 
@@ -219,10 +221,11 @@ export class Connection {
                 this.recheck();
             } else if (this.unchecked) this.recheck();
             if (state === sdk.SyncState.Syncing) this.upToDate();
-            else if (state === sdk.SyncState.Prepared || state === sdk.SyncState.Catchup)
+            else if (state === sdk.SyncState.Prepared || state === sdk.SyncState.Catchup) {
                 this.source.setStatus({ kind: "connecting", text: "Catching up", syncing: true });
-            else if (state === sdk.SyncState.Reconnecting || state === sdk.SyncState.Error)
+            } else if (state === sdk.SyncState.Reconnecting || state === sdk.SyncState.Error) {
                 this.source.setStatus({ kind: "offline", text: "Offline. Trying again" });
+            }
         });
         this.client.on(CryptoEvent.KeysChanged, () => this.recheck());
         const token = await this.store.getSavedSyncToken();
@@ -284,20 +287,22 @@ export class Connection {
         const verified = this.guard.changes;
         if (!verified) {
             const status = await c.getCrossSigningStatus();
-            if (!status.publicKeysOnDevice || !status.privateKeysInSecretStorage)
+            if (!status.publicKeysOnDevice || !status.privateKeysInSecretStorage) {
                 throw new Error("This account has no identity that a recovery key can unlock. Nothing was changed.");
+            }
         }
         const [id, info] = (await this.client.secretStorage.getKey()) ?? [];
         if (!id || !info) throw new Error("This account has no recovery key.");
         let bytes: Uint8Array<ArrayBuffer>;
         try {
-            bytes = decodeRecoveryKey(text.replace(/-/g, " "));
+            bytes = decodeRecoveryKey(text.replaceAll("-", " "));
         } catch {
             throw new Error("That isn't a complete recovery key. Check for missing or mistyped characters.");
         }
         try {
-            if (!(await this.client.secretStorage.checkKey(bytes, info)))
+            if (!(await this.client.secretStorage.checkKey(bytes, info))) {
                 throw new Error("That recovery key doesn't match this account.");
+            }
             this.key = { id, bytes };
             this.guard.signature = !verified;
             if (!verified) await c.bootstrapCrossSigning({});
@@ -325,8 +330,9 @@ export class Connection {
             const signal = AbortSignal.any([closed, this.guard.ended.signal]);
             signal.throwIfAborted();
             // The library can hand back a request that another device started. The person agreed to none of those here.
-            if (crypto.getVerificationRequestsToDeviceInProgress(this.who.userId).some((req) => !req.initiatedByMe))
+            if (crypto.getVerificationRequestsToDeviceInProgress(this.who.userId).some((req) => !req.initiatedByMe)) {
                 throw new Error(PENDING);
+            }
             this.guard.emojiUser = this.who.userId;
             this.guard.signature = true;
             let req: VerificationRequest | undefined;

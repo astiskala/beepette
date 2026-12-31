@@ -47,7 +47,7 @@ for (const { typed, label, value, chip } of [
     { typed: "is:dm", label: "Chats", value: "Direct chats", chip: "Direct chats" },
     { typed: "network:signal", label: "Network", value: "Signal", chip: "Signal" },
     { typed: 'account:"whatsapp, work"', label: "Network", value: "WhatsApp, Work", chip: "WhatsApp, Work" },
-])
+]) {
     test(`${typed} finds messages by itself, typed or chosen`, async ({ page }) => {
         await words(page).fill(typed);
         await expect(active(page).getByRole("button")).toHaveText([chip, "Clear all"]);
@@ -64,6 +64,7 @@ for (const { typed, label, value, chip } of [
         await words(page).press("Enter");
         await expect(page.getByRole("log").locator("[data-found]")).toBeVisible();
     });
+}
 
 test("which kind a chat is finds nothing by itself inside that chat", async ({ page }) => {
     await page.keyboard.press("Escape");
@@ -141,8 +142,8 @@ test("what it doesn't know is searched for as text", async ({ page }) => {
     await expect(status(page)).toContainText("No message with those words");
 });
 
-for (const colorScheme of ["light", "dark"] as const)
-    for (const width of [1280, 390])
+for (const colorScheme of ["light", "dark"] as const) {
+    for (const width of [1280, 390]) {
         test(`the suggestions are readable, ${colorScheme}, ${width} px wide`, async ({ page }) => {
             await page.emulateMedia({ colorScheme });
             await page.setViewportSize({ width, height: 800 });
@@ -153,3 +154,5 @@ for (const colorScheme of ["light", "dark"] as const)
             expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
             expect(await dialog(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
         });
+    }
+}

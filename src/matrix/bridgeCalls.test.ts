@@ -35,6 +35,7 @@ it("offers nothing that a bridge doesn't declare, or that needs more than Beepet
         { participants: { allowed: false } },
         { participants: { allowed: true }, topic: { allowed: true, required: true } },
         { participants: { allowed: true }, name: { required: true } },
-    ])
+    ]) {
         expect(allowsFrom({ group_creation: { group } })).toEqual({ contacts: false });
+    }
 });

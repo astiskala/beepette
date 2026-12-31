@@ -16,7 +16,8 @@ export const canForward = (m: Message): boolean =>
 
 /** The words of a message as they would be typed. Names in it tell nobody in the other chat. */
 function wordsIn({ body }: Message): string {
-    const plain = body.kind === "text" ? body.text : "mime" in body ? (body.caption ?? "") : "";
+    const caption = "mime" in body ? (body.caption ?? "") : "";
+    const plain = body.kind === "text" ? body.text : caption;
     const rich = "rich" in body ? body.rich : undefined;
     return rich && useUi.getState().markers ? toMarkers(rich) : plain;
 }
@@ -44,11 +45,12 @@ export async function forward(source: Source, m: Message, to: Conversation): Pro
     open(source, to);
     if (useUi.getState().edits[to.id]) say("The forwarded message is waiting here until you finish your edit.");
     const words = wordsIn(m);
-    if (words)
+    if (words) {
         useUi.setState((s) => {
             const before = s.drafts[to.id]?.trimEnd();
             return { drafts: { ...s.drafts, [to.id]: before ? `${before}\n${words}` : words } };
         });
+    }
     requestAnimationFrame(() => focusComposer());
     if (!("mime" in m.body)) return;
     const media = m.body;

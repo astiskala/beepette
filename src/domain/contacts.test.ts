@@ -49,8 +49,9 @@ it("refuses what isn't a contact card", () => {
 
 it("knows a contact card by its name when nobody said what kind of file it is", () => {
     const file = { kind: "file", name: "Harbour Vans.vcf", bytes: 98 } as Media;
-    for (const mime of ["text/vcard", "text/x-vcard", "", "text/plain", "application/octet-stream"])
+    for (const mime of ["text/vcard", "text/x-vcard", "", "text/plain", "application/octet-stream"]) {
         expect(isContact({ ...file, mime })).toBe(true);
+    }
     expect(isContact({ ...file, mime: "application/octet-stream", name: "Vans.pdf" })).toBe(false);
     expect(isContact({ ...file, mime: "image/png" })).toBe(false);
 });

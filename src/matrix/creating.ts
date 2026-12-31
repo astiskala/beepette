@@ -66,8 +66,9 @@ async function loginOf(client: MatrixClient, { login, prefix }: Home): Promise<s
 function wordsFor(e: unknown): Error {
     if (e instanceof Unseen || e instanceof Blocked) return e;
     if (e instanceof MatrixError) {
-        if (e.errcode === "M_LIMIT_EXCEEDED")
+        if (e.errcode === "M_LIMIT_EXCEEDED") {
             return new Error("The network wants you to wait a little. Try again later.");
+        }
         if (e.errcode === "FI.MAU.GMESSAGES.RCS_REQUIRES_NAME") return new Error("Give the group a name.");
         if (e.errcode === "M_NOT_FOUND") return new Error("The network couldn't find them.");
         if (isRefusal(e)) return new Error("The network didn't allow it.");
@@ -160,7 +161,9 @@ class BridgeStarter implements Starter {
                 c.participants
                     .filter((p) => p.role === "person" && hasName(p))
                     .map(({ id, name, picture }) => ({
-                        ...{ id, name, ...(picture ? { picture } : {}) },
+                        id,
+                        name,
+                        ...(picture ? { picture } : {}),
                         ...(c.group ? { detail: `In ${c.name}` } : {}),
                     })),
             );

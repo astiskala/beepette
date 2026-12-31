@@ -34,14 +34,27 @@ export function withMember(snap: Snapshot, id: string, personId: string, inside:
 /** A new chat with one member of a group. */
 export const direct = (id: string, { route, capabilities }: Chat, person: Chat["participants"][number]): Chat => ({
     ...started(id, person.name, route, [person.name]),
-    ...{ capabilities, ...(person.picture ? { picture: person.picture } : {}) },
+    capabilities,
+    ...(person.picture ? { picture: person.picture } : {}),
 });
 
 /** A new chat without messages. */
 export const started = (id: string, name: string, route: Chat["route"], names: string[], group = false): Chat => ({
-    ...{ id, name, route, capabilities: FULL, group, participants: people(...names), preview: "" },
-    ...{ archived: false, lowPriority: false, muted: false, unread: 0, markedUnread: false, mentions: 0 },
-    ...{ lastActivity: Date.now(), lastMessage: "none" },
+    id,
+    name,
+    route,
+    capabilities: FULL,
+    group,
+    participants: people(...names),
+    preview: "",
+    archived: false,
+    lowPriority: false,
+    muted: false,
+    unread: 0,
+    markedUnread: false,
+    mentions: 0,
+    lastActivity: Date.now(),
+    lastMessage: "none",
 });
 
 /** A new poll that nobody has voted in yet. */

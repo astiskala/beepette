@@ -50,14 +50,16 @@ describe("what the person set in Beeper", () => {
     });
     it("reads until when a chat is snoozed", () => {
         expect(snoozedIn({ snoozed_until_ms: 1_800_000_000_000 })).toBe(1_800_000_000_000);
-        for (const none of [{}, { snoozed_until_ms: null }, { snoozed_until_ms: 0 }, { snoozed_until_ms: 1e300 }])
+        for (const none of [{}, { snoozed_until_ms: null }, { snoozed_until_ms: 0 }, { snoozed_until_ms: 1e300 }]) {
             expect(snoozedIn(none)).toBeUndefined();
+        }
     });
     it("knows a label from other spaces, and takes a colour only if it is a small number", () => {
         const create = { type: "m.space", "com.beeper.label": true };
         expect(labelIn(create, { color_index: 8 })).toEqual({ colour: 8 });
-        for (const color of [{}, { color_index: "red" }, { color_index: 99 }, { color_index: 1.5 }])
+        for (const color of [{}, { color_index: "red" }, { color_index: 99 }, { color_index: 1.5 }]) {
             expect(labelIn(create, color)).toEqual({});
+        }
         expect(labelIn({ type: "m.space" }, {})).toBeUndefined();
         expect(labelIn({ type: "m.space", "com.beeper.label": "yes" }, {})).toBeUndefined();
     });
@@ -73,8 +75,9 @@ describe("networks", () => {
     it("treats Google Messages' SMS and RCS chats as one network, so moving between them is no conflict", () => {
         const sms = bridge("gmessages-sms", "Google Messages (SMS)", 1);
         const rcs = bridge("gmessages-rcs", "Google Messages (RCS)", 2);
-        for (const events of [[sms], [rcs], [sms, rcs]])
+        for (const events of [[sms], [rcs], [sms, rcs]]) {
             expect(routeOf(bridgeRecords(events))).toEqual({ state: "clear", accountId: "gmessages" });
+        }
         expect(routeOf(bridgeRecords([bridge("other-sms", "Other", 1)]))).toMatchObject({ accountId: "other-sms" });
     });
     it("reports different networks as a conflict, and no network as unknown", () => {
@@ -242,7 +245,11 @@ describe("network features", () => {
         });
         expect(capabilitiesFrom({ reply: "2", max_text_length: 0 }).reply).toBe(false);
         expect([2, 1, 0, -1, "2"].map((thread) => capabilitiesFrom({ thread }).thread)).toEqual([
-            ...[true, true, undefined, undefined, undefined],
+            true,
+            true,
+            undefined,
+            undefined,
+            undefined,
         ]);
     });
     it("knows whether polls can be made, and what they may hold", () => {

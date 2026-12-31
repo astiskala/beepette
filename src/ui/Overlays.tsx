@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listsMessages, searchConversations } from "../domain/inbox.ts";
+import { arrowStep } from "./arrows.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
@@ -93,7 +94,11 @@ function Palette() {
             id: c.id,
             label: c.name,
             icon: <ConversationFace c={c} size={26} />,
-            hint: [c.archived ? "Archived" : c.aside === "request" ? "Message request" : "", placesOf(c, dir).short]
+            hint: [
+                c.archived && "Archived",
+                !c.archived && c.aside === "request" && "Message request",
+                placesOf(c, dir).short,
+            ]
                 .filter(Boolean)
                 .join(", "),
             run: () => open(source, c),
@@ -204,7 +209,7 @@ function Palette() {
                     }}
                     onKeyDown={(e) => {
                         if (e.nativeEvent.isComposing) return;
-                        const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+                        const step = arrowStep(e.key);
                         if (step && items.length) {
                             e.preventDefault();
                             setIndex((active + step + items.length) % items.length);

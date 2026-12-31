@@ -14,8 +14,9 @@ it("allows reading, signing in and this browser's own keys", () => {
         ["POST", "/keys/upload"],
         ["POST", "/keys/query"],
         ["PUT", "/sendToDevice/m.room_key_request/1"],
-    ] as const)
+    ] as const) {
         expect([p, ok(m, p)]).toEqual([p, true]);
+    }
 });
 it("refuses everything that would change the account until changes are on", () => {
     for (const [m, p] of [
@@ -32,8 +33,9 @@ it("refuses everything that would change the account until changes are on", () =
         ["POST", "/logout/all"],
         ["DELETE", "/devices/x"],
         ["PUT", "/sendToDevice/m.room_key/1"],
-    ] as const)
+    ] as const) {
         expect([p, ok(m, p)]).toEqual([p, false]);
+    }
 });
 it("with changes on, allows only the listed ones", () => {
     const on = { ...newGuard(), changes: true };
@@ -61,8 +63,9 @@ it("with changes on, allows only the listed ones", () => {
         ["PUT", "/rooms/!a/state/m.room.name/", false],
         ["POST", "/rooms/!a/leave", false],
         ["POST", "/keys/device_signing/upload", false],
-    ] as const)
+    ] as const) {
         expect([m, p, ok(m, p, on)]).toEqual([m, p, allowed]);
+    }
 });
 it("lets a message leave only for the chat it was written for, and notes that it left", async () => {
     const state = { ...newGuard(), changes: true };
@@ -120,7 +123,7 @@ it.each(["request", "start", "accept", "key", "mac", "done", "cancel"])(
         expect(
             decide("PUT", path, active, JSON.stringify({ messages: { ...own, "@other:example.test": {} } })).allow,
         ).toBe(false);
-        expect(decide("PUT", path.replace(step + "/1", "ready/1"), active, body).allow).toBe(false);
+        expect(decide("PUT", path.replace(`${step}/1`, "ready/1"), active, body).allow).toBe(false);
     },
 );
 it("reports which emoji verification the server has this browser's word for, and only once it does", async () => {
@@ -247,8 +250,9 @@ it("changes a merged chat only in the way the person asked for, once changes are
         ["POST", "/rooms/!a%3Ax/leave"],
         ["POST", "/rooms/!a%3Ax/forget"],
         ["POST", "/rooms/!m%3Ax/invite"],
-    ] as const)
+    ] as const) {
         expect([p, ok(m, p, on)]).toEqual([p, false]);
+    }
 });
 
 it("changes a chat's timer only while the person asks for it, and only that", () => {
@@ -354,10 +358,12 @@ const asking = (method: string, path: string, state = off, body?: string, query 
     decide(method, path, state, body, query).allow;
 
 it("reads only what new chats need from a bridge", () => {
-    for (const path of ["capabilities", "logins", "contacts", "resolve_identifier/%2B15550100"])
+    for (const path of ["capabilities", "logins", "contacts", "resolve_identifier/%2B15550100"]) {
         expect([path, asking("GET", `${BRIDGE}/${path}`)]).toEqual([path, true]);
-    for (const path of ["login/flows", "whoami", "contacts/x", "resolve_identifier/", "logout/one", ""])
+    }
+    for (const path of ["login/flows", "whoami", "contacts/x", "resolve_identifier/", "logout/one", ""]) {
         expect([path, asking("GET", `${BRIDGE}/${path}`)]).toEqual([path, false]);
+    }
     expect(asking("GET", "/_matrix/client/unstable/com.beeper.bridge/whatsapp/other")).toBe(false);
 });
 it("lets a bridge be asked once, for exactly what was announced", () => {

@@ -162,9 +162,11 @@ const TRAPS = [
     ["useEffect(() => { setTimeout(tick, 1); }, []);", "leaks/no-leaked-timeout"],
     ["useEffect(() => { setInterval(tick, 1); }, []);", "leaks/no-leaked-interval"],
     ['useEffect(() => { window.addEventListener("focus", tick); }, []);', "leaks/no-leaked-event-listener"],
+    ["const size = big ? 3 : small ? 1 : 2;", "no-nested-ternary"],
+    ["list.forEach((x) => show(x));", "unicorn/no-for-each"],
 ] as const;
 
-test("the lint rules stop habits that go wrong later", async () => {
+test("the lint rules stop habits that go wrong later or are hard to read", async () => {
     const lint = new ESLint({ ruleFilter: ({ ruleId }) => TRAPS.some(([, rule]) => rule === ruleId) });
     /** The rules that this code breaks in a component. */
     const broken = async (code: string) =>

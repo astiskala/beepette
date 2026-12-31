@@ -67,8 +67,9 @@ export function useDraftsFollow(all: Conversation[]): void {
                 s.attached !== before.attached ||
                 s.replies !== before.replies ||
                 s.edits !== before.edits
-            )
+            ) {
                 followChats(all);
+            }
         });
     }, [all]);
 }

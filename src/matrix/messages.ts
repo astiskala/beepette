@@ -75,8 +75,9 @@ export function isMessage(e: MatrixEvent): boolean {
 
 /** Whether an unlocked event isn't a message after all. It can turn out to be a reaction or some other signal. */
 function hiddenInside(e: MatrixEvent): boolean {
-    if (!e.isEncrypted() || e.isRedacted() || e.isDecryptionFailure() || e.getType() === "m.room.encrypted")
+    if (!e.isEncrypted() || e.isRedacted() || e.isDecryptionFailure() || e.getType() === "m.room.encrypted") {
         return false;
+    }
     return !/^(?:m\.room\.message|m\.sticker|.*poll\.start)$/.test(e.getType());
 }
 
@@ -110,10 +111,12 @@ function bodyOf(type: string, content: Json): Body {
     // Some bridges send a poll as an ordinary message that tells people to vote elsewhere.
     const poll = pollIn(content);
     if (poll) return poll;
-    if (type !== "m.room.message")
+    if (type !== "m.room.message") {
         return { kind: "unsupported", what: type.includes("poll") ? "a poll" : "a new kind of message" };
-    if (content["com.beeper.view_limited"])
+    }
+    if (content["com.beeper.view_limited"]) {
         return { kind: "unsupported", what: "a file that can only be viewed a set number of times" };
+    }
     const call = callIn(content);
     if (call) return { kind: "call", ...call };
     switch (content.msgtype) {
@@ -206,11 +209,12 @@ function eventBody(e: MatrixEvent): Body {
     if (e.isRedacted()) return { kind: "deleted" };
     const end = disappears(e)?.at;
     if (end !== undefined && end <= Date.now()) return { kind: "deleted", expired: true };
-    if (e.isDecryptionFailure())
+    if (e.isDecryptionFailure()) {
         return {
             kind: "locked",
             reason: whyLocked(e),
         };
+    }
     if (e.getType() === "m.room.encrypted") return { kind: "locked", reason: "Unlocking this message." };
     return bodyOf(e.getType(), contentOf(e));
 }
@@ -343,11 +347,8 @@ export function headline(
     spare: MatrixEvent | undefined,
     empty: boolean,
 ): Pick<Chat, "lastActivity" | "lastMessage" | "preview"> {
-    const last: Pick<Chat, "lastMessage"> = latest
-        ? { lastMessage: { at: latest.at, mine: latest.mine } }
-        : empty
-          ? { lastMessage: "none" }
-          : {};
+    const none: Pick<Chat, "lastMessage"> = empty ? { lastMessage: "none" } : {};
+    const last = latest ? { lastMessage: { at: latest.at, mine: latest.mine } } : none;
     const reaction = newestReaction(room, me, spare);
     return reaction && reaction.at > (latest?.at ?? 0)
         ? { ...last, lastActivity: reaction.at, preview: reaction.text }

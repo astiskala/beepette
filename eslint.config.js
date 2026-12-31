@@ -8,6 +8,7 @@ import hooks from "eslint-plugin-react-hooks";
 import leaks from "eslint-plugin-react-web-api";
 import refresh from "eslint-plugin-react-refresh";
 import regexp from "eslint-plugin-regexp";
+import unicorn from "eslint-plugin-unicorn";
 import { defineConfig } from "eslint/config";
 import ts from "typescript-eslint";
 
@@ -17,7 +18,9 @@ const NOT_HERE = [
         name,
         message: "Go through src/matrix/guard.ts.",
     })),
-    ...["alert", "confirm", "prompt"],
+    "alert",
+    "confirm",
+    "prompt",
     // The page has these too, so a forgotten or renamed variable would still compile.
     ...["close", "event", "find", "length", "name", "open", "parent", "print", "status", "stop", "top"].map((name) => ({
         name,
@@ -60,8 +63,15 @@ const RESERVED = [
     },
     {
         files: [
-            ...["bridgeCalls", "chatSettings", "media", "merges", "merging", "pins"],
-            ...["starting", "typing", "writer"],
+            "bridgeCalls",
+            "chatSettings",
+            "media",
+            "merges",
+            "merging",
+            "pins",
+            "starting",
+            "typing",
+            "writer",
         ].map((name) => `src/matrix/${name}.ts`),
         selector:
             "CallExpression[callee.property.name=/^(send(Event|StateEvent|Message|TextMessage|Typing|Receipt|ReadReceipt|ToDevice)|setRoomReadMarkers|redactEvent|resendEvent|createRoom|joinRoom|invite|kick|ban|unban|leave|setRoomTag|deleteRoomTag|setRoomName|setRoomTopic|addPushRule|deletePushRule|setPushRule\\w*|setRoomAccountData|setAccountData\\w*|uploadContent|setDisplayName|setAvatarUrl|authedRequest)$/]",
@@ -121,6 +131,42 @@ export default defineConfig(
             "no-useless-return": "error",
             "object-shorthand": ["error", "properties"],
             "prefer-object-has-own": "error",
+        },
+    },
+    {
+        // Usual ways to write what could be written in several. Prettier decides on everything about layout.
+        plugins: { unicorn },
+        rules: {
+            "arrow-body-style": "error",
+            curly: ["error", "multi-line"],
+            "logical-assignment-operators": "error",
+            "no-else-return": "error",
+            "no-implicit-coercion": ["error", { boolean: false }],
+            "no-lonely-if": "error",
+            "no-multi-assign": "error",
+            "no-nested-ternary": "error",
+            "no-return-assign": "error",
+            "no-undef-init": "error",
+            "no-unneeded-ternary": "error",
+            "no-useless-computed-key": "error",
+            "no-useless-concat": "error",
+            "one-var": ["error", "never"],
+            "operator-assignment": "error",
+            "prefer-exponentiation-operator": "error",
+            "prefer-object-spread": "error",
+            "prefer-template": "error",
+            radix: "error",
+            yoda: "error",
+            "unicorn/error-message": "error",
+            "unicorn/no-for-each": "error",
+            "unicorn/no-useless-spread": "error",
+            "unicorn/prefer-array-flat-map": "error",
+            "unicorn/prefer-at": "error",
+            "unicorn/prefer-date-now": "error",
+            "unicorn/prefer-includes": "error",
+            "unicorn/prefer-number-properties": "error",
+            "unicorn/prefer-string-replace-all": "error",
+            "unicorn/throw-new-error": "error",
         },
     },
     {

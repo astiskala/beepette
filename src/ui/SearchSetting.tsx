@@ -52,8 +52,9 @@ function useKeptFocus(state: string) {
     const held = useRef(false);
     useEffect(() => {
         const box = ref.current;
-        if (held.current && box && !box.contains(document.activeElement))
+        if (held.current && box && !box.contains(document.activeElement)) {
             box.querySelector<HTMLElement>("[data-next]")?.focus({ preventScroll: true });
+        }
     }, [state]);
     return {
         ref,
@@ -111,6 +112,12 @@ const SureToClear = ({ busy, onClear, onCancel }: { busy: boolean; onClear: () =
     </div>
 );
 
+/** What the index is doing, which decides the buttons that are here. */
+function stateOf(now: Coverage | undefined): string {
+    if (now?.progress) return "reading";
+    return now?.cleared ? "cleared" : "full";
+}
+
 /**
  * Shows what search covers in this browser, and rebuilds or clears its index. What state the index is in stands above it,
  * in the line about search.
@@ -127,7 +134,7 @@ export function SearchSetting() {
         await ask();
         setAsking(false);
     };
-    const focus = useKeptFocus(asking ? "asking" : now?.progress ? "reading" : now?.cleared ? "cleared" : "full");
+    const focus = useKeptFocus(asking ? "asking" : stateOf(now));
     const problem = task.error || (now ? "" : error);
     return (
         <div role="group" aria-label="Search index" {...focus}>

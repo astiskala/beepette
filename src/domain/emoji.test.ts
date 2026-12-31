@@ -13,8 +13,8 @@ it("gives everyone in an emoji the same tone", () => {
     expect(toned("🧑‍🤝‍🧑", "🏽", skinsOf("🧑‍🤝‍🧑"))).toBe("🧑🏽‍🤝‍🧑🏽");
 });
 it("finds every tone of every emoji that has them", () => {
-    for (const { unicode, skins } of data.filter((e) => e.skins))
-        for (const tone of TONES)
+    for (const { unicode, skins } of data.filter((e) => e.skins)) {
+        for (const tone of TONES) {
             expect(
                 skins?.map((s) => s.unicode),
                 unicode,
@@ -25,4 +25,6 @@ it("finds every tone of every emoji that has them", () => {
                     skins?.map((s) => s.unicode),
                 ),
             );
+        }
+    }
 });

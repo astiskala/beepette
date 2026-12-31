@@ -77,17 +77,19 @@ const messages = (n: number) => `${n} ${n === 1 ? "message" : "messages"}`;
 function connectionOf({ kind, syncing, stuck, ended, online }: Known["connection"]): Omit<Check, "area"> {
     if (ended) return { condition: "attention", says: "This session has ended" };
     if (kind === "live") return { condition: "healthy", says: "Up to date" };
-    if (kind === "connecting")
+    if (kind === "connecting") {
         return syncing
             ? { condition: "syncing", says: "Getting messages" }
             : { condition: "connecting", says: "Connecting" };
-    if (stuck)
+    }
+    if (stuck) {
         return {
             condition: "attention",
             says: "Not connected",
             note: "Beepette doesn't try again by itself this time.",
             remedy: "reload",
         };
+    }
     return {
         condition: "disconnected",
         says: online ? "Beeper can't be reached" : "This device is offline",
@@ -98,13 +100,14 @@ function connectionOf({ kind, syncing, stuck, ended, online }: Known["connection
 /** Whether this browser may read and write encrypted messages. */
 function encryptionOf({ verified, backupLocked }: Known): Omit<Check, "area"> {
     if (verified === undefined) return { condition: "unknown", says: "Not known yet" };
-    if (verified && backupLocked)
+    if (verified && backupLocked) {
         return {
             condition: "attention",
             says: "This browser is verified, but older messages are locked",
             note: "It doesn't have the key to their backup.",
             remedy: "unlock",
         };
+    }
     if (verified) return { condition: "healthy", says: "This browser is verified" };
     return {
         condition: "attention",
@@ -116,18 +119,20 @@ function encryptionOf({ verified, backupLocked }: Known): Omit<Check, "area"> {
 
 /** Whether this browser keeps what it is given. */
 function storageOf({ storage: { failing, used }, connection }: Known): Omit<Check, "area"> {
-    if (failing)
+    if (failing) {
         return {
             condition: "attention",
             says: "This browser can't save",
             note: "Its storage may be full. Keep this page open until messages you sent are gone from the outbox.",
         };
-    if (used !== undefined && used >= FULL)
+    }
+    if (used !== undefined && used >= FULL) {
         return {
             condition: "degraded",
             says: "Almost full",
             note: "Saving may fail soon. Free some space on this device.",
         };
+    }
     if (connection.kind !== "live") return { condition: "unknown", says: "Not known until connected" };
     return { condition: "healthy", says: "Saving works" };
 }
@@ -142,18 +147,20 @@ function searchOf(index: Known["index"]): Omit<Check, "area"> {
             says: `Reading messages: ${done} of ${total} ${total === 1 ? "chat" : "chats"}`,
         };
     }
-    if (index.unfinished)
+    if (index.unfinished) {
         return {
             condition: "degraded",
             says: "A rebuild was interrupted",
             note: "Until it is done, search and Activity may miss messages.",
         };
-    if (index.cleared)
+    }
+    if (index.cleared) {
         return {
             condition: "degraded",
             says: "The index was cleared",
             note: "Search and Activity stay empty until you rebuild it.",
         };
+    }
     return { condition: "healthy", says: "Ready" };
 }
 

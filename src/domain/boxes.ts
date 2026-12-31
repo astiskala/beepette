@@ -195,9 +195,11 @@ function cleanTrack(work: Work, track: Box, media: Box[]): void {
         for (const { from, length } of data ?? []) copy.fill(0, from, from + length);
         if (data) free(work, track);
         else work.unsure = true;
-    } else
-        for (const b of boxes(file, track.from, track.to, () => (work.unsure = true)))
+    } else {
+        for (const b of boxes(file, track.from, track.to, () => (work.unsure = true))) {
             if (describes(file, b)) free(work, b);
+        }
+    }
 }
 
 /** Clears everything in a movie box that can tell where the video was made. */

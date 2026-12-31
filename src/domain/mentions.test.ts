@@ -47,8 +47,9 @@ describe("finding who to mention", () => {
             ["Hi @ sa", 7],
             ["Hi @sa\nx", 8],
             ["Hi", 2],
-        ] as const)
+        ] as const) {
             expect(queryAt(text, at)).toBeUndefined();
+        }
     });
     it("matches any word of a name, without accents, and never a bot", () => {
         const names = (q: string) => suggest(all, q, 5).map((p) => p.name);

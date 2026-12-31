@@ -130,8 +130,9 @@ function goTo(at: number, place: Place, c: Conversation | undefined): void {
         // A chat opens at its end by itself.
         const spot = place.spot?.end && selected !== c.id ? undefined : (place.spot ?? place.target);
         show(c, spot && { ...spot });
-        if (place.thread && c.chats.some((x) => x.id === place.thread?.chatId))
+        if (place.thread && c.chats.some((x) => x.id === place.thread?.chatId)) {
             useUi.setState({ thread: { ...place.thread } });
+        }
         if (place.results) useUi.setState({ results: { ...place.results, convo: c.id } });
     } finally {
         going = false;
@@ -140,8 +141,14 @@ function goTo(at: number, place: Place, c: Conversation | undefined): void {
 
 /** What lies on top of the page, which going to another place leaves behind. */
 const NOTHING_ON_TOP = {
-    ...{ dialog: undefined, viewing: undefined, reacting: undefined, removing: undefined },
-    ...{ asking: undefined, about: undefined, forwarding: undefined, merging: undefined },
+    dialog: undefined,
+    viewing: undefined,
+    reacting: undefined,
+    removing: undefined,
+    asking: undefined,
+    about: undefined,
+    forwarding: undefined,
+    merging: undefined,
 };
 
 /** Follows the browser to one of its entries. Passes over chats that are gone, and entries from before a reload. */
@@ -156,7 +163,8 @@ export function follow(state: unknown, inbox: Inbox): void {
     const place = places[to];
     if (!place) {
         // From before the page was loaded, so nobody knows what they were. One step passes them all.
-        const end = n > first ? now : n < from ? 0 : first;
+        const before = n < from ? 0 : first;
+        const end = n > first ? now : before;
         if (end !== n) history.go(end - n);
         return;
     }

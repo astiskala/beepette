@@ -83,8 +83,9 @@ export async function pull(of: Locator, by: Partial<Point>, meanwhile?: () => Pr
     const from = await middle(of);
     await finger.down(from);
     const steps = 6;
-    for (let i = 1; i <= steps; i++)
+    for (let i = 1; i <= steps; i++) {
         await finger.move({ x: from.x + ((by.x ?? 0) * i) / steps, y: from.y + ((by.y ?? 0) * i) / steps });
+    }
     await meanwhile?.();
     // Letting go in full speed is a throw. Chrome then takes the next tap for a wish to stop the page moving.
     await of.page().waitForTimeout(100);

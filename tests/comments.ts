@@ -33,12 +33,14 @@ function take(name: string, text: string): Source {
     const markup: ts.Node[] = [];
     const visit = (node: ts.Node): void => {
         if (ts.isJsxText(node)) markup.push(node);
-        else if (node.getChildCount(tree) === 0)
+        else if (node.getChildCount(tree) === 0) {
             for (const at of [
                 ...(ts.getLeadingCommentRanges(text, node.pos) ?? []),
                 ...(ts.getTrailingCommentRanges(text, node.end) ?? []),
-            ])
+            ]) {
                 found.set(at.pos, at.end);
+            }
+        }
         for (const child of node.getChildren(tree)) if (!ts.isJSDoc(child)) visit(child);
     };
     visit(tree);
@@ -49,13 +51,13 @@ function take(name: string, text: string): Source {
     let code = "";
     let from = 0;
     for (const [start, end] of ranges) {
-        code += text.slice(from, start) + " ";
+        code += `${text.slice(from, start)} `;
         from = end;
     }
     return {
         tree,
         // A name or a sentence can go on in the next line.
-        comments: ranges.map(([start, end]) => text.slice(start, end).replace(/\s*\n\s*(?:\*(?!\/) ?)?/g, " ")),
+        comments: ranges.map(([start, end]) => text.slice(start, end).replaceAll(/\s*\n\s*(?:\*(?!\/) ?)?/g, " ")),
         words: new Set(wordsIn(code + text.slice(from))),
     };
 }
@@ -64,8 +66,9 @@ function take(name: string, text: string): Source {
 function exportsOf({ statements }: ts.SourceFile): number {
     const count = (s: ts.Statement): number => {
         if (ts.isExportAssignment(s)) return 1;
-        if (ts.isExportDeclaration(s))
+        if (ts.isExportDeclaration(s)) {
             return s.exportClause && ts.isNamedExports(s.exportClause) ? s.exportClause.elements.length : 1;
+        }
         const isExported =
             ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
         if (!isExported) return 0;
@@ -98,7 +101,8 @@ const missingFiles = ({ comments }: Source): string[] =>
     comments
         .flatMap(
             (c) =>
-                c.replace(/https?:\/\/\S+/g, "").match(/[\w./-]*\w\.(?:tsx?|m?js|css|md|json|ya?ml|toml|sh)\b/g) ?? [],
+                c.replaceAll(/https?:\/\/\S+/g, "").match(/[\w./-]*\w\.(?:tsx?|m?js|css|md|json|ya?ml|toml|sh)\b/g) ??
+                [],
         )
         .filter((path) => !(path.includes("/") ? files.includes(path) : names.has(path)));
 

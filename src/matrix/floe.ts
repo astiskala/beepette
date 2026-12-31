@@ -57,8 +57,9 @@ export async function unlockFloe(key: Bytes, header: Bytes, body: Bytes, aad = n
     const iv = header.slice(PARAMS.length, PARAMS.length + IV);
     const derive = (from: Bytes, purpose: Uint8Array, length: number) =>
         expand(from, join(PARAMS, iv, purpose, aad), length);
-    if (key.length !== 32 || header.length !== PARAMS.length + IV + TAG || !same(header.slice(0, 10), PARAMS))
+    if (key.length !== 32 || header.length !== PARAMS.length + IV + TAG || !same(header.slice(0, 10), PARAMS)) {
         throw new Error("Unfamiliar FLOE header");
+    }
     if (!same(await derive(key, ascii("HEADER_TAG:"), TAG), header.slice(-TAG))) throw new Error("Wrong FLOE key");
     const count = Math.ceil(body.length / SEGMENT);
     if (count < 1 || count > MOST) throw new Error("Wrong FLOE length");
@@ -81,7 +82,8 @@ export async function unlockFloe(key: Bytes, header: Bytes, body: Bytes, aad = n
             n * (SEGMENT - OVERHEAD),
         );
     };
-    for (let from = 0; from < count; from += BATCH)
+    for (let from = 0; from < count; from += BATCH) {
         await Promise.all(Array.from({ length: Math.min(BATCH, count - from) }, (_, i) => open(from + i)));
+    }
     return plain;
 }

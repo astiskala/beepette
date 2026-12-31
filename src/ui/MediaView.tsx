@@ -99,7 +99,7 @@ export function Picture({ m, media }: { m: Message; media: Media }) {
     const heavy = wait || big || paused;
     const [broken, setBroken] = useState(false);
     const open = () => useUi.setState({ viewing: m });
-    if (error)
+    if (error) {
         return (
             <div>
                 <Failed text={error} retry={retry} />
@@ -110,6 +110,7 @@ export function Picture({ m, media }: { m: Message; media: Media }) {
                 )}
             </div>
         );
+    }
     if (broken) return <FileCard m={m} media={media} />;
     return (
         <button
@@ -273,6 +274,7 @@ export function Player({
     const [length, setLength] = useState(media.seconds ?? 0);
     const [broken, setBroken] = useState(false);
     const what = media.kind === "voice" ? "voice message" : media.name;
+    const time = loading ? "Loading" : minutes(at || length);
     const play = () => {
         onStart();
         setWanted(true);
@@ -314,11 +316,7 @@ export function Player({
                     />
                 </span>
                 <span className="block text-xs text-soft">
-                    {broken
-                        ? "This browser can't play it. Save it instead."
-                        : loading
-                          ? "Loading"
-                          : minutes(at || length)}
+                    {broken ? "This browser can't play it. Save it instead." : time}
                 </span>
             </span>
             {url && (

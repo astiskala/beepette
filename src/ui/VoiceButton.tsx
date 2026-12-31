@@ -35,13 +35,14 @@ export function VoiceButton({
     const left = useRef<AbortController | undefined>(undefined);
 
     // Leaving the chat must never leave the microphone on.
-    useEffect(() => {
-        return () => {
+    useEffect(
+        () => () => {
             left.current?.abort();
             now.current?.cancel();
             onRecording(false);
-        };
-    }, [onRecording]);
+        },
+        [onRecording],
+    );
     useEffect(() => {
         if (since === undefined) return;
         const timer = setInterval(() => setSeconds((Date.now() - since) / 1000), 250);
@@ -54,7 +55,8 @@ export function VoiceButton({
         setSeconds(0);
     };
     const start = async () => {
-        const { signal } = (left.current = new AbortController());
+        left.current = new AbortController();
+        const { signal } = left.current;
         setWaiting(true);
         onRecording(true);
         try {
@@ -95,13 +97,14 @@ export function VoiceButton({
         if (since !== undefined && seconds >= longest) void stopAt.current();
     }, [since, seconds, longest]);
 
-    if (preparing)
+    if (preparing) {
         return (
             <span role="status" className="text-sm text-soft">
                 Preparing voice message…
             </span>
         );
-    if (waiting)
+    }
+    if (waiting) {
         return (
             <span className="flex items-center gap-1 text-sm text-soft">
                 <span role="status">Waiting for microphone…</span>
@@ -120,9 +123,10 @@ export function VoiceButton({
                 </button>
             </span>
         );
+    }
     // Shown only where it would arrive as a voice message, not as a file.
     if (since === undefined && (!canRecord() || !fit.ok || fit.kind !== "voice")) return null;
-    if (since === undefined)
+    if (since === undefined) {
         return (
             <button
                 type="button"
@@ -134,6 +138,7 @@ export function VoiceButton({
                 <Mic size={17} />
             </button>
         );
+    }
     return (
         <span className="flex items-center gap-1 text-sm">
             <span role="status" className={seconds > longest - 5 ? "font-medium text-danger" : "text-soft"}>

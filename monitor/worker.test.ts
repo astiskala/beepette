@@ -102,7 +102,7 @@ test("reports are still accepted while the site can't be reached", async () => {
 });
 
 test("anything but a valid report is refused before it is counted", async () => {
-    assert.equal((await send("/_reports/app/" + BUILD)).status, 405);
+    assert.equal((await send(`/_reports/app/${BUILD}`)).status, 405);
     assert.equal((await report("a private message")).status, 400);
     assert.equal((await send(`/_reports/csp/${BUILD}`, { method: "POST", body: "{" })).status, 400);
     allowed = false;
@@ -130,7 +130,7 @@ for (const [name, breakIt] of Object.entries({
     "serves another page": () => (site = () => new Response("<title>Parked</title>", { headers })),
     "serves the page in place of its script": () =>
         (script = () => new Response(null, { headers: { "Content-Type": "text/html" } })),
-}))
+})) {
     test(`a site that ${name} is reported after the second check, and so is its recovery`, async () => {
         await visit();
         const [works, serves] = [site, script];
@@ -149,3 +149,4 @@ for (const [name, breakIt] of Object.entries({
             /^Beepette site check: Site check failed.*\nBeepette site check: Site recovered/,
         );
     });
+}

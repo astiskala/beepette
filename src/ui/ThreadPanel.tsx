@@ -27,7 +27,7 @@ interface Props {
 /** A thread: beside the chat, or on top of it where there is no room. */
 export function ThreadPanel(props: Props) {
     const { beside, thread } = useLayout();
-    if (beside)
+    if (beside) {
         return (
             <aside
                 aria-label="Thread"
@@ -37,6 +37,7 @@ export function ThreadPanel(props: Props) {
                 <Content {...props} />
             </aside>
         );
+    }
     return (
         <Modal
             label="Thread"
@@ -53,6 +54,7 @@ export function ThreadPanel(props: Props) {
 /** Says that a part of the thread is missing, and loads more of the chat if there is more. */
 function Missing({ chatId, page }: { chatId: string; page: MessagePage }) {
     const source = useSource();
+    const offer = page.failed ? "Couldn't load older messages. Try again" : "Show older messages";
     return (
         <div role="status" className="mt-3 rounded-lg border border-line px-3 py-2 text-sm text-soft">
             <p>
@@ -67,11 +69,7 @@ function Missing({ chatId, page }: { chatId: string; page: MessagePage }) {
                     className="side-btn mt-2"
                     onClick={() => void source.loadOlder(chatId)}
                 >
-                    {page.loading
-                        ? "Loading older messages"
-                        : page.failed
-                          ? "Couldn't load older messages. Try again"
-                          : "Show older messages"}
+                    {page.loading ? "Loading older messages" : offer}
                 </button>
             )}
         </div>

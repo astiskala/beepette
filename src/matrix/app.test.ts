@@ -156,7 +156,7 @@ describe("opening the app", () => {
         const session = await opened();
         expect(session.stage().kind).toBe("other tab");
         const seen = kinds(session);
-        waiting.forEach((go) => go());
+        for (const go of waiting) go();
         await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
         expect(["signed out", "open"]).toContain(session.stage().kind);
     });
@@ -450,8 +450,9 @@ describe("the server an account belongs to", () => {
         const vault = await Vault.open();
         const before = { userId: who.userId, deviceId: who.deviceId, accessToken: who.accessToken };
         await vault.put({ session: before });
-        for (const other of ["beeper.com.evil.example", "staging.beeper.com", "matrix.beeper.com:8448", "beeper.com"])
+        for (const other of ["beeper.com.evil.example", "staging.beeper.com", "matrix.beeper.com:8448", "beeper.com"]) {
             expect((await at(`https://${other}`)).kind).toBe("broken");
+        }
         expect((await at("http://matrix.beeper.com")).kind).toBe("broken");
         expect((await at("https://matrix.beeper.com")).kind).toBe("open");
         expect(await onDisk("session")).toEqual({ ...who, homeserver: "https://matrix.beeper.com" });

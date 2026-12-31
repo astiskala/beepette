@@ -49,7 +49,7 @@ const USERNAME = /^@?[^\s@+/]{2,}$/;
 
 /** The phone number in what was typed, if it is one. */
 function phoneIn(typed: string): string | undefined {
-    const number = typed.replace(BETWEEN_DIGITS, "");
+    const number = typed.replaceAll(BETWEEN_DIGITS, "");
     return PHONE.test(number) ? number : undefined;
 }
 

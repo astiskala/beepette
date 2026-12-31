@@ -36,7 +36,7 @@ export async function record(left: AbortSignal): Promise<Recording> {
     const silence = () => {
         if (released) return;
         released = true;
-        stream.getTracks().forEach((t) => t.stop());
+        for (const t of stream.getTracks()) t.stop();
     };
     try {
         // The person can take a while to allow it, and be somewhere else by then.
@@ -94,9 +94,10 @@ async function pack(raw: Blob): Promise<Attached | undefined> {
     }
     if (!sound.length) return undefined;
     const mono = sound.getChannelData(0).slice();
-    for (let c = 1; c < sound.numberOfChannels; c++)
-        sound.getChannelData(c).forEach((v, i) => (mono[i] = (mono[i] ?? 0) + v));
-    if (sound.numberOfChannels > 1) mono.forEach((v, i) => (mono[i] = v / sound.numberOfChannels));
+    for (let c = 1; c < sound.numberOfChannels; c++) {
+        for (const [i, v] of sound.getChannelData(c).entries()) mono[i] = (mono[i] ?? 0) + v;
+    }
+    if (sound.numberOfChannels > 1) for (const [i, v] of mono.entries()) mono[i] = v / sound.numberOfChannels;
     const data = new Blob([await encode(mono)], { type: VOICE_TYPE });
     return {
         id: crypto.randomUUID(),
@@ -150,8 +151,9 @@ async function encode(mono: Float32Array<ArrayBuffer>): Promise<ArrayBuffer> {
 function levelsOf(mono: Float32Array): number[] {
     const step = Math.max(1, Math.ceil(mono.length / BARS));
     const peaks: number[] = [];
-    for (let at = 0; at < mono.length; at += step)
+    for (let at = 0; at < mono.length; at += step) {
         peaks.push(mono.subarray(at, at + step).reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+    }
     const top = Math.max(...peaks, 0.01);
     return peaks.map((p) => p / top);
 }

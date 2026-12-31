@@ -24,10 +24,10 @@ const desk: SearchDesk = {
     change: (c: Change) => {
         if (c.wake) cleared = false;
         if (cleared) return;
-        c.forget.forEach((id) => index.forget(id));
-        c.remove.forEach((r) => index.remove(r.chatId, r.id));
-        c.put.forEach((e) => index.put(e));
-        c.edit.forEach((e) => index.edit(e));
+        for (const id of c.forget) index.forget(id);
+        for (const r of c.remove) index.remove(r.chatId, r.id);
+        for (const e of c.put) index.put(e);
+        for (const e of c.edit) index.edit(e);
         Object.assign(saved, c.depth);
     },
     find: (query, ids) =>
@@ -49,7 +49,7 @@ const desk: SearchDesk = {
 };
 const texts = () => index.in(CHAT).map((e) => e.text);
 const edit = (sender: string, of: Json, body: string) =>
-    text(sender, "* " + body, {
+    text(sender, `* ${body}`, {
         "m.new_content": { msgtype: "m.text", body },
         "m.relates_to": { rel_type: "m.replace", event_id: of.event_id },
     });
@@ -120,8 +120,9 @@ describe("feeding the index", () => {
         for (const [e, words] of [
             [a, "a2"],
             [b, "b2"],
-        ] as const)
+        ] as const) {
             room.findEventById(String(e.event_id))?.makeReplaced(new sdk.MatrixEvent(edit(FRIEND, e, words)));
+        }
         await read();
         expect(index.in(CHAT)).toMatchObject([{ text: "a2", until: Number(a.origin_server_ts) + until }]);
         expect(texts()).toEqual(["a2"]);

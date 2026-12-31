@@ -60,8 +60,9 @@ describe("removing where a photo was taken", () => {
         expect(after.slice(-7)).toEqual(before.slice(-7));
     });
     it("returns the same bytes when there is no place", () => {
-        for (const plain of [jpeg(), jpeg(exif([{ entries: [upright] }], true, 230)), new Uint8Array([1, 2, 3])])
+        for (const plain of [jpeg(), jpeg(exif([{ entries: [upright] }], true, 230)), new Uint8Array([1, 2, 3])]) {
             expect(withoutPlace(plain)).toBe(plain);
+        }
     });
     it("looks in every record, not only the first", () => {
         const none = exif([{ entries: [upright] }], true, 300);
@@ -193,8 +194,9 @@ describe("other kinds of picture", () => {
         expect(new DataView(after.buffer).getUint32(4, true)).toBe(after.length - 8);
     });
     it("doesn't fail on one that is cut short", () => {
-        for (const whole of [png(chunk("eXIf", tiff())), webp(part("EXIF", tiff()), part("XMP ", [SECRET]))])
+        for (const whole of [png(chunk("eXIf", tiff())), webp(part("EXIF", tiff()), part("XMP ", [SECRET]))]) {
             for (let n = 0; n < whole.length; n++) expect(() => withoutPlace(whole.slice(0, n))).not.toThrow();
+        }
     });
 
     const box = (type: string, ...inside: number[][]) => [
@@ -213,7 +215,14 @@ describe("other kinds of picture", () => {
     }
     const entry = ({ id, type }: Item) => box("infe", [2, 0, 0, 0, 0, id, 0, 0], text(type), [0]);
     const place = ({ id, parts, from = 0, elsewhere = 0 }: Item) => [
-        ...[0, id, 0, from, 0, elsewhere, 0, parts.length],
+        0,
+        id,
+        0,
+        from,
+        0,
+        elsewhere,
+        0,
+        parts.length,
         ...parts.flatMap(([at, length]) => [...u32(at), ...u32(length)]),
     ];
     const index = (items: Item[], beside: number[] = []) =>

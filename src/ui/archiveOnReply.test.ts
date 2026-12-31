@@ -9,14 +9,31 @@ import { SourceContext, useBuildInbox, type Inbox } from "./data.ts";
 import { useUi } from "./state.ts";
 
 const chat = (id: string, o: Partial<Chat> = {}): Chat => ({
-    ...{ id, name: id, group: false, route: { state: "clear", accountId: "w" }, participants: [] },
-    ...{ capabilities: {}, archived: false, lowPriority: false, muted: false },
-    ...{ unread: 0, markedUnread: false, mentions: 0, preview: "", lastActivity: 1 },
+    id,
+    name: id,
+    group: false,
+    route: { state: "clear", accountId: "w" },
+    participants: [],
+    capabilities: {},
+    archived: false,
+    lowPriority: false,
+    muted: false,
+    unread: 0,
+    markedUnread: false,
+    mentions: 0,
+    preview: "",
+    lastActivity: 1,
     ...o,
 });
 const message = (id: string, o: Partial<Message> = {}): Message => ({
-    ...{ id, chatId: "a", senderId: "me", senderName: "You", mine: true, at: 1 },
-    ...{ body: { kind: "text", text: id }, delivery: "delivered" },
+    id,
+    chatId: "a",
+    senderId: "me",
+    senderName: "You",
+    mine: true,
+    at: 1,
+    body: { kind: "text", text: id },
+    delivery: "delivered",
     ...o,
 });
 
@@ -67,8 +84,12 @@ beforeEach(() => {
     asked = [];
     messages = [message("old")];
     snapshot = {
-        ...{ networks: [], accounts: [], merged: [], chats: [chat("a"), chat("b")] },
-        ...{ changes: "on", status: { kind: "live", text: "" } },
+        networks: [],
+        accounts: [],
+        merged: [],
+        chats: [chat("a"), chat("b")],
+        changes: "on",
+        status: { kind: "live", text: "" },
     };
     root = createRoot(document.createElement("div"));
     act(() => root.render(createElement(SourceContext, { value: source }, createElement(Probe))));

@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { adjusted, combined, completed } from "../domain/query.ts";
 import { chatsToSearch, narrowOf, type SearchFilter } from "../domain/searchFilter.ts";
 import type { Found } from "../source/source.ts";
+import { arrowStep } from "./arrows.ts";
 import { openAt } from "./actions.ts";
 import { useInbox, useSource } from "./data.ts";
 import { dayName } from "./format.ts";
@@ -58,8 +59,9 @@ const exceptText = (locked = 0): string =>
 function reachText({ count, since, whole: all, locked, cleared }: Found, here: boolean): string {
     if (cleared) return "The search index of this browser was cleared, so there is nothing to search.";
     if (all) return `Covers ${here ? "this whole chat" : "the whole of these chats"}${exceptText(locked)}.`;
-    if (here && since !== undefined)
+    if (here && since !== undefined) {
         return `Covers this chat back to ${dayName(since).replace(/^[TY]/, (c) => c.toLowerCase())}${exceptText(locked)}.`;
+    }
     const messages = `${whole.format(count)} ${count === 1 ? "message" : "messages"}`;
     return `Covers ${messages} this browser has read${exceptText(locked)}. Older ones may be missing.`;
 }
@@ -247,7 +249,7 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
                     onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
                     onKeyDown={(e) => {
                         if (e.nativeEvent.isComposing) return;
-                        const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : undefined;
+                        const by = arrowStep(e.key);
                         if (by && step(by)) e.preventDefault();
                         else if (e.key === "Enter") {
                             e.preventDefault();

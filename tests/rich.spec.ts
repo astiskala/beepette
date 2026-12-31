@@ -28,7 +28,7 @@ test("allows only the Cloudflare beacon when the host opts in", async ({ page })
         "script-src",
         "'self'",
         "'wasm-unsafe-eval'",
-        ...(process.env.BEEPETTE_CLOUDFLARE_ANALYTICS === "1" ? [beacon, beacon + "/"] : []),
+        ...(process.env.BEEPETTE_CLOUDFLARE_ANALYTICS === "1" ? [beacon, `${beacon}/`] : []),
     ]);
 });
 
@@ -272,7 +272,7 @@ test("records a voice message to listen to before sending", async ({ page, brows
     await expect(log(page).getByRole("button", { name: "Play voice message" })).toBeVisible();
 });
 
-for (const scheme of ["light", "dark"] as const)
+for (const scheme of ["light", "dark"] as const) {
     test(`no accessibility violations with media and tools open, ${scheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await open(page, "merged-nadia");
@@ -286,6 +286,7 @@ for (const scheme of ["light", "dark"] as const)
         const { violations } = await new AxeBuilder({ page }).exclude("[data-base-ui-focus-guard]").analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
     });
+}
 
 test("warns when a file may keep the place it was taken", async ({ page }) => {
     await open(page, "studio");

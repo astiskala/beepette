@@ -10,7 +10,7 @@ export function ProjectLink({ path = "", label, mark = false }: { path?: string;
             href={repository + path}
             target="_blank"
             rel="noopener noreferrer"
-            title={label + " (opens in a new tab)"}
+            title={`${label} (opens in a new tab)`}
             className="inline-flex min-h-7 items-center gap-1.5 underline-offset-2 hover:text-accent hover:underline focus-visible:underline"
         >
             {mark && (
@@ -34,10 +34,10 @@ export function ProjectLink({ path = "", label, mark = false }: { path?: string;
  * A link that starts an email to the project. It names the address only, with no account details or report attached.
  */
 export function ContactLink({ address, label }: { address: "support" | "security"; label: string }) {
-    const email = address + "@beepette.app";
+    const email = `${address}@beepette.app`;
     return (
         <a
-            href={"mailto:" + email}
+            href={`mailto:${email}`}
             title={email}
             className="inline-flex min-h-7 items-center underline-offset-2 hover:text-accent hover:underline focus-visible:underline"
         >
@@ -62,7 +62,7 @@ export function About() {
         <footer className="mt-5 border-t border-line px-1 pt-3 text-sm text-soft">
             <p>Beepette is an independent, unofficial client. It is not made or endorsed by Beeper.</p>
             <div>
-                Beepette {version} {sha && <ProjectLink path={"/commit/" + sha} label={"Commit " + sha.slice(0, 8)} />}
+                Beepette {version} {sha && <ProjectLink path={`/commit/${sha}`} label={`Commit ${sha.slice(0, 8)}`} />}
             </div>
             <div className="flex flex-wrap gap-x-4 text-accent">
                 <ProjectLink label="View source on GitHub" mark />

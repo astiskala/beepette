@@ -66,11 +66,12 @@ function Named({ label, children }: { label: string; children: ReactNode }) {
 function Places({ filter, change }: { filter: SearchFilter; change: Change }) {
     const { dir, networks } = useInbox();
     const accounts = [...dir.accounts.values()];
+    const network = filter.network ? `n ${filter.network}` : "";
     return (
         <Named label="Network">
             <select
                 className="field mt-1"
-                value={filter.account ? `a ${filter.account}` : filter.network ? `n ${filter.network}` : ""}
+                value={filter.account ? `a ${filter.account}` : network}
                 onChange={({ target: { value } }) => {
                     const id = value.slice(2);
                     change({

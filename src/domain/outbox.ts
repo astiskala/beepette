@@ -120,8 +120,9 @@ export class Outbox {
     restore(items: Queued[]): void {
         this.items = items.map((i) => {
             if (i.state === "sending") return { ...i, state: "unknown" };
-            if (i.state === "waiting")
+            if (i.state === "waiting") {
                 return { ...i, state: unsent(i), problem: "Beepette closed before it was sent." };
+            }
             return i;
         });
     }

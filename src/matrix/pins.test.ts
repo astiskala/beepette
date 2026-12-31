@@ -8,10 +8,11 @@ const TYPE = "com.beeper.favourites_order";
 /** A client with three pinned chats, and a server that keeps the order it is given. */
 async function pinned(content: object) {
     const client = testClient();
-    for (const id of ["!a:s", "!b:s", "!c:s"])
+    for (const id of ["!a:s", "!b:s", "!c:s"]) {
         (await testRoom(client, [], id)).addTags(
             new sdk.MatrixEvent({ type: "m.tag", content: { tags: { "m.favourite": {} } } }),
         );
+    }
     const keep = (c: object) => client.store.storeAccountDataEvents([new sdk.MatrixEvent({ type: TYPE, content: c })]);
     keep(content);
     const set = vi.spyOn(client, "setAccountData").mockImplementation((_type, c) => {

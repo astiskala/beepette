@@ -39,7 +39,8 @@ function nameChange(room: Room, e: MatrixEvent, me: string, bots: string[]): Cha
     // Without a name before, this is how the group was set up. An implicit one is only a list of who is in it.
     if (!name || !before || name === before || now["fi.mau.implicit_name"] === true) return undefined;
     const by = e.getSender() ?? "";
-    const who = by === me ? "You" : bots.includes(by) ? undefined : room.getMember(by)?.rawDisplayName;
+    const other = bots.includes(by) ? undefined : room.getMember(by)?.rawDisplayName;
+    const who = by === me ? "You" : other;
     return who ? { who, what: `changed the name to “${name}”` } : { who: "The name", what: `was changed to “${name}”` };
 }
 

@@ -5,13 +5,13 @@ const item = (id: string, chatId = "a") => ({ id, chatId, accountId: "wa", text:
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("outbox", () => {
-    let sent: string[],
-        saved: Queued[],
-        answers: Outcome[],
-        box: Outbox,
-        failSave: boolean,
-        unkept: Set<string>,
-        finished: string[];
+    let sent: string[];
+    let saved: Queued[];
+    let answers: Outcome[];
+    let box: Outbox;
+    let failSave: boolean;
+    let unkept: Set<string>;
+    let finished: string[];
     const states = (chat = "a") => box.in(chat).map((i) => `${i.id} ${i.state}`);
     const make = (onSave?: (items: Queued[]) => void) =>
         new Outbox({

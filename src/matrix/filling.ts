@@ -59,7 +59,7 @@ export class Filling {
     /** Stops for good. Chats whose turn hasn't come keep what was read of them. */
     async stop(): Promise<void> {
         await this.halt();
-        for (const id of [...this.indexer.goals.keys()]) this.indexer.settle(id);
+        for (const id of this.indexer.goals.keys()) this.indexer.settle(id);
     }
 
     /** Stops what is running, and waits for it to end. */

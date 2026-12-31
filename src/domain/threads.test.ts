@@ -4,7 +4,12 @@ import { isOf, partsOf, replyCount, threadId, threadOf, threadsIn } from "./thre
 import type { Message } from "./types.ts";
 
 const message = (id: string, more: Partial<Message> = {}): Message => ({
-    ...{ id, chatId: "a", senderId: "zofia", senderName: "Zofia", mine: false, at: 1 },
+    id,
+    chatId: "a",
+    senderId: "zofia",
+    senderName: "Zofia",
+    mine: false,
+    at: 1,
     body: { kind: "text", text: id },
     ...more,
 });
@@ -18,7 +23,12 @@ describe("threads", () => {
         ]);
         const c = { id: "merged", chats: [{ id: "a" }, { id: "b" }] } as unknown as Conversation;
         expect(["merged", "a/1", "b/1", "ab/1", "c/1", "a"].map((id) => isOf(c, id))).toEqual([
-            ...[true, true, true, false, false, false],
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
         ]);
     });
     it("counts the replies and names who wrote them, the latest first and each once", () => {

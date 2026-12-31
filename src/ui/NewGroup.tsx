@@ -173,7 +173,8 @@ function Invite({
                 </p>
             )}
             <p role="status" className="mt-2 text-sm text-soft empty:hidden">
-                {busy ? "Creating the group" : unknown ? "" : problem}
+                {busy && "Creating the group"}
+                {!busy && !unknown && problem}
             </p>
         </Confirm>
     );

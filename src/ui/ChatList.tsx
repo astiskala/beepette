@@ -3,6 +3,7 @@ import { ListChecks, Search, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Filter } from "../domain/filter.ts";
 import { listFor, listsMessages, type Conversation, type View } from "../domain/inbox.ts";
+import type { Status } from "../source/source.ts";
 import { Activity } from "./Activity.tsx";
 import { ChatRow, DraftedChat, PinnedChat, RequestedChat } from "./ChatRows.tsx";
 import { useInbox, useList, useSnapshot } from "./data.ts";
@@ -73,8 +74,16 @@ function Nothing() {
 }
 
 /** Which rows a view has. The Drafts filter is about the drafts in any view. */
-const rowsFor = (view: View, filter: Filter): Rows =>
-    filter.what === "drafts" ? "drafts" : view === "requests" ? "requests" : "chats";
+const rowsFor = (view: View, filter: Filter): Rows => {
+    if (filter.what === "drafts") return "drafts";
+    return view === "requests" ? "requests" : "chats";
+};
+
+/** The color of the light beside the connection. */
+const lightOf = ({ kind, trouble }: Status): string => {
+    if (kind === "live" && !trouble) return "bg-good";
+    return kind === "connecting" ? "bg-accent" : "bg-danger";
+};
 
 /** What the list says above its rows, about drafts and requests. */
 function Head({ kind, order, picks }: { kind: Rows; order: Conversation[]; picks: boolean }) {
@@ -248,11 +257,9 @@ export function ChatList() {
                     </>
                 )}
             </div>
-            {view === "outbox" ? (
-                <Outbox otherwise={switcher} empty={<Nothing />} />
-            ) : view === "activity" ? (
-                <Activity empty={<Nothing />} />
-            ) : (
+            {view === "outbox" && <Outbox otherwise={switcher} empty={<Nothing />} />}
+            {view === "activity" && <Activity empty={<Nothing />} />}
+            {view !== "outbox" && view !== "activity" && (
                 /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --
                 The arrow keys move between the buttons inside. */
                 <div
@@ -315,9 +322,7 @@ export function ChatList() {
             )}
             {picks && <PickActions order={order} />}
             <p className="flex items-center gap-2 border-t border-line px-3.5 py-1.5 text-xs text-soft" role="status">
-                <span
-                    className={`size-1.5 rounded-full ${status.kind === "live" && !status.trouble ? "bg-good" : status.kind === "connecting" ? "bg-accent" : "bg-danger"}`}
-                />{" "}
+                <span className={`size-1.5 rounded-full ${lightOf(status)}`} />{" "}
                 <button
                     type="button"
                     title="Troubleshooting"

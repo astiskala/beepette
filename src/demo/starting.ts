@@ -38,7 +38,9 @@ interface Host {
 
 /** Someone as the demo names them, which is also their id. */
 const reachable = (name: string, detail?: string): Reachable => ({
-    ...{ id: participants(name).find((p) => p.role === "person")?.id ?? name, name, picture: faceOf(name) },
+    id: participants(name).find((p) => p.role === "person")?.id ?? name,
+    name,
+    picture: faceOf(name),
     ...(detail ? { detail } : {}),
 });
 

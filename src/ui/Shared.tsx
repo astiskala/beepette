@@ -14,6 +14,11 @@ const BIGGEST = 3e6;
 
 /** The file in a message, if it has one. */
 const mediaOf = (m: Message): Media | undefined => ("mime" in m.body ? m.body : undefined);
+/** The size of a message's file in words, if it is known. */
+const sizeOf = (m: Message): string | undefined => {
+    const bytes = mediaOf(m)?.bytes;
+    return bytes === undefined ? undefined : fileSize(bytes);
+};
 
 /** A small picture of a shared photo or video. */
 function Tile({ m, onOpen }: { m: Message; onOpen: () => void }) {
@@ -100,9 +105,7 @@ export function Shared({ c, onAction }: { c: Conversation; onAction: (() => void
                             <span className="min-w-0">
                                 <span className="block truncate">{mediaOf(m)?.name}</span>
                                 <span className="block text-xs text-soft">
-                                    {[mediaOf(m)?.bytes, m.at]
-                                        .flatMap((n, i) => (n === undefined ? [] : i ? listTime(n) : fileSize(n)))
-                                        .join(", ")}
+                                    {[sizeOf(m), listTime(m.at)].filter(Boolean).join(", ")}
                                 </span>
                             </span>
                         </button>

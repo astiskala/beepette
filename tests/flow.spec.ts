@@ -74,7 +74,7 @@ test("goes back to the results of a search and on to the next one", async ({ pag
     await expect(words).toHaveValue("");
 });
 
-for (const answer of ["Cancel", "Delete"])
+for (const answer of ["Cancel", "Delete"]) {
     test(`the keyboard keeps its place after "${answer}" on deleting a message`, async ({ page }) => {
         await row(page, "chidi").click();
         const mine = bubble(page, "Save me a seat");
@@ -85,6 +85,7 @@ for (const answer of ["Cancel", "Delete"])
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-msg]"))).toBe(true);
     });
+}
 
 test("a chat's own menu does what the row's menu does, and letters show only while they work", async ({ page }) => {
     await row(page, "studio").click();

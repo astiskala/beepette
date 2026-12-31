@@ -58,6 +58,10 @@ export function Rows({ c, rows, can, fresh, found, threads, content, className =
     });
     /** Whether a message started a thread or is in one. */
     const threaded = (m: Message) => m.thread !== undefined || !!threads?.has(threadId(m.chatId, m.id));
+    const placeInThread = (m: Message) => {
+        if (inside) return "inside";
+        return threaded(m) ? "leads to one" : undefined;
+    };
 
     /** The message whose menu opens there. Links keep the browser's own menu. */
     const menuAt = (el: EventTarget) => {
@@ -132,7 +136,7 @@ export function Rows({ c, rows, can, fresh, found, threads, content, className =
                         m={menuFor}
                         place={places.get(menuFor.chatId)}
                         can={can(menuFor)}
-                        thread={inside ? "inside" : threaded(menuFor) ? "leads to one" : undefined}
+                        thread={placeInThread(menuFor)}
                     />
                 )}
             </MenuPanel>

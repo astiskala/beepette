@@ -40,12 +40,13 @@ function inline(text: string, allows: Allows): Rich[] {
     let first: { at: number; length: number; node: Rich } | undefined;
     for (const { person, test } of allows.people) {
         const m = test.exec(text);
-        if (m && (!first || m.index < first.at))
+        if (m && (!first || m.index < first.at)) {
             first = {
                 at: m.index,
                 length: m[0].length,
                 node: { tag: "mention", person: person.id, children: [m[0]] },
             };
+        }
     }
     for (const [re, kind] of INLINE) {
         const m = re.exec(text);
@@ -53,12 +54,12 @@ function inline(text: string, allows: Allows): Rich[] {
         const tag = kind === "link" ? "a" : kind;
         if (tag !== "url" && !allows(tag)) continue;
         const inner = m[1] ?? "";
-        const node: Rich =
-            tag === "url"
-                ? m[0]
-                : tag === "code"
-                  ? { tag, children: [inner] }
-                  : { tag, ...(kind === "link" && m[2] ? { href: m[2] } : {}), children: inline(inner, allows) };
+        let node: Rich = m[0];
+        if (tag === "code") node = { tag, children: [inner] };
+        else if (tag !== "url") {
+            const href = kind === "link" && m[2] ? { href: m[2] } : {};
+            node = { tag, ...href, children: inline(inner, allows) };
+        }
         first = { at: m.index, length: m[0].length, node };
     }
     if (!first) return text ? [text] : [];
@@ -141,7 +142,7 @@ export const isPlain = (nodes: Rich[]): boolean =>
 
 /** Makes text safe to put in HTML. */
 const escape = (s: string) =>
-    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+    s.replaceAll(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 /** The HTML element for formatting that goes by another name here. */
 const HTML: Partial<Record<RichTag, string>> = { b: "strong", i: "em", s: "del", quote: "blockquote" };
 
@@ -182,7 +183,8 @@ function write(nodes: Rich[], one: (n: Exclude<Rich, string>, inner: string, i: 
 export const plainText = (nodes: Rich[], spoiler?: string): string =>
     write(nodes, (n, inner) => {
         if (n.tag === "spoiler" && spoiler) return spoiler;
-        return n.tag === "br" ? "\n" : n.tag === "li" ? `• ${inner}` : inner;
+        if (n.tag === "br") return "\n";
+        return n.tag === "li" ? `• ${inner}` : inner;
     }).trim();
 
 /** Whether any part of a text is covered as a spoiler. */
@@ -204,7 +206,7 @@ export function toMarkers(nodes: Rich[], ordered = false): string {
         if (n.tag === "br") return "\n";
         if (n.tag === "mention") return n.person && !inner.startsWith("@") ? `@${inner}` : inner;
         if (n.tag === "pre") return `\`\`\`\n${inner}\n\`\`\``;
-        if (n.tag === "quote") return inner.replace(/^/gm, "> ");
+        if (n.tag === "quote") return inner.replaceAll(/^/gm, "> ");
         if (n.tag === "a") return n.href && n.href !== inner ? `[${inner}](${n.href})` : inner;
         if (n.tag === "li") return ordered ? `${i + 1}. ${inner}` : `- ${inner}`;
         return n.tag === "ol" ? toMarkers(n.children, true) : inner;
