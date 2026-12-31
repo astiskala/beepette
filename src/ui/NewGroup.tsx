@@ -3,7 +3,7 @@ import { groupProblem, type GroupLimits, type Reachable } from "../domain/newCha
 import { fold } from "../domain/text.ts";
 import type { Starter } from "../source/source.ts";
 import { openDirect } from "./actions.ts";
-import { Face } from "./bits.tsx";
+import { Face, Waiting } from "./bits.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { accountName, useInbox, useSource } from "./data.ts";
 import { Lookups } from "./Lookup.tsx";
@@ -151,7 +151,7 @@ function Invite({
                 <People options={options} picked={picked} disabled={locked} onToggle={toggle} />
                 {options.length === 0 && (
                     <p role="status" className="p-2 text-center text-soft">
-                        {loading ? "Loading people" : "Nobody with that name."}
+                        {loading ? <Waiting>Loading people</Waiting> : "Nobody with that name."}
                     </p>
                 )}
                 {!locked && (

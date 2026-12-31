@@ -3,7 +3,7 @@ import { ArrowLeft, EllipsisVertical, PanelRight, Search, TriangleAlert, WifiOff
 import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
 import { inShort } from "../domain/text.ts";
-import { ConversationFace } from "./bits.tsx";
+import { ConversationFace, Waiting } from "./bits.tsx";
 import { chatActions, DATE_ACTION } from "./chatActions.ts";
 import { Composer } from "./Composer.tsx";
 import { placeName, placesOf, useInbox, useList, useSnapshot, useSource, useTyping } from "./data.ts";
@@ -21,6 +21,7 @@ import { rowId } from "./useTarget.ts";
 import { toggleDetails } from "./threads.ts";
 import { Timeline } from "./Timeline.tsx";
 import { useDrop } from "./useDrop.ts";
+import { useLate } from "./useLate.ts";
 import { Viewer } from "./Viewer.tsx";
 import { DropHint, MenuPanel } from "./Panel.tsx";
 
@@ -136,31 +137,46 @@ function Connection() {
     const { split } = useLayout();
     const bad = status.kind === "offline" || !!status.trouble;
     // The composer already says that a session has ended.
-    const show = changes !== "ended" && (bad || (status.kind === "connecting" && !split));
+    const show = changes !== "ended" && bad;
     const Icon = status.kind === "offline" ? WifiOff : TriangleAlert;
     const waits = status.kind === "offline" && changes === "on";
     return (
         // Beside the list, the list announces it.
         <div role={split ? undefined : "status"} className="shrink-0 px-4 sm:px-6">
+            {/* The header shows it. */}
+            {status.kind === "connecting" && <span className="sr-only">{status.text}</span>}
             {show && (
                 <p className="mx-auto flex max-w-3xl items-start gap-2 py-1.5 text-xs text-soft">
-                    {bad && <Icon size={13} className="mt-px shrink-0 text-danger" />}
+                    <Icon size={13} className="mt-px shrink-0 text-danger" />
                     <span>
                         {status.text}
                         {waits && ". What you send now waits until Beeper can be reached."}
                     </span>
-                    {bad && (
-                        <button
-                            type="button"
-                            className="shrink-0 font-medium text-ink underline underline-offset-2 touch:-my-2 touch:min-h-9"
-                            onClick={showTroubleshooting}
-                        >
-                            Troubleshooting
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        className="shrink-0 font-medium text-ink underline underline-offset-2 touch:-my-2 touch:min-h-9"
+                        onClick={showTroubleshooting}
+                    >
+                        Troubleshooting
+                    </button>
                 </p>
             )}
         </div>
+    );
+}
+
+/**
+ * Where the chat is. While Beepette catches up it says so instead, because the messages on screen may not be the latest
+ * ones yet. The composer names the place too.
+ */
+function Place({ c }: { c: Convo }) {
+    const { dir } = useInbox();
+    const places = placesOf(c, dir);
+    const behind = useLate(useSnapshot().status.kind === "connecting");
+    return (
+        <p className="truncate text-xs leading-tight text-soft" title={places.full}>
+            {behind ? <Waiting>Checking for new messages</Waiting> : places.short}
+        </p>
     );
 }
 
@@ -180,12 +196,10 @@ function Typing({ c }: { c: Convo }) {
 
 /** The open chat, with its header, messages and composer. */
 export function Conversation({ c }: { c: Convo }) {
-    const { dir } = useInbox();
     const { details, thread, letterKeys, set } = useParts("details", "thread", "letterKeys", "set");
-    const places = placesOf(c, dir);
     const { over, handlers } = useDrop(c.id);
     return (
-        <main className="relative flex min-w-0 flex-1 flex-col bg-page" aria-label={c.name} {...handlers}>
+        <main className="comes-in relative flex min-w-0 flex-1 flex-col bg-page" aria-label={c.name} {...handlers}>
             {over && <DropHint />}
             <header className="relative flex h-14 shrink-0 items-center gap-3.5 border-b border-line px-4 phone:gap-2.5 phone:px-2">
                 <button
@@ -199,9 +213,7 @@ export function Conversation({ c }: { c: Convo }) {
                 <ConversationFace c={c} size={32} />
                 <div className="min-w-0 flex-1">
                     <h2 className="truncate text-title leading-tight font-semibold">{c.name}</h2>
-                    <p className="truncate text-xs leading-tight text-soft" title={places.full}>
-                        {places.short}
-                    </p>
+                    <Place c={c} />
                 </div>
                 <span className="flex shrink-0">
                     <button

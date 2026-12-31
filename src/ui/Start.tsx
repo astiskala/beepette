@@ -3,6 +3,7 @@ import { KeyRound, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Session, Stage } from "../source/source.ts";
 import { App } from "./App.tsx";
+import { Spinner } from "./bits.tsx";
 import { unfinished, useKeptDrafts } from "./drafts.ts";
 import { Ended } from "./Ended.tsx";
 import { Screen } from "./Screen.tsx";
@@ -73,6 +74,7 @@ function SignIn({ session }: { session: Session }) {
                     </p>
                 )}
                 <button type="submit" disabled={busy} className="btn btn-main h-10 w-full">
+                    {busy && <Spinner />}
                     {busy ? "Signing in" : "Sign in"}
                 </button>
             </form>
@@ -131,6 +133,7 @@ function Unlock({ session }: { session: Session }) {
                     </p>
                 )}
                 <button type="submit" disabled={busy} className="btn btn-main h-10 w-full">
+                    {busy && <Spinner />}
                     {busy ? "Opening" : "Unlock"}
                 </button>
             </form>
@@ -209,6 +212,7 @@ function TakeOver({ session }: { session: Session }) {
                 className="btn btn-main mt-4 h-10"
                 onClick={() => run(() => session.takeOver())}
             >
+                {busy && <Spinner />}
                 {busy ? "Waiting for the other tab" : "Use Beepette here"}
             </button>
         </>
@@ -245,7 +249,18 @@ export function Start({ session }: { session: Session }) {
     );
     switch (stage.kind) {
         case "opening":
-            return <main aria-busy="true" aria-label="Opening Beepette" className="h-full bg-panel" />;
+            return (
+                <main
+                    aria-busy="true"
+                    aria-label="Opening Beepette"
+                    className="grid h-full place-content-center place-items-center gap-5 bg-panel text-soft"
+                >
+                    <img src="/icon.svg" alt="" width={44} height={44} />
+                    <span className="late">
+                        <Spinner size={20} />
+                    </span>
+                </main>
+            );
         case "other tab":
             return (
                 <Screen title="Beepette is open in another tab">

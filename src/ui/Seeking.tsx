@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Message } from "../domain/types.ts";
+import { Spinner } from "./bits.tsx";
 import { dateName } from "./format.ts";
 import { useUi } from "./state.ts";
 import { goToDay } from "./useJump.ts";
@@ -29,7 +30,8 @@ export function Seeking({
     return (
         <div className="sticky top-3 z-20 flex h-0 justify-center">
             <div className="flex h-fit min-h-9 items-center gap-1 rounded-lg border border-line bg-page py-1 pr-1 pl-3 text-sm shadow-lg">
-                <div className="mr-1">
+                {!jump?.paused && <Spinner />}
+                <div className="mx-1">
                     <p role="status">
                         {jump?.paused && day ? `Still not at ${day}` : `Going back to ${day ?? "that message"}`}
                     </p>

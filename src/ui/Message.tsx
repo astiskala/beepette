@@ -238,7 +238,7 @@ function Bubble({ row, showSender, can, remindAt, thread, toolbar }: RowProps) {
             )}
             <div
                 data-bubble
-                className={`message-content row-start-2 rounded-2xl px-3 py-(--within) wrap-anywhere ${bubbleOf(m)}`}
+                className={`message-content row-start-2 rounded-2xl px-3 py-(--within) wrap-anywhere ${bubbleOf(m)} ${m.delivery === "sending" ? "leaves" : ""}`}
             >
                 {m.replyTo && <Quote of={m.replyTo} chatId={m.chatId} />}
                 <BodyView m={m} can={can} />

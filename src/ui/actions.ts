@@ -121,6 +121,12 @@ export function markRead(source: Source, c: Conversation): void {
 export const goTo = (target: Target): void =>
     useUi.setState({ target, jump: undefined, ...(fitsBeside() ? {} : { thread: undefined }) });
 
+/** Remembers what is unread in a chat now, to draw the "New messages" line there. */
+export const noteUnread = (c: Conversation, count = (chat: Chat): number => chat.unread): void =>
+    useUi.setState({
+        unreadAtOpen: { unread: Object.fromEntries(c.chats.map((x) => [x.id, count(x)])), until: c.lastActivity },
+    });
+
 /** Shows a chat, at a message if there is one, and remembers what was unread in it to draw the line there. */
 export const show = (c: Conversation, target?: Target): void => {
     const ui = useUi.getState();
@@ -129,9 +135,8 @@ export const show = (c: Conversation, target?: Target): void => {
         goTo(target);
         return;
     }
-    const unread = Object.fromEntries(c.chats.map((x) => [x.id, x.unread]));
-    const unreadAtOpen = { unread, until: c.lastActivity };
-    ui.set({ selected: c.id, target, jump: undefined, thread: undefined, unreadAtOpen });
+    noteUnread(c);
+    ui.set({ selected: c.id, target, jump: undefined, thread: undefined });
 };
 
 /** Opens a chat at its end, which marks it as read. */
@@ -166,7 +171,7 @@ export function openDirect(source: Source, all: Conversation[], chatId: string):
 /** Opens the chat that `start` finds or makes, unless the person has gone elsewhere meanwhile. */
 export async function startWith(source: Source, all: Conversation[], name: string, start: () => Promise<string>) {
     const { selected } = useUi.getState();
-    say(`Starting a chat with ${name}`);
+    say(`Starting a chat with ${name}`, { busy: true });
     try {
         const id = await start();
         // The person may have gone on to something else meanwhile.

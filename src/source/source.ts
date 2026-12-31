@@ -97,6 +97,8 @@ export interface Snapshot {
 
 /** The messages of one chat that are loaded so far. */
 export interface MessagePage {
+    /** How many messages of others came after the last one the person read. Missing if none did, or it is not known. */
+    unread?: number;
     messages: Message[];
     hasOlder: boolean;
     loading: boolean;

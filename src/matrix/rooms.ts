@@ -76,6 +76,11 @@ const flagsOf = (client: MatrixClient): Json | undefined =>
     raw(client).getAccountData("com.beeper.feature_flags")?.getContent();
 /** How many merged chats the person's plan includes. The lowest number if that can't be read. */
 export const mergeLimitOf = (client: MatrixClient): number => mergeLimit(flagsOf(client));
+/** The same number to show. Nothing if the plan has no limit. */
+export const knownLimit = (client: MatrixClient): number | undefined => {
+    const limit = mergeLimitOf(client);
+    return Number.isFinite(limit) ? limit : undefined;
+};
 
 /**
  * The merged chats to show. Beeper keeps the oldest when there are more than the plan allows, and shows the others'

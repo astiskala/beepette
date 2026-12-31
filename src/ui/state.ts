@@ -180,7 +180,8 @@ export interface UiState {
     preferred: Record<string, string>;
     /** The last message sent from here in each merged chat. */
     sentOn: Record<string, { chatId: string; at: number }>;
-    toast: { text: string; undo?: () => void; again?: () => void } | undefined;
+    /** A `busy` one is about something under way, and stays until another takes its place. */
+    toast: { text: string; undo?: () => void; again?: () => void; busy?: true } | undefined;
     set: (p: Partial<Omit<UiState, "set">>) => void;
 }
 

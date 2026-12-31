@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { QUICK, toned } from "../domain/emoji.ts";
+import { Waiting } from "./bits.tsx";
 import { useUi } from "./state.ts";
 import { useTouch } from "./touch.ts";
 
@@ -119,7 +120,9 @@ export function EmojiPicker({
                 ))}
             </div>
             {!shown.length && (
-                <p className="py-4 text-center text-sm text-soft">{all.length ? "No emoji found" : "Loading"}</p>
+                <p className="py-4 text-center text-sm text-soft">
+                    {all.length ? "No emoji found" : <Waiting>Loading</Waiting>}
+                </p>
             )}
         </div>
     );

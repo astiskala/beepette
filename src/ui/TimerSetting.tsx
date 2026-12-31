@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { span } from "../domain/allowed.ts";
 import type { Chat, ChatTimer } from "../domain/types.ts";
+import { Spinner } from "./bits.tsx";
 import { useSnapshot, useSource } from "./data.ts";
 import { useTask } from "./useTask.ts";
 
@@ -64,6 +65,7 @@ export function TimerSetting({ chat }: { chat: Chat }) {
                 </select>
                 {value !== now && (
                     <button type="button" className="side-btn" disabled={busy} onClick={() => run(save)}>
+                        {busy && <Spinner />}
                         {busy ? "Saving" : "Save"}
                     </button>
                 )}

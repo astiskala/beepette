@@ -169,12 +169,21 @@ function kindOf(type: string): Media["kind"] {
     return type.startsWith("audio/") ? "audio" : "file";
 }
 
-/** Saves a file from a message, and says so if that fails. */
-export function download(source: Source, m: Message, media: Media): void {
-    saveFile(source, m, media.name).catch((e: unknown) => {
-        say(withReason(`Couldn't save ${media.name}.`, e));
-    });
+/** Saves a file from a message, and says so if that fails. A big one first takes a while to arrive. */
+export function useDownload(m: Message, media: Media): { saving: boolean; save: () => void } {
+    const source = useSource();
+    const [saving, setSaving] = useState(false);
+    const save = () => {
+        if (saving) return;
+        setSaving(true);
+        void download(source, m, media).finally(() => setSaving(false));
+    };
+    return { saving, save };
 }
+
+/** Saves a file from a message, and says so if that fails. It settles when that is over, either way. */
+export const download = (source: Source, m: Message, media: Media): Promise<void> =>
+    saveFile(source, m, media.name).catch((e: unknown) => say(withReason(`Couldn't save ${media.name}.`, e)));
 
 /** Waits for a file to load or fail, but no longer than a few seconds. */
 const settle = <T>(el: HTMLMediaElement | HTMLImageElement, event: string, read: () => T): Promise<T | undefined> =>

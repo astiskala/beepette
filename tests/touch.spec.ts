@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { settled } from "./browsers.ts";
 import { hold, pull } from "./fingers.ts";
 
 /** A phone, as far as each browser can act like one. */
@@ -337,6 +338,7 @@ test("everything fits, and buttons are large enough for a finger", async ({ page
 
     await chat(page, "Studio move").tap();
     await expect(conversation(page)).toBeVisible();
+    await settled(page);
     expect(await small()).toEqual([]);
     expect(await sideways()).toBe(false);
     expect(await axe()).toEqual([]);

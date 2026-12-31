@@ -97,7 +97,7 @@ export function MessageItems({
                 </Menu.Item>
             )}
             {media && (
-                <Menu.Item className="pick menu-item" onClick={() => download(source, m, media)}>
+                <Menu.Item className="pick menu-item" onClick={() => void download(source, m, media)}>
                     <Download size={15} /> Save file
                 </Menu.Item>
             )}

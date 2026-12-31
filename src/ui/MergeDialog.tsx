@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { canMerge, mergeOptions, type Conversation } from "../domain/inbox.ts";
-import { ConversationFace } from "./bits.tsx";
+import { ConversationFace, Spinner } from "./bits.tsx";
 import { placesOf, useInbox, useSnapshot, useSource } from "./data.ts";
 import { addTo, merge } from "./merging.ts";
 import { Modal } from "./Modal.tsx";
@@ -109,6 +109,7 @@ function Picker({ c }: { c: Conversation }) {
                 </button>
                 {!full && (
                     <button type="submit" disabled={busy || !picked.length} className="btn btn-main">
+                        {busy && <Spinner />}
                         {c.merged ? "Add" : "Merge"}
                     </button>
                 )}

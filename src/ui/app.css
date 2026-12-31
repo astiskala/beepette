@@ -157,6 +157,10 @@
         width: 100%;
         opacity: 0.5;
     }
+    /* A wait that is over at once needs no sign. One that lasts gets it a moment later, and nothing flashes. */
+    .late {
+        animation: appear 0.2s 0.4s both;
+    }
     /* Colours come from a hue, so every badge keeps readable contrast in both themes. */
     .net {
         background: light-dark(oklch(0.45 0.11 var(--h)), oklch(0.8 0.09 var(--h)));
@@ -350,16 +354,16 @@
         @apply flex min-h-8 items-center justify-center gap-2 rounded-lg px-3 py-1 text-sm font-medium disabled:opacity-60 touch:min-h-10 touch:px-3.5;
     }
     .btn {
-        @apply not-disabled:hover:bg-hover;
+        @apply not-disabled:hover:bg-hover not-disabled:active:bg-line;
     }
     .side-btn {
-        @apply border border-line not-disabled:hover:bg-hover;
+        @apply border border-line not-disabled:hover:bg-hover not-disabled:active:bg-line;
     }
     .btn-main {
-        @apply bg-accent text-on-accent not-disabled:hover:bg-accent not-disabled:hover:brightness-110;
+        @apply bg-accent text-on-accent not-disabled:hover:bg-accent not-disabled:hover:brightness-110 not-disabled:active:bg-accent not-disabled:active:brightness-90;
     }
     .btn-danger {
-        @apply bg-danger text-page not-disabled:hover:bg-danger not-disabled:hover:brightness-110;
+        @apply bg-danger text-page not-disabled:hover:bg-danger not-disabled:hover:brightness-110 not-disabled:active:bg-danger not-disabled:active:brightness-90;
     }
     .dialog-buttons {
         @apply mt-4 flex shrink-0 flex-wrap justify-end gap-2;
@@ -432,14 +436,14 @@
         .menu {
             @apply max-h-[75dvh] max-w-none rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-2;
             padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
-            animation: rise 0.18s ease-out;
         }
     }
     .key {
         @apply rounded border border-line bg-panel px-1.5 py-0.5 text-xs text-soft;
         font-variant-numeric: tabular-nums;
     }
-    .menu-item[data-highlighted] {
+    .menu-item[data-highlighted],
+    .menu-item:active {
         @apply bg-tint;
     }
     .search-bar {
@@ -450,12 +454,69 @@
     }
 }
 
+/*
+ * What covers the page settles into its place. It goes at once, because whoever closes it is already on to something
+ * else. Words neither fade nor change size on the way, so they can be read from the start.
+ */
+dialog[open]::backdrop,
+.menu-backdrop {
+    animation: appear 0.15s ease-out;
+}
+dialog[open],
+.menu,
+.toast {
+    animation: settle 0.15s ease-out;
+}
+/* A message takes its place from the corner it was sent from. Moving it would make the chat longer for a moment. */
+.leaves {
+    transform-origin: bottom right;
+    animation: grow 0.16s ease-out;
+}
+@variant phone {
+    .menu {
+        animation: rise 0.18s ease-out;
+    }
+    /* The chat covers the list on a phone, so it comes from the side, as pages do there. */
+    .comes-in {
+        animation: come-in 0.2s ease-out;
+    }
+}
+
 [data-motion="less"] *,
 [data-motion="less"] ::before,
 [data-motion="less"] ::after {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+}
+
+/* A sign to wait that stands still looks stuck, so this one fades instead of turning. */
+[data-motion="less"] :is(.animate-spin, .animate-pulse) {
+    animation: pulse 2s ease-in-out infinite !important;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes grow {
+    from {
+        scale: 0.94;
+    }
+}
+
+@keyframes come-in {
+    from {
+        translate: 2.5rem;
+    }
+}
+
+@keyframes settle {
+    from {
+        translate: 0 0.5rem;
+    }
 }
 
 @keyframes rise {

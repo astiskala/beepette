@@ -6,7 +6,7 @@ import { fold } from "../domain/text.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Starter } from "../source/source.ts";
 import { open, startDirect, startWith } from "./actions.ts";
-import { ConversationFace } from "./bits.tsx";
+import { ConversationFace, Waiting } from "./bits.tsx";
 import { accountName, placeName, placesOf, useInbox, useSnapshot, useSource } from "./data.ts";
 import { Lookups, PersonRow } from "./Lookup.tsx";
 import { DialogHead, Modal } from "./Modal.tsx";
@@ -110,7 +110,7 @@ function Limits({ reach }: { reach: Reach[] }) {
     const loading = reach.filter((r) => r.loading).map((r) => r.starter.accountId);
     return (
         <>
-            {loading.length > 0 && <p>Loading people on {names(loading)}</p>}
+            {loading.length > 0 && <Waiting>Loading people on {names(loading)}</Waiting>}
             {partial.length > 0 && <p>Couldn&apos;t load your contacts on {names(partial)}.</p>}
             {without.length > 0 && (
                 <p>On {names(without)}, only people from your groups are listed. Start other chats in Beeper.</p>
@@ -190,7 +190,7 @@ export function NewChat({ onClose }: { onClose: () => void }) {
                 </div>
                 <div role="status" className="border-t border-line px-4 py-3 text-xs text-soft empty:hidden">
                     {!on && <p>Only existing chats are available right now.</p>}
-                    {on && !shown && <p>Loading people</p>}
+                    {on && !shown && <Waiting>Loading people</Waiting>}
                     {on && shown && reach && <Limits reach={reach} />}
                 </div>
             </div>

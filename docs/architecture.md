@@ -148,6 +148,8 @@ Discarding a draft never changes which network the person picked for a merged ch
 
 - Anything that covers the chat is a native modal dialog, so that nobody can type into or send from something they can't see. Menus in it open inside it, because the browser blocks everything outside.
 - `src/ui/layout.ts` alone decides what sits side by side. The chat keeps at least 360 pixels, so that its name and the sending account stay readable.
+- Whatever takes time shows a turning sign where its result will be (`Spinner` and `Waiting` in `src/ui/bits.tsx`), but only after a moment (`useLate`, `.late`), because a sign that flashes makes the app feel slower. While Beepette catches up, the open chat says so, and no list claims to be empty. The messages that arrive then get the "New messages" line, because the person may already be reading.
+- Movement is short, never holds up what the person does next, and is off for those who ask for less of it.
 - Message actions centre on the bubble and the avatar sits at its lower edge, so wrapping names, reactions and receipts cannot shift either.
 - `src/ui/chatActions.ts` lists what can be done to a chat, for menus, the palette and shortcuts alike. `src/ui/outgoing.ts` builds the messages and the notes that describe them from the same rules, so that they can't disagree.
 - Changing several chats (`src/ui/bulk.ts`) makes the same change to each that its own menu would, a few at a time, because Beeper has no request for several. Only chats that the open list shows can be picked. One that receives something new while it waits its turn is neither archived nor marked as read.
