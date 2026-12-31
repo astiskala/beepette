@@ -33,6 +33,7 @@ test("says that the first chats are on their way, and never that there are none"
         );
         await page.getByLabel("Username or email").fill(world.user);
         await page.getByLabel("Password").fill(world.password);
+        const asked = page.waitForRequest(/\/sync\?/, { timeout: 30_000 });
         await page.getByRole("button", { name: "Sign in" }).click();
 
         const waiting = page.getByRole("heading", { name: "Getting your chats" });
@@ -41,6 +42,8 @@ test("says that the first chats are on their way, and never that there are none"
         await expect(page.getByText("Inbox is clear")).toHaveCount(0);
         await expect(page.getByText("Pick a chat")).toHaveCount(0);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        // The jump would time out the shorter requests before it, and show the app as offline.
+        await asked;
         await page.clock.fastForward(75_000);
         await expect(page.getByText(/^Still working, 1:\d\d so far/)).toBeVisible();
 
