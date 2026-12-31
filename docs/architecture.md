@@ -37,7 +37,7 @@ For `connect-src/homeserver`, compare `connection` and `policy` in Workers Logs 
 
 A Durable Object groups failures. Its alarm raises a Workers Issue outside the visitor request. For both Workers, Cloudflare Notifications emails the maintainer on the first occurrence and after an hour of inactivity. For a single report, filter Cloudflare Traces by the response Ray ID to follow routing, rate limiting and storage. No app action waits for monitoring.
 
-After publication and every 15 minutes, GitHub Actions opens the hosted demo in a fresh browser, sends within the invented inbox and checks `/_reports/health`. Only the five-minute scheduled probe renews this heartbeat. A confirmed outage or 15 minutes without a probe fails the check even when the page still loads. The maintainer needs GitHub Actions failure emails enabled as a separate warning if Cloudflare stops running the monitor.
+Every five minutes the monitoring Worker checks the homepage, its security policy and the entry bundle, and two failures in a row raise an alert. `/_reports/health` answers 204 while those checks run and pass, and 503 after a confirmed outage or 15 minutes without a check. Nothing requests it automatically, so nothing warns if Cloudflare stops running the monitor.
 
 ## Feature counts
 
