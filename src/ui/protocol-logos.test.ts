@@ -3,6 +3,7 @@ import { protocolLogo } from "./protocol-logos.ts";
 
 it("has a distinct bundled logo for each known protocol", () => {
     const names = [
+        "Beeper",
         "Discord",
         "Google Chat",
         "Google Messages",
