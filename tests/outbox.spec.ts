@@ -47,6 +47,17 @@ test("says where each message was going and why it isn't there", async ({ page }
     await expect(item(page, FAILED)).toContainText("Beepette closed before it was sent.");
 });
 
+test("marks only the chosen message current when several belong to one chat", async ({ page }) => {
+    for (const words of [UNCERTAIN, BEHIND]) {
+        await item(page, words)
+            .getByRole("button", { name: /Bike shop/ })
+            .click();
+        await expect(log(page).locator("[data-found]")).toContainText(words);
+        await expect(list(page).locator("[aria-current]")).toHaveCount(1);
+        await expect(item(page, words).locator("[aria-current]")).toHaveAttribute("aria-current", "true");
+    }
+});
+
 test("goes to the message in its chat", async ({ page }) => {
     await item(page, FAILED)
         .getByRole("button", { name: /Jonah Whitlock/ })

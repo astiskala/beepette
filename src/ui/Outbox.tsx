@@ -10,7 +10,7 @@ import { exact, listTime } from "./format.ts";
 import { useUi } from "./state.ts";
 import { UnsentButtons } from "./UnsentButtons.tsx";
 import { STANDING_ICONS, shownAs, useExplained } from "./useStanding.ts";
-import { rowId } from "./useTarget.ts";
+import { rowId, useCurrentMessage } from "./useTarget.ts";
 
 /** Opens the chat where the message is. */
 function goTo(source: Source, { message: m, c }: OutboxRow): void {
@@ -22,8 +22,8 @@ function goTo(source: Source, { message: m, c }: OutboxRow): void {
 function OutboxItem({ row }: { row: OutboxRow }) {
     const source = useSource();
     const { dir } = useInbox();
-    const active = useUi((s) => s.selected !== undefined && s.selected === row.c?.id);
     const { message: m, accountId, stage, c } = row;
+    const active = useCurrentMessage(c, m.chatId, () => shownAs(source, m).id);
     const { explained } = useExplained(m);
     const Icon = STANDING_ICONS[stage];
     const name = c?.name ?? "A chat that is gone";

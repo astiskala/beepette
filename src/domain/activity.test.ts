@@ -56,6 +56,17 @@ describe("activity", () => {
         expect(found.counts).toEqual({ all: 3, mentions: 2, replies: 2, threads: 0 });
         expect(found.count).toBe(6);
     });
+    it("counts a replay once but keeps separate replies with identical words and times", () => {
+        const index = new SearchIndex();
+        const first = entry("one", { to: "question", text: "Yes" });
+        const second = { ...first, id: "two" };
+        index.restore([mine("question"), first, first]);
+        index.put({ ...first });
+        index.put(second);
+        const found = index.activity({ chatIds: ["a"], part: "all", most: 5, unread: { a: ["one", "two"] } });
+        expect(found.items.map((i) => i.entry.id).sort()).toEqual(["one", "two"]);
+        expect(found).toMatchObject({ counts: { all: 2, replies: 2 }, fresh: { a: 2 } });
+    });
     it("takes a reply that lists the person for a reply, unless it answers someone else", () => {
         const found = activity([
             mine("mine"),

@@ -122,6 +122,8 @@ Archiving on reply waits until the network has the message, so that one that fai
 
 ## Timeline and search
 
+Activity and the Outbox can list several messages from one conversation. Only the message marked in the timeline is current in those lists, by both chat and message id. Restoring a scroll position selects no message.
+
 Within one chat, the server's order holds, whatever the clocks say. A merged timeline starts at the point that every member has loaded to. Otherwise it would look complete while messages from one network were missing.
 
 `src/matrix/history.ts` loads older messages instead of the SDK's `scrollback`. When a long gap restarts a chat's timeline, `scrollback` can add a page that belonged to the old one, and the messages in the gap are then never requested. Going to a message or a date loads the same pages, one after another, so what is loaded never has holes. For a date it pauses after 50 of them and asks whether to go on.

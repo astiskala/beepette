@@ -27,7 +27,7 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 test("collects mentions and replies, with where each is from", async ({ page }) => {
     await activity(page).click();
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
     await expect(items(page).first()).toContainText(FOOD);
     await expect(item(page, FOOD)).toContainText("Replied to you");
     // Two chats are merged here, and this message came through one of them.
@@ -46,13 +46,25 @@ test("collects mentions and replies, with where each is from", async ({ page }) 
     await page.keyboard.press("ArrowRight");
     await expect(tab(page, "Replies")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(items(page)).toHaveCount(2);
+    await expect(items(page)).toHaveCount(3);
     await expect(item(page, CELERY)).toHaveCount(0);
+});
+
+test("marks only the chosen message current when several belong to one chat", async ({ page }) => {
+    await activity(page).click();
+    for (const words of ["I'll ring her today", "Thanks. We're speaking on Wednesday"]) {
+        await item(page, words)
+            .getByRole("button", { name: /Kavya Rao/ })
+            .click();
+        await expect(log(page).locator("[data-found]")).toContainText(words);
+        await expect(list(page).locator("[aria-current]")).toHaveCount(1);
+        await expect(item(page, words).locator("[aria-current]")).toHaveAttribute("aria-current", "true");
+    }
 });
 
 test("leaves chats unread until one is opened, and goes to the message", async ({ page }) => {
     await activity(page).click();
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
     await item(page, VOTED).getByRole("button").focus();
     await page.waitForTimeout(600);
     await expect(activity(page)).toHaveAccessibleName("Activity, 3 new");
@@ -64,7 +76,7 @@ test("leaves chats unread until one is opened, and goes to the message", async (
     await expect(log(page).locator("[data-found]")).toBeInViewport();
     await expect(activity(page)).toHaveAccessibleName("Activity, 2 new");
     await expect(item(page, CELERY).getByRole("img", { name: "New" })).toHaveCount(0);
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
 });
 
 test("keeps to a network or label, and back to everything", async ({ page }) => {
@@ -86,12 +98,12 @@ test("keeps to a network or label, and back to everything", async ({ page }) => 
     await expect(items(page)).toHaveCount(1);
     await expect(items(page)).toContainText(FOOD);
     await activity(page).click();
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
 });
 
 test("works from the keyboard", async ({ page }) => {
     await page.keyboard.press("2");
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
     await items(page).first().getByRole("button").focus();
     await page.keyboard.press("ArrowDown");
     await expect(item(page, CELERY).getByRole("button")).toBeFocused();
@@ -103,7 +115,7 @@ test("works from the keyboard", async ({ page }) => {
     await page.getByRole("button", { name: "Find a chat or action" }).click();
     await page.getByRole("combobox").fill("go to activity");
     await page.keyboard.press("Enter");
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
 });
 
 test("says when the index was cleared, and fills up again", async ({ page }) => {
@@ -123,7 +135,7 @@ test("says when the index was cleared, and fills up again", async ({ page }) => 
     await expect(items(page)).toHaveCount(0);
     await expect(activity(page)).toHaveAccessibleName("Activity");
     await page.getByRole("button", { name: "Rebuild the index" }).click();
-    await expect(items(page)).toHaveCount(4);
+    await expect(items(page)).toHaveCount(5);
 });
 
 test.describe("on a phone", () => {
@@ -131,7 +143,7 @@ test.describe("on a phone", () => {
 
     test("fits, passes the accessibility rules, and comes back from a chat", async ({ page }) => {
         await activity(page).tap();
-        await expect(items(page)).toHaveCount(4);
+        await expect(items(page)).toHaveCount(5);
         const wcag = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
         for (const colorScheme of ["light", "dark"] as const) {
             await page.emulateMedia({ colorScheme });
@@ -143,7 +155,7 @@ test.describe("on a phone", () => {
         await item(page, CELERY).getByRole("button").tap();
         await expect(log(page).locator("[data-found]")).toBeInViewport();
         await page.goBack();
-        await expect(items(page)).toHaveCount(4);
+        await expect(items(page)).toHaveCount(5);
     });
 });
 
