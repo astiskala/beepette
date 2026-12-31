@@ -138,33 +138,36 @@ A chat isn't started this way when the person has two accounts on the network, b
 
 Bridges have an API for this below `/_matrix/provision/v3`. Beepette asks for it at `/_matrix/client/unstable/com.beeper.bridge/{bridge}/_matrix/provision/v3`, where `{bridge}` is the chat's `com.beeper.bridge_name`.
 
-| Part                                                                                                                                  | Source                                                                                                               | Checked |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------- |
-| The address in front of the API                                                                                                       | Community: [samtal][samtal]. That `com.beeper.bridge_name` is the name to use there is inferred                      | No      |
-| `capabilities`, `logins`, `contacts`, `resolve_identifier`, `search_users`, `create_dm`, `create_group`, with the login in `login_id` | Published: [mautrix-go][go-provisioning]                                                                             | No      |
-| `group_creation.group` in `capabilities`: whether a name or people are allowed or required, and their lengths                         | Published: [mautrix-go][go-network]. Names are [measured in bytes][go-create], and the people don't include yourself | No      |
-| `mxid` and `failed_participants` in the answer of `create_group`                                                                      | Published: [mautrix-go][go-create]                                                                                   | No      |
+| Part                                                                                                          | Source                                                                                                               | Checked                           |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| The address in front of the API                                                                               | Community: [samtal][samtal]. That `com.beeper.bridge_name` is the name to use there was observed                     | Yes                               |
+| `capabilities`, and `contacts` with the login in `login_id`                                                   | Published: [mautrix-go][go-provisioning]                                                                             | Yes, on the networks marked below |
+| `logins`, `resolve_identifier`, `search_users`, `create_dm`, `create_group`, with the login in `login_id`     | Published: [mautrix-go][go-provisioning]                                                                             | No                                |
+| `group_creation.group` in `capabilities`: whether a name or people are allowed or required, and their lengths | Published: [mautrix-go][go-network]. Names are [measured in bytes][go-create], and the people don't include yourself | Yes, except the greatest lengths  |
+| `mxid` and `failed_participants` in the answer of `create_group`                                              | Published: [mautrix-go][go-create]                                                                                   | No                                |
 
 - Nothing is offered unless the bridge answers `capabilities` at that address. Members of groups can still be written to as above.
 - The login is always named, because the bridge would pick one by itself. It is the `fi.mau.receiver` of the account's chats. If none names one, it is the only one that `logins` lists.
 - A group whose answer is lost isn't asked for again, as it may exist. Some networks return the group there is already with the same people.
 
-What the published bridges declare. Beepette reads it from the bridge each time, so this table is not in the code:
+What the bridges declare. Beepette reads it from the bridge each time, so this table is not in the code. An asterisk marks networks where Beeper's own bridge was seen to declare the same kinds of lookup and the same needs of a group:
 
-| Network                                      | Finds people by                               | Groups                                        |
-| -------------------------------------------- | --------------------------------------------- | --------------------------------------------- |
-| [WhatsApp][wa-caps]                          | Contacts, phone number                        | 1 or more people, name optional               |
-| [Signal][si-caps]                            | Contacts, phone number, username              | Name required                                 |
-| [Telegram][tg-caps]                          | Contacts, phone number, username, name search | 1 to 200 people, name required                |
-| [Google Messages][gm-caps]                   | Contacts, any phone number                    | 2 or more people. RCS can ask for a name      |
-| [Messenger][meta-caps], [Instagram][ig-caps] | Name search                                   | 2 to 250 people, no name                      |
-| [Slack][slack-caps]                          | Name search                                   | Group messages of 2 to 8 people. Not channels |
-| [X][x-caps]                                  | Username                                      | None                                          |
-| [LinkedIn][li-caps]                          | Name search                                   | 2 or more people, name required               |
-| [LINE][line-caps]                            | Contacts, name search                         | 1 to 100 people, name optional                |
-| [GroupMe][groupme-caps]                      | Contacts                                      | Name required                                 |
+| Network                                          | Finds people by                               | Groups                                        |
+| ------------------------------------------------ | --------------------------------------------- | --------------------------------------------- |
+| [WhatsApp][wa-caps]\*                            | Contacts, phone number                        | 1 or more people, name optional               |
+| [Signal][si-caps]\*                              | Contacts, phone number, username              | Name required                                 |
+| [Telegram][tg-caps]\*                            | Contacts, phone number, username, name search | 1 to 200 people, name required                |
+| [Google Messages][gm-caps]\*                     | Contacts, any phone number                    | 2 or more people. RCS can ask for a name      |
+| [Messenger][meta-caps]\*, [Instagram][ig-caps]\* | Name search                                   | 2 to 250 people, no name                      |
+| [Slack][slack-caps]                              | Name search                                   | Group messages of 2 to 8 people. Not channels |
+| [X][x-caps]                                      | Username                                      | None                                          |
+| [LinkedIn][li-caps]\*                            | Name search                                   | 2 or more people, name required               |
+| [LINE][line-caps]                                | Contacts, name search                         | 1 to 100 people, name optional                |
+| [GroupMe][groupme-caps]                          | Contacts                                      | Name required                                 |
+| Discord\*                                        | Contacts, name search                         | 1 or more people, name optional               |
+| WeChat\*                                         | Contacts, phone number, username              | 2 or more people, no name                     |
 
-The bridges for Discord, Google Chat, Bluesky and Zulip declare none of this.
+For Discord and WeChat this was only observed. The [published Discord bridge](https://github.com/mautrix/discord), and those for Google Chat, Bluesky and Zulip, declare none of it.
 
 ## Permitted requests
 
@@ -214,7 +217,7 @@ Beyond the rows marked "No":
 - That messages stay readable over days or weeks of use.
 - Comparing emojis with one of Beeper's own apps, and getting the backup key from it. [Beeper's guide][verify] describes this between its apps.
 - Two accounts on one network.
-- New chats and groups through a bridge, on every network, and whether the bridges that Beeper runs declare the same as the published ones.
+- Looking someone up and making a chat or group through a bridge, on every network. For networks without an asterisk [above](#new-chats-and-groups), also what Beeper's own bridge declares.
 - Whether Beeper drops a repeated transaction id.
 - That a network's own app removes a message deleted here, or shows a poll or vote made here. Beeper's apps did.
 - Changing the disappearing timer on networks other than WhatsApp.

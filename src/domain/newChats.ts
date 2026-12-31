@@ -10,6 +10,13 @@ export interface Reachable extends Pick<Participant, "id" | "name" | "picture"> 
     chatId?: string;
 }
 
+/** Whether a network has told who this is. Without a name, a person goes by their id, which nobody can recognise. */
+export const hasName = ({ id, name }: Pick<Participant, "id" | "name">): boolean => name !== id;
+
+/** Puts people in order: by name, and after them those who only have a phone number or the like. */
+export const byName = (a: { name: string }, b: { name: string }): number =>
+    Number(/\p{L}/u.test(b.name)) - Number(/\p{L}/u.test(a.name)) || a.name.localeCompare(b.name);
+
 /** The ways a network can find someone who isn't in the person's contacts. */
 export interface Ways {
     /** By phone number with its country code. */

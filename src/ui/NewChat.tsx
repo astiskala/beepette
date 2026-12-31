@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { newContacts } from "../domain/direct.ts";
 import { forwardOptions, type Conversation } from "../domain/inbox.ts";
-import type { Reachable } from "../domain/newChats.ts";
+import { byName, type Reachable } from "../domain/newChats.ts";
 import { fold } from "../domain/text.ts";
 import type { Chat } from "../domain/types.ts";
 import type { Starter } from "../source/source.ts";
@@ -59,7 +59,7 @@ function useContacts(reach: Reach[] | undefined, begin: (starter: Starter, perso
                     detail: `${placeName(from, dir)} · In ${from.name}`,
                     start: () => void startDirect(source, all, from, person.id, person.name),
                 })),
-        ].sort((a, b) => a.person.name.localeCompare(b.person.name));
+        ].sort((a, b) => byName(a.person, b.person));
     }, [reach, chats, dir, all, source, begin]);
 }
 

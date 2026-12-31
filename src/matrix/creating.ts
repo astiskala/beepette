@@ -1,7 +1,7 @@
 /** @file Starts chats and groups on one of the person's accounts, through the bridge that holds it. */
 
 import { MatrixError, type MatrixClient } from "matrix-js-sdk";
-import { groupProblem, lookupFor, type Reachable } from "../domain/newChats.ts";
+import { byName, groupProblem, hasName, lookupFor, type Reachable } from "../domain/newChats.ts";
 import type { Account, Chat } from "../domain/types.ts";
 import { Unseen, type MadeGroup, type Snapshot, type Source, type Starter } from "../source/source.ts";
 import * as bridge from "./bridgeCalls.ts";
@@ -147,7 +147,7 @@ class BridgeStarter implements Starter {
         for (const p of contacts ?? []) people.set(p.id, p);
         for (const p of this.known()) people.set(p.id, { ...p, ...people.get(p.id) });
         return {
-            people: [...people.values()].map(this.withChat).sort((a, b) => a.name.localeCompare(b.name)),
+            people: [...people.values()].map(this.withChat).sort(byName),
             complete: contacts !== undefined,
         };
     }
@@ -158,7 +158,7 @@ class BridgeStarter implements Starter {
             .filter((c) => !c.aside)
             .flatMap((c) =>
                 c.participants
-                    .filter((p) => p.role === "person")
+                    .filter((p) => p.role === "person" && hasName(p))
                     .map(({ id, name, picture }) => ({
                         ...{ id, name, ...(picture ? { picture } : {}) },
                         ...(c.group ? { detail: `In ${c.name}` } : {}),

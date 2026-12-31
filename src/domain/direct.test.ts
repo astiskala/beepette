@@ -36,6 +36,17 @@ describe("new chat", () => {
         expect(newContacts(chats).map((c) => c.from.id)).toEqual(["group", "other"]);
         expect(newContacts([...chats, chat("direct", { aside: "hidden" })])).toEqual([{ from: other, person: dana }]);
     });
+    it("leaves out people without a name, and puts bare numbers last", () => {
+        const person = (id: string, name: string): Participant => ({ id, name, role: "person" });
+        const participants = [
+            person("1", "+15550100"),
+            person("@x:y", "@x:y"),
+            person("3", "Émile"),
+            person("4", "Zoe"),
+        ];
+        const names = newContacts([chat("mixed", { group: true, participants })]).map((c) => c.person.name);
+        expect(names).toEqual(["Émile", "Zoe", "+15550100"]);
+    });
     it("skips requests, hidden groups and groups without a clear account", () => {
         expect(
             newContacts([

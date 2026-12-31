@@ -1,5 +1,6 @@
 /** @file Finds people across the chats of one account, to write to them directly or add them to a group. */
 
+import { byName, hasName } from "./newChats.ts";
 import type { Chat, Participant } from "./types.ts";
 
 /** The account a chat goes through. Undefined when that isn't certain. */
@@ -43,7 +44,7 @@ export function newContacts(chats: Chat[]): { from: Chat; person: Participant }[
             const account = accountOf(from);
             if (from.group !== group || account === undefined || (group && from.aside)) continue;
             for (const person of from.participants) {
-                if (person.role !== "person") continue;
+                if (person.role !== "person" || !hasName(person)) continue;
                 const key = JSON.stringify([account, person.id]);
                 if (seen.has(key)) continue;
                 seen.add(key);
@@ -51,5 +52,5 @@ export function newContacts(chats: Chat[]): { from: Chat; person: Participant }[
             }
         }
     }
-    return contacts.sort((a, b) => a.person.name.localeCompare(b.person.name));
+    return contacts.sort((a, b) => byName(a.person, b.person));
 }

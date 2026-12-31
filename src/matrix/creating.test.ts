@@ -116,6 +116,17 @@ it("lists contacts and the people in chats, with the chat there is with them", a
     expect(asked("contacts")[0]?.url.searchParams.get("user_id")).toBe(ME);
 });
 
+it("leaves out people whose name isn't known, unless the contacts have it", async () => {
+    answers.contacts = { contacts: [{ id: "3", name: "Maren", mxid: MAREN }] };
+    const nameless = [
+        ...group("one"),
+        member(MAREN, MAREN),
+        member("@whatsapp_4:beeper.local", "@whatsapp_4:beeper.local"),
+    ];
+    const { people: known } = await only(await open([CHAT, nameless])).people();
+    expect(known.map((p) => p.name)).toEqual(["Dana Reyes", "Eve", "Maren"]);
+});
+
 it("still lists the people in chats when the contacts can't be read", async () => {
     answers.contacts = [500, "M_UNKNOWN"];
     const starter = only(await open([CHAT, group("one")]));
