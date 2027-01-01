@@ -68,7 +68,7 @@ export function previewOf(m: Message, group: boolean): string {
 }
 
 /** The part of a name before the first space. */
-const firstName = (name: string) => name.split(" ")[0] ?? name;
+const firstName = (name: string) => name.split(" ", 1)[0] ?? name;
 
 /** What to call a message without words of its own, after "reacted to". */
 const THINGS: Partial<Record<Body["kind"], string>> = {

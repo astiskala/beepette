@@ -22,6 +22,9 @@ const BIGGEST = 320;
  */
 const BY_ITSELF = 15e6;
 
+/** With a small picture that looks as good, a photo of more bytes than this shows that instead, until it is opened. */
+const HEAVY = 200e3;
+
 /** The size of the space for a picture. It is known before the picture loads, so nothing jumps when it does. */
 function boxOf({ width = 240, height = 180 }: Media) {
     const scale = Math.min(1, BIGGEST / width, BIGGEST / height);
@@ -79,16 +82,19 @@ const useStill = (): boolean => {
     return !autoplay || wantsLessMotion(motion);
 };
 
+/** Whether the person told their browser to use less data. Only Chrome says so, and the page's types don't know it. */
+const savesData = (): boolean => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+
 /** Whether files load by themselves. The person's own always do, or a photo would hide right after it was sent. */
-const useAutoLoad = (m: Message): boolean => useUi((s) => s.autoLoad) || m.mine;
+const useAutoLoad = (m: Message): boolean => (useUi((s) => s.autoLoad) && !savesData()) || m.mine;
 
 /** Whether a photo waits for a click, and whether its smaller picture will do for now. */
-function useHold(m: Message, { mime, bytes = 0, preview }: Media, asked: boolean) {
+function useHold(m: Message, { mime, bytes = 0, preview, sharp }: Media, asked: boolean) {
     const auto = useAutoLoad(m);
     const still = useStill();
     const gif = mime === "image/gif";
     const paused = gif && still && !asked;
-    const small = !!preview && !asked && (gif ? paused : bytes > 1e6);
+    const small = !!preview && !asked && (gif ? paused : bytes > (sharp ? HEAVY : 1e6));
     return { paused, small, wait: !asked && (!auto || (!small && (paused || bytes > BY_ITSELF))) };
 }
 
@@ -133,6 +139,7 @@ export function Picture({ m, media }: { m: Message; media: Media }) {
                     <img
                         src={url}
                         alt={media.caption ?? media.name}
+                        decoding="async"
                         onError={() => setBroken(true)}
                         className="size-full object-contain"
                     />
@@ -266,7 +273,7 @@ export function Player({
     url,
     media,
     loading = false,
-    onStart = () => undefined,
+    onStart,
 }: {
     url: string | undefined;
     media: Media;
@@ -282,7 +289,7 @@ export function Player({
     const what = media.kind === "voice" ? "voice message" : media.name;
     const time = loading ? "Loading" : minutes(at || length);
     const play = () => {
-        onStart();
+        onStart?.();
         setWanted(true);
         const el = audio.current;
         if (!url || !el) return;

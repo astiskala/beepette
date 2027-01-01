@@ -42,6 +42,7 @@ Rules that follow:
 - **Trust.** `m.bridge`, features and merged-chat records count only from the person or a `beeper.local` account, where Beeper's bridges live. Delivery reports count only from the bridge's bot, and an attached sender name only from the bridge's server. Anyone in a room could fake them otherwise.
 - **Compare ids, never names.** One connection can appear under two display names.
 - **Records must agree.** If two `m.bridge` records name different networks or accounts, or the newest names no account while an older one does, the chat is read-only.
+- **The older name is skipped.** Bridges also write the record as `uk.half-shot.bridge` ([mautrix-go][go-portal]). Beepette asks the server to leave it out of a sync, and drops it if it comes. Whether Beeper's server leaves it out is unverified.
 - **SMS and RCS are one network.** The [Google Messages bridge][gm] uses the ids `gmessages-sms` and `gmessages-rcs` for one connection.
 
 ## Chat state

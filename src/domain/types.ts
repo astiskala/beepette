@@ -227,6 +227,8 @@ export interface Media {
     loops?: boolean;
     /** A smaller picture can be loaded in place of the whole file. */
     preview?: boolean;
+    /** That one is large enough to look as good in a chat. */
+    sharp?: boolean;
     caption?: string;
     rich?: Rich[];
 }

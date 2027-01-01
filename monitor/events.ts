@@ -187,7 +187,7 @@ export async function parse(request: Request): Promise<Report[]> {
     const u = new URL(request.url);
     const [, group, release] = /^\/_reports\/(app|csp)\/([a-f0-9]{8})$/.exec(u.pathname) ?? [];
     if (!release || u.origin !== origin || u.search || request.method !== "POST") return [];
-    const type = request.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+    const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim() ?? "";
     const internal = group === "app";
     if (
         internal
@@ -372,7 +372,7 @@ export type Count = [string, number, number];
 export async function usage(request: Request): Promise<Count[]> {
     if (
         request.headers.get("origin") !== origin ||
-        request.headers.get("content-type")?.split(";")[0] !== "text/plain"
+        request.headers.get("content-type")?.split(";", 1)[0] !== "text/plain"
     ) {
         return [];
     }

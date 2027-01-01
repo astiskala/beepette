@@ -189,10 +189,17 @@ function attachment(type: "m.image" | "m.sticker" | "m.audio" | "m.video" | "m.f
             ? { levels: waveform.slice(0, 1000).map((v) => Math.min(1, Math.max(0, (num(v) ?? 0) / 1024))) }
             : {}),
         ...(info["fi.mau.gif"] === true ? { loops: true } : {}),
-        ...(info.thumbnail_url || info.thumbnail_file ? { preview: true } : {}),
+        ...(info.thumbnail_url || info.thumbnail_file
+            ? { preview: true, ...(isSharp(obj(info.thumbnail_info)) ? { sharp: true } : {}) }
+            : {}),
         ...(captioned ? { caption: text, ...rest } : {}),
     };
 }
+
+/** The longest side from which a small picture looks sharp in a chat, in pixels: twice the most room it gets there. */
+const SHARP = 640;
+/** Whether a small picture is that large, as its sender says. */
+const isSharp = ({ w, h }: Json): boolean => Math.max(num(w) ?? 0, num(h) ?? 0) >= SHARP;
 
 /** Whether and when a message disappears. An edit may leave the timer out, which doesn't make the message stay. */
 export const disappears = (e: MatrixEvent) =>

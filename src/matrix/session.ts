@@ -24,7 +24,7 @@ import { callDesk } from "./remoteDesk.ts";
 import type { Saved } from "./saved.ts";
 import { MatrixSource } from "./source.ts";
 import { CANT_SAVE } from "./status.ts";
-import { EncryptedSyncStore } from "./syncStore.ts";
+import { EncryptedSyncStore, syncOptions, trimmed } from "./syncStore.ts";
 
 /** What signing in gives, which is all that is needed to connect again. */
 export interface Credentials {
@@ -160,9 +160,11 @@ export class Connection {
         };
         this.client = sdk.createClient({
             baseUrl: homeserver,
-            fetchFn: guardedFetch(homeserver, this.guard),
+            fetchFn: trimmed(guardedFetch(homeserver, this.guard)),
             store: this.store,
             localTimeoutMs: REQUEST_LIMIT,
+            // Otherwise it keeps asking Beeper for the servers that calls go through.
+            disableVoip: true,
             // The library would repeat a message by itself after a lost connection. The outbox decides that instead.
             scheduler: new sdk.MatrixScheduler(undefined, () => null),
             logger: silent,
@@ -233,7 +235,7 @@ export class Connection {
         const token = await this.store.getSavedSyncToken();
         if (this.ended()) return;
         if (!token) this.source.setStatus({ kind: "connecting", text: "Getting your chats", syncing: true });
-        await this.client.startClient({ initialSyncLimit: 1, lazyLoadMembers: true, disablePresence: true });
+        await this.client.startClient(syncOptions(this.who.userId));
     }
 
     /** Shows that the chats are current, or that they can't be saved. */

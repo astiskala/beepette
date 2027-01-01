@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import emoji from "emojibase-data/en/compact.json" with { type: "json" };
@@ -139,7 +140,9 @@ function liveFiles(bundle: Rolldown.OutputBundle, built: string[]): string[] {
     const demo = scriptsFor(bundle, ["index.html", "src/demo/demo.ts", "src/ui/App.tsx"]);
     checkSize(bundle, start, "Sign-in scripts", 310_000);
     checkSize(bundle, demo, "Demo scripts", 860_000);
-    checkSize(bundle, new Set(built), "All assets", 8_000_000);
+    const inbox = ["src/matrix/session.ts", "matrix-js-sdk/lib/rust-crypto/index.js", "src/ui/App.tsx"];
+    checkSize(bundle, new Set([...start, ...scriptsFor(bundle, inbox)]), "Inbox scripts", 1_600_000);
+    checkSize(bundle, new Set(built), "All assets", 7_200_000);
     const shared = new Set([...start, ...demo, ...scriptsFor(bundle, ["src/ui/App.tsx"], true)]);
     return built.filter((name) => !shared.has(name) && (name.endsWith(".js") || name.endsWith(".wasm")));
 }
@@ -203,6 +206,42 @@ const picker: Plugin = {
     },
 };
 
+/** What the client of matrix-js-sdk imports for calls and the experimental kind of sync. */
+const CALLS =
+    /^\.\/(?:webrtc\/(?:call|callEventHandler|groupCall|groupCallEventHandler|mediaHandler)|matrixrtc\/(?:MatrixRTCSessionManager|types)|sliding-sync-sdk|rtcTransportsCachedValue)\.js$/;
+/** Packages that matrix-js-sdk needs little of, with what stands in for each. */
+const LEAN: Record<string, string> = {
+    "matrix-events-sdk": "events",
+    re2js: "globs",
+    unhomoglyph: "lookalikes",
+};
+
+/** Code that must not reach the app again, whatever brings it: what is left out above, and what only that needs. */
+const UNWANTED =
+    /\/node_modules\/(?:matrix-events-sdk|matrix-js-sdk\/lib\/(?:matrixrtc|webrtc)|matrix-widget-api|re2js|sdp-transform|unhomoglyph)\/.+/;
+
+/**
+ * Leaves out what matrix-js-sdk brings along for features that Beepette doesn't have. It can't be told to, so the
+ * files in `src/matrix/lean` take the place of those parts. If a new version needs more of one, the build fails.
+ */
+const lean: Plugin = {
+    name: "lean-sdk",
+    enforce: "pre",
+    resolveId(id, importer) {
+        if (!importer?.includes("/matrix-js-sdk/lib/")) return undefined;
+        const calls = importer.endsWith("/matrix-js-sdk/lib/client.js") && CALLS.test(id);
+        const name = calls ? "calls" : LEAN[id];
+        return name && resolve(`src/matrix/lean/${name}.ts`);
+    },
+    generateBundle(_, bundle) {
+        for (const file of Object.values(bundle)) {
+            if (file.type !== "chunk") continue;
+            const back = Object.keys(file.modules).find((id) => UNWANTED.test(id) && file.modules[id]?.renderedLength);
+            if (back) throw new Error(`Unwanted code in ${file.fileName}: ${back}`);
+        }
+    },
+};
+
 export default defineConfig({
     // The app has one page, so any other address is a mistake and not another way in.
     appType: "mpa",
@@ -223,16 +262,20 @@ export default defineConfig({
     build: {
         target: "es2024",
         rolldownOptions: {
+            // The library doesn't say so, but importing one of its files changes nothing elsewhere. What it exports and
+            // nobody uses then stays out, such as its code for widgets.
+            treeshake: { moduleSideEffects: [{ test: /\/matrix-js-sdk\/lib\//, sideEffects: false }] },
             output: {
                 codeSplitting: {
                     includeDependenciesRecursively: false,
                     groups: [
+                        // Apart from the page's own code, so that a new version of that isn't a new download of React.
+                        { name: "react", test: /node_modules\/(?:react|react-dom|scheduler)\// },
                         {
                             name: "matrix-http",
                             test: /node_modules\/matrix-js-sdk\/lib\/(?:http-api|oauth|autodiscovery|pushprocessor|crypto\/store)\b/,
                             includeDependenciesRecursively: true,
                         },
-                        { name: "matrix-events", test: /node_modules\/matrix-events-sdk\// },
                         { name: "crypto", test: /node_modules\/@matrix-org\/matrix-sdk-crypto-wasm\// },
                         {
                             name: "controls",
@@ -246,6 +289,7 @@ export default defineConfig({
     plugins: [
         react(),
         picker,
+        lean,
         tailwindcss(),
         offline(),
         {

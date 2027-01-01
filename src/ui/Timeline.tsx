@@ -57,7 +57,7 @@ const WINDOW = 200;
 
 /** The way back to the end of a chat, which also says when something arrived there. */
 function Latest({ newest, onClick }: { newest: Message | undefined; onClick: () => void }) {
-    const [left] = useState(newest && rowId(newest));
+    const [left] = useState(() => newest && rowId(newest));
     const arrived = !!newest && !newest.mine && rowId(newest) !== left;
     return (
         <>

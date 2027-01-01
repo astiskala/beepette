@@ -28,7 +28,10 @@ function memberChange(room: Room, e: MatrixEvent, me: string, bots: string[]): C
     const role = roleOf(id, me, { ...before, ...now }, bots);
     const what = moved(str(before.membership), str(now.membership), e.getSender() === id);
     if (!what || (role !== "person" && role !== "self")) return undefined;
-    const who = id === me ? "You" : (str(now.displayname) ?? str(before.displayname) ?? room.getMember(id)?.name ?? id);
+    const who =
+        id === me
+            ? "You"
+            : (str(now.displayname) ?? str(before.displayname) ?? room.getMember(id)?.rawDisplayName ?? id);
     return { who, what };
 }
 
