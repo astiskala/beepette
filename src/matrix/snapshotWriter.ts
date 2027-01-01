@@ -32,12 +32,21 @@ export class SnapshotWriter {
                 try {
                     await this.write();
                     this.savedAt = Date.now();
+                    this.postpone();
                 } catch {
                     this.changed();
                 }
             });
         }
         return this.writing;
+    }
+
+    /** Plans the next save again, counted from the one that just ended. */
+    private postpone(): void {
+        if (this.timer === undefined) return;
+        clearTimeout(this.timer);
+        this.timer = undefined;
+        this.changed();
     }
 
     /** Stops saving for good, so that nothing is written after signing out. */

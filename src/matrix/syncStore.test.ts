@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as sdk from "matrix-js-sdk";
 import type { ISyncResponse } from "matrix-js-sdk";
-import { EncryptedSyncStore, syncOptions } from "./syncStore.ts";
+import { EncryptedSyncStore, syncOptions, trimmed } from "./syncStore.ts";
 import type { Vault } from "../storage/vault.ts";
 import { FRIEND, ME, text } from "./testing.ts";
 
@@ -131,9 +131,13 @@ describe("the saved sync", () => {
         };
         const types = async (of: EncryptedSyncStore, id: string) =>
             (await of.getSavedSync())?.roomsData.join[id]?.state?.events.map((e) => e.type);
+        const load = trimmed(() =>
+            Promise.resolve(Response.json({ next_batch: "one", rooms: { join: { "!a:s": both() } } })),
+        );
+        const data = (await (await load("https://matrix.example/_matrix/client/v3/sync")).json()) as ISyncResponse;
+        expect(data.rooms.join["!a:s"]?.state?.events.map((e) => e.type)).toEqual(["m.bridge"]);
         const store = new EncryptedSyncStore(vault);
-        await store.setSyncData({ next_batch: "one", rooms: { join: { "!a:s": both() } } } as unknown as ISyncResponse);
-        expect(await types(store, "!a:s")).toEqual(["m.bridge"]);
+        await store.setSyncData(data);
         await store.flush();
         for (const name of records.keys()) if (name !== "sync") records.set(name, { "!old:s": both() });
         const later = new EncryptedSyncStore(vault);

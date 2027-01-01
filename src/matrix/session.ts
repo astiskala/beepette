@@ -24,7 +24,7 @@ import { callDesk } from "./remoteDesk.ts";
 import type { Saved } from "./saved.ts";
 import { MatrixSource } from "./source.ts";
 import { CANT_SAVE } from "./status.ts";
-import { EncryptedSyncStore, syncOptions } from "./syncStore.ts";
+import { EncryptedSyncStore, syncOptions, trimmed } from "./syncStore.ts";
 
 /** What signing in gives, which is all that is needed to connect again. */
 export interface Credentials {
@@ -160,7 +160,7 @@ export class Connection {
         };
         this.client = sdk.createClient({
             baseUrl: homeserver,
-            fetchFn: guardedFetch(homeserver, this.guard),
+            fetchFn: trimmed(guardedFetch(homeserver, this.guard)),
             store: this.store,
             localTimeoutMs: REQUEST_LIMIT,
             // Otherwise it keeps asking Beeper for the servers that calls go through.

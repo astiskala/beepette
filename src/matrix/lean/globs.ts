@@ -4,7 +4,7 @@
  */
 
 /** One step of a pattern: a character, any one character, or any number of them. */
-type Step = { char: string } | "one" | "many";
+type Step = Same | "one" | "many";
 
 /** What may stand before and after a match. */
 type Edge = "text" | "word" | "anywhere";
@@ -20,17 +20,29 @@ const NEVER = "[^\\s\\S]";
 const PIECE = /\\(.)|(\.\*)|(\.)|([^\\[\](){}|^$+?*])/gsuy;
 /** A character that can be part of a word. Only those of English count, as in re2js. */
 const WORD = /^\w$/;
+/** The same when case is ignored, which adds the old long s and the sign for kelvin, as in re2js. */
+const WORD_IN_ANY_CASE = /^\w$/iu;
 
-/** Gives a character the form in which it is compared. */
-type Fold = (char: string) => string;
+/** Whether a character counts as the one in the pattern. */
+type Same = (char: string) => boolean;
+/** Makes that check for a character of the pattern. */
+type Compare = (wanted: string) => Same;
+
+/** Tells letters apart by case. */
+const exactly: Compare = (wanted) => (char) => char === wanted;
+/** Ignores case as Unicode defines it, which lower case alone misses: the two small forms of sigma are the same. */
+const inAnyCase: Compare = (wanted) => {
+    const pattern = new RegExp(`^${wanted.replace(/[$()*+./?[\\\]^{|}]/, "\\$&")}$`, "iu");
+    return (char) => char === wanted || pattern.test(char);
+};
 
 /** Reads the steps of a pattern. Throws at anything the library didn't write before, rather than match it wrongly. */
-function stepsOf(source: string, fold: Fold): Step[] {
+function stepsOf(source: string, compare: Compare): Step[] {
     const pieces = [...source.matchAll(PIECE)];
     if (pieces.reduce((n, [piece]) => n + piece.length, 0) !== source.length) throw new Error("Unknown pattern");
     return pieces.map(([, escaped, many, one, plain]) => {
         if (many) return "many";
-        return one ? "one" : { char: fold(escaped ?? plain ?? "") };
+        return one ? "one" : compare(escaped ?? plain ?? "");
     });
 }
 
@@ -41,20 +53,21 @@ class Pattern {
 
     constructor(
         source: string,
-        private readonly fold: Fold,
+        compare: Compare,
+        private readonly word: RegExp,
     ) {
         const form = FORMS.find(([, before, after]) => source.startsWith(before) && source.endsWith(after));
         const [edge, before, after] = form ?? ["anywhere", "", ""];
         const inner = source.slice(before.length, source.length - after.length);
         this.edge = edge;
-        this.steps = inner === NEVER ? undefined : stepsOf(inner, fold);
+        this.steps = inner === NEVER ? undefined : stepsOf(inner, compare);
     }
 
     /** Whether the pattern is in this text. Follows every way to match at once, one character after another. */
     test(text: string): boolean {
         const { steps } = this;
         if (!steps) return false;
-        const chars = Array.from(text, this.fold);
+        const chars = Array.from(text);
         let at = new Set<number>();
         for (let i = 0; i <= chars.length; i++) {
             if (this.isEdge(chars[i - 1])) at.add(0);
@@ -68,7 +81,7 @@ class Pattern {
 
     /** Whether a match may begin or end beside this character, or at the end of the text. */
     private isEdge(beside: string | undefined): boolean {
-        return beside === undefined || this.edge === "anywhere" || (this.edge === "word" && !WORD.test(beside));
+        return beside === undefined || this.edge === "anywhere" || (this.edge === "word" && !this.word.test(beside));
     }
 }
 
@@ -78,8 +91,8 @@ function onward(steps: Step[], at: Set<number>, char: string | undefined): Set<n
     for (const n of at) {
         const step = steps[n];
         if (step === undefined || char === undefined) continue;
-        if (typeof step === "object") {
-            if (step.char === char) next.add(n + 1);
+        if (typeof step === "function") {
+            if (step(char)) next.add(n + 1);
         } else if (char !== "\n") next.add(step === "many" ? n : n + 1);
     }
     return next;
@@ -90,5 +103,7 @@ export const RE2JS = {
     CASE_INSENSITIVE: 1,
     /** Gets a pattern ready. */
     compile: (source: string, flags = 0): Pattern =>
-        new Pattern(source, flags === RE2JS.CASE_INSENSITIVE ? (c) => c.toLowerCase() : (c) => c),
+        flags === RE2JS.CASE_INSENSITIVE
+            ? new Pattern(source, inAnyCase, WORD_IN_ANY_CASE)
+            : new Pattern(source, exactly, WORD),
 };

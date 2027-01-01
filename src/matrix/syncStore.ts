@@ -34,7 +34,10 @@ export function syncOptions(me: string): IStartClientOpts {
     return { initialSyncLimit: 1, lazyLoadMembers: true, disablePresence: true, filter };
 }
 
-/** Drops the state that isn't read, which a server may send all the same. */
+/**
+ * Drops the state that isn't read, which a server may send all the same. What is among the messages stays, because a
+ * read position may point to it.
+ */
 function trim(rooms: IRooms["join"]): void {
     for (const { state, state_after } of Object.values(rooms)) {
         for (const part of [state, state_after]) {
@@ -44,6 +47,23 @@ function trim(rooms: IRooms["join"]): void {
         }
     }
 }
+
+/** Drops that state from a sync as it arrives, before the library keeps it in memory. */
+export const trimmed =
+    (load: typeof fetch): typeof fetch =>
+    async (input, init) => {
+        const answer = await load(input, init);
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (!answer.ok || !url.pathname.endsWith("/sync")) return answer;
+        const read = answer.json.bind(answer);
+        answer.json = async () => {
+            const data = (await read()) as Partial<ISyncResponse>;
+            const rooms = data.rooms as Partial<IRooms> | undefined;
+            if (rooms?.join) trim(rooms.join);
+            return data;
+        };
+        return answer;
+    };
 
 /** What is saved beside the joined chats: the sync position, the account's settings, and rooms the person isn't in. */
 interface Meta {
@@ -105,7 +125,6 @@ export class EncryptedSyncStore extends MemoryStore {
         for (const id of [...Object.keys(rooms?.join ?? {}), ...Object.keys(rooms?.leave ?? {})]) {
             this.changed.add(partOf(id));
         }
-        if (rooms?.join) trim(rooms.join);
         this.sync.accumulate(data);
         this.pending = true;
         return Promise.resolve();

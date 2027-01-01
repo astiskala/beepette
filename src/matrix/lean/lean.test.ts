@@ -26,6 +26,10 @@ describe("the patterns of push rules", () => {
         ["a.a", "aba", false],
         ["a+", "a+", true],
         ["é", "née é", true],
+        ["Σ", "ς", true],
+        ["s", "ſ", true],
+        ["ß", "ẞ", true],
+        ["i", "İ", false],
         ["*", "", true],
         ["ada", "", false],
     ])("finds %s in “%s”: %s", (glob, text, found) => {
