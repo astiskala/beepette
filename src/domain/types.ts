@@ -178,6 +178,8 @@ export interface Chat {
     /** The newest message, not counting reactions. Undefined while that isn't known yet. */
     lastMessage?: { at: number; mine: boolean } | "none";
     preview: string;
+    /** Only while `preview` shows one of the person's own messages. */
+    progress?: Progress;
     /** What the chat is for, in the words of whoever set it. */
     about?: string;
     /** Applies to new messages. */
@@ -288,6 +290,15 @@ export type Body =
  * - unknown: we cannot tell whether it went out, so the person decides what to do
  */
 export type Delivery = "waiting" | "sending" | "accepted" | "sent" | "delivered" | "failed" | "unknown";
+
+/** How far the message that the list shows of a chat has come. */
+export interface Progress {
+    /** The id of the message. */
+    id: string;
+    delivery: Delivery;
+    /** Who has read it, by name. */
+    seen?: string[];
+}
 
 /** One emoji under a message, and who added it. */
 export interface Reaction {

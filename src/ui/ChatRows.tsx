@@ -4,6 +4,7 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import { AlarmClock, BellOff, ListChecks, TriangleAlert } from "lucide-react";
 import type { MouseEvent, ReactElement } from "react";
 import { isUnread, type Conversation } from "../domain/inbox.ts";
+import { standingIn } from "../domain/standing.ts";
 import { partsOf } from "../domain/threads.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
@@ -18,6 +19,7 @@ import { MenuPanel } from "./Panel.tsx";
 import { Tick } from "./PickBar.tsx";
 import { pickedOf, pickTo, toggle, usePicking } from "./picking.ts";
 import { useUi } from "./state.ts";
+import { Reached } from "./Status.tsx";
 import { RequestRow } from "./RequestRows.tsx";
 import { usePinDrag } from "./usePinDrag.ts";
 
@@ -105,6 +107,19 @@ function Marks({ c }: { c: Conversation }) {
     );
 }
 
+/** How far the person's own message got, if the row shows one. */
+function Sent({ c }: { c: Conversation }) {
+    const { outbox = [] } = useSnapshot();
+    const [{ id }] = c.chats;
+    if (!c.progress) return null;
+    const { seen } = c.progress;
+    return (
+        <span className="shrink-0 text-soft">
+            <Reached {...(seen && { seen })} standing={standingIn(id, c.progress, outbox)} group={c.group} />
+        </span>
+    );
+}
+
 /** One chat in the list, with its last message or draft. */
 export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }) {
     const { on, picks, press } = usePress(c, order);
@@ -150,6 +165,7 @@ export function ChatRow({ c, order }: { c: Conversation; order: Conversation[] }
                                 c.preview
                             )}
                         </span>
+                        {(!draft || active) && <Sent c={c} />}
                         <Count c={c} />
                     </span>
                 </span>

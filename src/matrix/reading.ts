@@ -57,6 +57,8 @@ export class ChatReader {
         const name = rooms.nameOf(room);
         const participants = rooms.participantsOf(room, me, bots);
         const picture = rooms.pictureOf(room, name, group, participants);
+        const newest = this.parts.lookups.newest.get(id);
+        const { progress, ...head } = headline(room, me, latest, newest, this.parts.lookups.isEmpty(id));
         const chat: Chat = {
             id,
             name,
@@ -75,8 +77,8 @@ export class ChatReader {
             unread,
             markedUnread: marked.unread,
             mentions: unread ? room.getUnreadNotificationCount(sdk.NotificationCountType.Highlight) : 0,
-            ...headline(room, me, latest, this.parts.lookups.newest.get(id), this.parts.lookups.isEmpty(id)),
-            ...(stuck ? { preview: stuckPreview(stuck) } : {}),
+            ...head,
+            ...(stuck ? { preview: stuckPreview(stuck) } : progress && { progress }),
         };
         return {
             bridges,

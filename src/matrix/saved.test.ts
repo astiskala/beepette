@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { Source } from "../source/source.ts";
-import { StartingSource } from "./saved.ts";
+import { StartingSource, withoutExpired } from "./saved.ts";
 
 const status = { kind: "live", text: "Up to date" } as const;
 const snapshot = { networks: [], accounts: [], chats: [], merged: [], changes: "on", status } as const;
@@ -33,6 +33,16 @@ it("tells an account whose chats were never here from one that has none", () => 
     expect(new StartingSource(undefined).snapshot().first).toBe(true);
     const none = { ...snapshot, networks: [], accounts: [], chats: [], merged: [] };
     expect(new StartingSource({ snapshot: none, latest: {} }).snapshot().first).toBeUndefined();
+});
+
+it("forgets who read a message that has disappeared", () => {
+    const progress = { id: "$1", delivery: "sent", seen: ["Dana"] } as const;
+    const chat = { id: "a", preview: "You: hi", progress } as never;
+    const saved = { ...snapshot, networks: [], accounts: [], chats: [chat], merged: [] };
+    const latest = { id: "$1", at: 1, mine: true, preview: "You: hi", progress: { ...progress, seen: ["Dana"] } };
+    const kept = withoutExpired({ snapshot: saved, latest: { a: { ...latest, until: 5 } } }, 6);
+    expect(kept.snapshot.chats).toEqual([{ id: "a", preview: "Disappearing message" }]);
+    expect(kept.latest.a?.progress).toBeNull();
 });
 
 it("doesn't keep a chat away whose snooze ended while the app was closed", () => {

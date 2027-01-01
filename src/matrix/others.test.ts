@@ -4,7 +4,7 @@ import type { Room } from "matrix-js-sdk";
 import { describe, expect, it } from "vitest";
 import type { Json } from "../beeper/formats.ts";
 import { isMessage, toMessage } from "./messages.ts";
-import { typingIn, withReaders } from "./others.ts";
+import { readersOf, typingIn, withReaders } from "./others.ts";
 import { BOT, bridged, FRIEND, ME, member, people, raw, receive, testClient, testRoom, text } from "./testing.ts";
 
 const OTHER = "@whatsapp_2:beeper.local";
@@ -54,6 +54,33 @@ describe("who has seen the person's messages", () => {
         const r = await room([a, failed]);
         read(r, FRIEND, failed);
         expect(seen(r)).toEqual([undefined]);
+    });
+});
+
+describe("who has read the newest message", () => {
+    const placed = (order: number) => ({ unsigned: { "com.beeper.hs.order": order } });
+    it("counts a receipt on it, or on anything after it", async () => {
+        const [before, mine] = [text(FRIEND, "one"), text(ME, "two")];
+        const after = raw("m.reaction", OTHER, {});
+        const r = await room([before, mine, after]);
+        const names = () => readersOf(r, { id: mine.event_id as string }, ME);
+        read(r, FRIEND, before);
+        // A reaction says that its sender was there.
+        expect(names()).toEqual(["Farid Noor"]);
+        read(r, FRIEND, mine);
+        expect(names()).toEqual(["Dana Reyes", "Farid Noor"]);
+    });
+    it("claims nothing from older events when the message isn't loaded", async () => {
+        const [older, newer] = [raw("m.reaction", ME, {}, placed(4)), raw("m.reaction", ME, {}, placed(9))];
+        const r = await room([older, newer]);
+        const names = (order?: number) => readersOf(r, { id: "$mine", ...(order && { order }) }, ME);
+        read(r, FRIEND, older);
+        expect(names(5)).toEqual([]);
+        read(r, FRIEND, newer);
+        expect(names(5)).toEqual(["Dana Reyes"]);
+        expect(names()).toEqual([]);
+        read(r, OTHER, { event_id: "$mine" });
+        expect(names()).toEqual(["Farid Noor"]);
     });
 });
 

@@ -73,7 +73,7 @@ test("urgent, repeated and expired faults have separate thresholds and cooldowns
     assert.equal(s.pending.length, 4);
 });
 
-test("two failed probes page once, then send recovery and only non-empty daily summaries", () => {
+test("two failed probes page once, then send recovery without repeating reports at midnight", () => {
     const s = state();
     probe(s, false, 0);
     assert.equal(s.pending.length, 0);
@@ -88,11 +88,11 @@ test("two failed probes page once, then send recovery and only non-empty daily s
     probe(s, true, 86400000);
     probe(s, true, 172800000);
     assert.equal(s.outages.length, 2);
-    assert.equal(s.pending.length, 1);
-    assert.match(s.pending[0] ?? "", /1 x render/);
+    assert.deepEqual(s.pending, []);
+    assert.deepEqual(s.groups, {});
 });
 
-test("counts only builds that the site has served, and mentions the rest once a day", () => {
+test("counts only builds that the site has served", () => {
     const s: Counters = { groups: {}, pending: [] };
     probe(s, true, 0);
     record(s, fault("script-src/inline"), 0);
@@ -104,19 +104,21 @@ test("counts only builds that the site has served, and mentions the rest once a 
     record(s, fault("script-src/inline"), 1);
     assert.equal(s.pending.length, 1);
     probe(s, true, 86400000);
-    assert.match(s.pending[1] ?? "", /1 x script-src\/inline.*\n1 x ignored/);
+    assert.equal(s.pending.length, 1);
+    assert.match(s.pending[0] ?? "", /^script-src\/inline/);
     for (let i = 0; i < 9; i++) learn(s, `0000000${i}`);
     assert.equal(s.releases.length, 8);
     assert.ok(!s.releases.includes("0123abcd"));
 });
 
-test("blocked inline styles wait for the daily summary, and nothing else does", () => {
+test("blocked inline styles skip alert tracking while other policy violations alert", () => {
     const s = state();
     const add = (kind: string) => {
         for (let i = 0; i < 20; i++) record(s, fault(kind), i);
     };
     probe(s, true, 0);
     for (const kind of ["style-src/inline", "style-src-elem/inline", "style-src-attr/inline"]) add(kind);
+    assert.deepEqual(s.groups, {});
     assert.deepEqual(s.pending, []);
     for (const kind of ["style-src-elem/external", "script-src-elem/inline", "img-src/external"]) {
         s.pending = [];
@@ -125,7 +127,7 @@ test("blocked inline styles wait for the daily summary, and nothing else does", 
     }
     s.pending = [];
     probe(s, true, 86400000);
-    assert.match(s.pending[0] ?? "", /20 x style-src-elem\/inline/);
+    assert.deepEqual(s.pending, []);
 });
 
 test("a forged report can't silence a real fault", () => {
@@ -167,10 +169,11 @@ test("a flood of one kind can't crowd out the other, and no alert is lost", () =
         const day = state();
         probe(day, true, 0);
         for (const kind of [...flood, ...flood, real]) record(day, fault(kind), 0);
-        day.pending = [];
+        const queued = [...day.pending];
         probe(day, true, 86400000);
-        assert.ok(day.pending[0]?.includes(`1 x ${real}`));
-        assert.match(day.pending[0] ?? "", /and 31 more categories$/);
+        assert.deepEqual(day.pending, queued);
+        assert.ok(take(day).some((line) => line.startsWith(real)));
+        assert.deepEqual(day.groups, {});
     }
 });
 

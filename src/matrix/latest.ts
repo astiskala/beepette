@@ -6,9 +6,11 @@
 import { NotificationCountType, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import { moment, str, obj } from "../beeper/formats.ts";
 import { EXPIRED, previewOf } from "../domain/preview.ts";
-import type { Message } from "../domain/types.ts";
+import { isBad, progressOf } from "../domain/standing.ts";
+import type { Message, Progress } from "../domain/types.ts";
 import type { Lookups } from "./lookups.ts";
-import { toMessage } from "./messages.ts";
+import { deliveryIn, toMessage } from "./messages.ts";
+import { readersOf } from "./others.ts";
 import * as rooms from "./rooms.ts";
 import type { Latest } from "./saved.ts";
 
@@ -93,28 +95,45 @@ export class LatestMessages {
         const events = room.getLiveTimeline().getEvents().filter(this.settled);
         const event = newestOf(events, lookups.newest.get(roomId), known);
         const id = event?.getId();
-        if (!event || !id) return known;
+        if (!event || !id) return known && this.follow(room, known, me);
         const order = rooms.orderOf(event);
         const message = toMessage(room, event, me, true);
+        const place = { id, ...(order === undefined ? {} : { order }) };
+        const seen = message.mine ? readersOf(room, place, me) : [];
+        const progress = progressOf({ ...message, seen });
         // A sender's slow clock must not send the chat back down the list.
         const before = known && known.id !== id && events.some((e) => e.getId() === known.id) ? known.at : 0;
         this.known.set(roomId, {
-            id,
+            ...place,
             at: Math.max(moment(event.getTs()), before, known?.id === id ? known.at : 0),
             mine: event.getSender() === me,
             preview: previewOf(message, group),
+            progress: (events.includes(event) ? progress : furthest(progress, known?.progress)) ?? null,
             done: message.body.kind !== "locked" && (!group || !!room.getMember(message.senderId)),
-            ...(order === undefined ? {} : { order }),
             ...(message.disappears ? { until: message.disappears.at ?? null } : {}),
         });
         return this.known.get(roomId);
+    }
+
+    /** Keeps up with how far a message came that isn't loaded, from what is. */
+    private follow(room: Room, known: Latest, me: string): Latest {
+        if (!known.mine || known.progress === null) return known;
+        const { delivery } = deliveryIn(room, known.id);
+        const seen = readersOf(room, known, me);
+        // Of one saved without this, only that it was read is certain.
+        if (!known.progress && !seen.length && !isBad(delivery)) return known;
+        const before = known.progress ?? { id: known.id, delivery: "delivered" };
+        const now = isBad(delivery) ? undefined : { id: known.id, delivery: delivery ?? "accepted", seen };
+        const next = { ...known, progress: furthest(now, before) ?? null };
+        this.known.set(room.roomId, next);
+        return next;
     }
 
     /** Replaces the words of a message that has disappeared. */
     private dropExpired(roomId: string): void {
         const known = this.known.get(roomId);
         if (known?.until && known.until <= Date.now() && known.preview !== EXPIRED) {
-            this.known.set(roomId, { ...known, preview: EXPIRED, done: false });
+            this.known.set(roomId, { ...known, preview: EXPIRED, progress: null, done: false });
         }
     }
 
@@ -130,11 +149,25 @@ export class LatestMessages {
         if (removal && !found?.isRedacted()) found?.makeRedacted(removal, room);
         const known = this.known.get(roomId);
         if (!known || !gone.has(known.id) || known.preview === DELETED) return;
-        const copy: Latest = { ...known, preview: DELETED, done: false };
+        const copy: Latest = { ...known, preview: DELETED, progress: null, done: false };
         delete copy.until;
         this.known.set(roomId, copy);
         if (found?.getId() !== known.id) lookups.again(roomId);
     }
+}
+
+/** The steps after Beeper has a message, in order. */
+const STEPS = ["accepted", "sent", "delivered"] as const;
+
+/**
+ * How far a message came that isn't loaded, from what is known now and what was known before. Its reports and receipts
+ * may not be loaded either, so it never goes back. Nothing now means that it went wrong or is gone.
+ */
+function furthest(now: Progress | undefined, before: Progress | null | undefined): Progress | undefined {
+    if (!now || before?.id !== now.id) return now;
+    const seen = [...new Set([...(before.seen ?? []), ...(now.seen ?? [])])];
+    const delivery = STEPS.findLast((s) => s === now.delivery || s === before.delivery) ?? before.delivery;
+    return { id: now.id, delivery, ...(seen.length ? { seen } : {}) };
 }
 
 /** The server's order decides, not the clocks. A lookup's or a saved message only wins when it isn't loaded. */

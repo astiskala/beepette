@@ -80,7 +80,7 @@ export class DemoSource implements Source {
         this.snap = {
             networks: NETWORKS,
             accounts: ACCOUNTS,
-            chats,
+            chats: chats.map((c) => changes.followed(c, this.all.get(c.id)?.at(-1))),
             merged: [{ id: "merged-nadia", name: "Nadia Haddad", chatIds: ["nadia-wa", "nadia-si"] }],
             ...marks(now),
             ...pretend(state),
@@ -380,6 +380,8 @@ export class DemoSource implements Source {
 
     /** Replaces the messages of a chat. */
     private keep(id: string, messages: Message[]): void {
+        const chats = this.snap.chats.map((c) => (c.id === id ? changes.followed(c, messages.at(-1)) : c));
+        this.snap = { ...this.snap, chats };
         this.all.set(id, messages);
         this.pages.delete(id);
         this.outbox.read(

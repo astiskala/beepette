@@ -33,7 +33,7 @@ let limited: string[];
 let env: Parameters<typeof worker.fetch>[1];
 let incidents: InstanceType<typeof Incidents>;
 const alerts = mock.method(console, "error", () => undefined);
-mock.method(console, "info", () => undefined);
+const info = mock.method(console, "info", () => undefined);
 mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
     await Promise.resolve();
     asked.push(`${init?.method ?? "GET"} ${url} ${init?.redirect ?? ""}`);
@@ -45,6 +45,7 @@ beforeEach(() => {
     script = () => new Response(null, { headers: { "Content-Type": "text/javascript" } });
     [asked, stored, alarm, allowed, limited] = [[], undefined, null, true, []];
     alerts.mock.resetCalls();
+    info.mock.resetCalls();
     const storage = {
         get: () => Promise.resolve(structuredClone(stored)),
         put: (_: string, value: Counters) => {
@@ -76,6 +77,19 @@ const visit = () => worker.scheduled({} as ScheduledController, env);
 const health = async () => (await send("/_reports/health")).status;
 const said = () => alerts.mock.calls.map(({ arguments: [line] }: { arguments: unknown[] }) => line);
 
+test("an alarm drops a previously queued summary and still sends the fault", async () => {
+    await report("crypto");
+    assert.ok(stored);
+    stored.pending.unshift("Daily summary (UTC), counts with last observed platform:\n1 x crypto");
+    info.mock.resetCalls();
+    await incidents.alarm();
+    assert.equal(info.mock.calls.length, 0);
+    assert.deepEqual(stored.pending, []);
+    assert.equal(said().length, 1);
+    assert.match(String(said()[0]), /^Beepette unverified reports: crypto /);
+    assert.doesNotMatch(String(said()[0]), /Daily summary/);
+});
+
 test("a fault from the build the site serves is counted, then sent once by the alarm", async () => {
     assert.equal((await report("crypto")).status, 204);
     assert.equal(stored?.pending.length, 1);
@@ -90,7 +104,7 @@ test("a fault from the build the site serves is counted, then sent once by the a
 test("many reports from unknown builds ask the site only once", async () => {
     await Promise.all(Array.from({ length: 5 }, () => report("crypto", "ffffffff")));
     assert.deepEqual(asked, [`GET ${origin}/ manual`]);
-    assert.deepEqual([stored?.unknown, stored?.pending], [5, []]);
+    assert.deepEqual([stored?.groups, stored?.pending], [{}, []]);
     assert.equal(alarm, null);
 });
 
@@ -99,7 +113,7 @@ test("reports are still accepted while the site can't be reached", async () => {
         throw new Error("offline");
     };
     assert.equal((await report("crypto")).status, 204);
-    assert.equal(stored?.unknown, 1);
+    assert.deepEqual([stored?.groups, stored?.pending], [{}, []]);
 });
 
 test("anything but a valid report is refused before it is counted", async () => {

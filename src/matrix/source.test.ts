@@ -156,6 +156,66 @@ describe("the chat list", () => {
             unread: 0,
         });
     });
+    it("shows how far the person's newest message came, and who has read it", async () => {
+        const mine = text(ME, "Lunch?");
+        const report = (status: string) =>
+            raw("com.beeper.message_send_status", BOT, {
+                status,
+                "m.relates_to": { rel_type: "m.reference", event_id: mine.event_id },
+            });
+        const room = await testRoom(client, [...chatStates(), mine]);
+        start();
+        expect(chat()?.progress).toEqual({ id: mine.event_id, delivery: "accepted" });
+        await live(room, report("SUCCESS"));
+        const content = { [String(mine.event_id)]: { "m.read": { [FRIEND]: { ts: 1 } } } };
+        const event = new sdk.MatrixEvent({ type: "m.receipt", content, room_id: CHAT });
+        room.addReceipt(event);
+        client.emit(sdk.RoomEvent.Receipt, event, room);
+        await vi.waitFor(() =>
+            expect(chat()?.progress).toEqual({ id: mine.event_id, delivery: "sent", seen: ["Dana Reyes"] }),
+        );
+        expect(shown().at(-1)).toMatchObject({ delivery: "sent", seen: ["Dana Reyes"] });
+        await live(room, text(FRIEND, "Yes"));
+        client.emit(sdk.RoomEvent.Receipt, event, room);
+        await vi.waitFor(() => expect(chat()?.preview).toBe("Yes"));
+        expect(chat()).not.toHaveProperty("progress");
+    });
+    it("leaves it out when the list says something else, or that it failed", async () => {
+        const mine = text(ME, "Lunch?");
+        const to = { event_id: mine.event_id };
+        const reaction = raw("m.reaction", FRIEND, { "m.relates_to": { rel_type: "m.annotation", key: "👍", ...to } });
+        await testRoom(client, [...chatStates(), mine, reaction]);
+        const failed = raw("com.beeper.message_send_status", BOT, {
+            status: "FAIL_PERMANENT",
+            "m.relates_to": { rel_type: "m.reference", ...to },
+        });
+        await testRoom(client, [...chatStates(), mine, failed], "!failed:s");
+        start();
+        expect(chat()).not.toHaveProperty("progress");
+        expect(chat("!failed:s")?.preview).toMatch(/^Not sent/);
+        expect(chat("!failed:s")).not.toHaveProperty("progress");
+    });
+    it("follows a saved message that isn't loaded, and never takes back what was known", async () => {
+        const room = await testRoom(client, chatStates());
+        const latest = { id: "$old", at: 5, mine: true, preview: "You: hi", done: true };
+        const from = (extra: Partial<Saved["latest"][string]>) => {
+            start({ snapshot: source.snapshot(), latest: { [CHAT]: { ...latest, ...extra } } });
+            return chat()?.progress;
+        };
+        start();
+        expect(from({})).toBeUndefined();
+        expect(from({ progress: { id: "$old", delivery: "delivered" } })).toEqual({
+            id: "$old",
+            delivery: "delivered",
+        });
+        const content = { $old: { "m.read": { [FRIEND]: { ts: 1 } } } };
+        room.addReceipt(new sdk.MatrixEvent({ type: "m.receipt", content, room_id: CHAT }));
+        expect(from({})).toEqual({ id: "$old", delivery: "delivered", seen: ["Dana Reyes"] });
+        expect(from({ progress: null })).toBeUndefined();
+        const failed = { status: "FAIL_PERMANENT", "m.relates_to": { rel_type: "m.reference", event_id: "$old" } };
+        await live(room, raw("com.beeper.message_send_status", BOT, failed));
+        expect(from({ progress: { id: "$old", delivery: "sent" } })).toBeUndefined();
+    });
     it("counts what a muted chat holds since the last one read", async () => {
         const [a, b, c] = [text(FRIEND, "a"), text(FRIEND, "b"), text(FRIEND, "c")];
         const room = await testRoom(client, [...chatStates(), a, b, c]);

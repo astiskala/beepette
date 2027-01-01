@@ -18,8 +18,6 @@ interface Group {
     recent: number[];
     /** When it last caused an alert. */
     last: number | null;
-    total: number;
-    detail: string;
     /** Reports since that alert, and the number that causes the next one. */
     since?: number;
     next?: number;
@@ -30,7 +28,6 @@ export interface Counters {
     groups: Record<string, Group>;
     pending: string[];
     releases?: string[];
-    unknown?: number;
     outages?: string[];
     failures?: number;
     down?: boolean;
@@ -252,76 +249,56 @@ function thresholdOf(kind: string): number {
  */
 export function record(state: Counters, event: Report, now: number): void {
     const { kind, release, browser, os } = event;
-    if (!isKnown(state, release)) {
-        state.unknown = (state.unknown ?? 0) + 1;
-        return;
-    }
+    if (!isKnown(state, release)) return;
+    // Extensions often inject inline styles. The browser already blocked them and the Worker logged the report.
+    if (/^style-src(?:-elem|-attr)?\/inline$/.test(kind)) return;
     const group = `${release} ${kind}`;
-    const entry = state.groups[group] ?? { recent: [], last: null, total: 0, detail: "" };
+    const entry = state.groups[group] ?? { recent: [], last: null };
     state.groups[group] = entry;
-    entry.total++;
-    entry.detail = [kind, release, browser, os, event.connection, event.policy].filter(Boolean).join(" | ");
+    const detail = [kind, release, browser, os, event.connection, event.policy].filter(Boolean).join(" | ");
     entry.recent = entry.recent.filter((t) => t > now - 10 * minute).slice(-4);
     entry.recent.push(now);
-    // Browser extensions add styles to any page. The policy has already blocked them, so the daily summary will do.
-    if (/^style-src(?:-elem|-attr)?\/inline$/.test(kind)) return;
     if (entry.last !== null && now - entry.last < 6 * 60 * minute) {
         entry.since = (entry.since ?? 0) + 1;
         if (entry.since < (entry.next ?? 10)) return;
         entry.next = entry.since * 10;
-        state.pending.push(`${entry.detail} | ${entry.since} more since the first alert`);
+        state.pending.push(`${detail} | ${entry.since} more since the first alert`);
         return;
     }
     // One broken installation may be the only report a small deployment ever receives.
     if (entry.recent.length < thresholdOf(kind)) return;
     Object.assign(entry, { last: now, since: 0, next: 10 });
-    state.pending.push(`${entry.detail} | ${entry.recent.length} in 10 min`);
+    state.pending.push(`${detail} | ${entry.recent.length} in 10 min`);
 }
 
 /**
- * Picks up to 20 of these for one message. Half the places are for blocked scripts and half for the rest, and either
+ * Dequeues up to 20 alerts for one message. Half the places are for blocked scripts and half for the rest, and either
  * takes what the other leaves, so a flood of one kind can't crowd out the other.
  */
-function share<T>(items: T[], text: (item: T) => string): T[] {
-    const scripts = items.filter((x) => text(x).startsWith("script-src"));
-    const rest = items.filter((x) => !text(x).startsWith("script-src"));
+export function take(state: Counters): string[] {
+    // Discard summaries queued by older deployments without dropping alerts in the same batch.
+    const items = state.pending.filter((line) => !line.startsWith("Daily summary (UTC)"));
+    const scripts = items.filter((line) => line.startsWith("script-src"));
+    const rest = items.filter((line) => !line.startsWith("script-src"));
     const n = Math.max(10, 20 - rest.length);
     const first = scripts.slice(0, n);
-    return [...first, ...rest.slice(0, 20 - first.length)];
-}
-
-/** Takes the next lines to send off the queue. The others stay, so a flood can delay an alert but not drop it. */
-export function take(state: Counters): string[] {
-    const batch = share(state.pending, (line) => line);
+    const batch = [...first, ...rest.slice(0, 20 - first.length)];
     const sent = new Set(batch);
-    state.pending = state.pending.filter((line) => !sent.has(line));
+    state.pending = items.filter((line) => !sent.has(line));
     return batch;
 }
 
 /**
- * Takes in the result of a check of the site. Two failures in a row cause an alert, and so does the recovery. The first
- * check of a day also queues a summary of the counts since the last one, if there were any.
+ * Alerts on two consecutive failed site checks and on recovery. Once a day, expire inactive alert groups.
  */
 export function probe(state: Counters, healthy: boolean, now: number): void {
     state.checked = now;
     const today = Math.floor(now / day);
     state.day ??= today;
     if (today > state.day) {
-        const counts = Object.values(state.groups)
-            .filter((x) => x.total)
-            .sort((a, b) => b.total - a.total);
-        const lines = share(counts, (x) => x.detail).map((x) => `${x.total} x ${x.detail}`);
-        if (counts.length > 20) lines.push(`and ${counts.length - 20} more categories`);
-        if (state.unknown) lines.push(`${state.unknown} x ignored, from builds the site never served`);
-        if (lines.length) {
-            state.pending.push(`Daily summary (UTC), counts with last observed platform:\n${lines.join("\n")}`);
-        }
-        state.unknown = 0;
         const current = ({ recent, last }: Group) =>
             recent.some((t) => t > now - 10 * minute) || (last !== null && now - last <= 6 * 60 * minute);
-        state.groups = Object.fromEntries(
-            Object.entries(state.groups).flatMap(([key, x]) => (current(x) ? [[key, { ...x, total: 0 }]] : [])),
-        );
+        state.groups = Object.fromEntries(Object.entries(state.groups).filter(([, group]) => current(group)));
         state.day = today;
     }
     state.outages ??= [];

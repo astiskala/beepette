@@ -19,6 +19,7 @@ import { repliedTo, threadIn } from "./relations.ts";
 import { pictureOfMember, startedAt } from "./rooms.ts";
 import { isPlain, plainText } from "../domain/rich.ts";
 import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain/types.ts";
+import type { Latest } from "./saved.ts";
 import { richFrom } from "./html.ts";
 import { bridgesOf, isNative } from "./rooms.ts";
 
@@ -350,16 +351,21 @@ export function newestReaction(room: Room, me: string, spare?: MatrixEvent): { a
 export function headline(
     room: Room,
     me: string,
-    latest: { at: number; mine: boolean; preview: string } | undefined,
+    latest: Pick<Latest, "at" | "mine" | "preview" | "progress"> | undefined,
     spare: MatrixEvent | undefined,
     empty: boolean,
-): Pick<Chat, "lastActivity" | "lastMessage" | "preview"> {
+): Pick<Chat, "lastActivity" | "lastMessage" | "preview" | "progress"> {
     const none: Pick<Chat, "lastMessage"> = empty ? { lastMessage: "none" } : {};
     const last = latest ? { lastMessage: { at: latest.at, mine: latest.mine } } : none;
     const reaction = newestReaction(room, me, spare);
     return reaction && reaction.at > (latest?.at ?? 0)
         ? { ...last, lastActivity: reaction.at, preview: reaction.text }
-        : { ...last, lastActivity: latest?.at ?? startedAt(room, me), preview: latest?.preview ?? "" };
+        : {
+              ...last,
+              lastActivity: latest?.at ?? startedAt(room, me),
+              preview: latest?.preview ?? "",
+              ...(latest?.progress ? { progress: latest.progress } : {}),
+          };
 }
 
 /**

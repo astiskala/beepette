@@ -1,5 +1,7 @@
+/** @file Shows how a message stands: under it in its chat, and beside it in the list. */
+
 import { AlarmClock, Eye, Timer } from "lucide-react";
-import { isBad, labelOf, type Standing } from "../domain/standing.ts";
+import { isBad, labelOf, STANDINGS, type Standing } from "../domain/standing.ts";
 import { inShort } from "../domain/text.ts";
 import type { Message } from "../domain/types.ts";
 import { clock, exact, reminderText } from "./format.ts";
@@ -29,12 +31,11 @@ function Trouble({ m, standing }: { m: Message; standing: Standing }) {
     );
 }
 
-/** How far a message got. That it was read says more than that it arrived. */
-function Progress({ m, standing, group }: { m: Message; standing: Standing; group: boolean }) {
-    const isSeen = !!m.seen?.length;
-    const seen = group ? `Seen by ${inShort(m.seen ?? [])}` : "Seen";
-    const Icon = isSeen ? Eye : STANDING_ICONS[standing];
-    const label = isSeen ? seen : labelOf(m, standing);
+/** How far a message got, in the chat and in the list. That it was read says more than that it arrived. */
+export function Reached({ seen, standing, group }: { seen?: string[]; standing: Standing; group: boolean }) {
+    const Icon = seen?.length ? Eye : STANDING_ICONS[standing];
+    const by = group ? `Seen by ${inShort(seen ?? [])}` : "Seen";
+    const label = seen?.length ? by : STANDINGS[standing];
     return (
         <span title={label} className="flex items-center gap-1">
             <Icon size={13} role="img" aria-label={label} />
@@ -69,7 +70,11 @@ export function Status({ m, group, remindAt }: { m: Message; group: boolean; rem
                 </span>
             )}
             {standing &&
-                (stuck ? <Trouble m={m} standing={standing} /> : <Progress m={m} standing={standing} group={group} />)}
+                (stuck ? (
+                    <Trouble m={m} standing={standing} />
+                ) : (
+                    <Reached {...(m.seen && { seen: m.seen })} standing={standing} group={group} />
+                ))}
         </span>
     );
 }
