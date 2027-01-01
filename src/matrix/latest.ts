@@ -98,16 +98,18 @@ export class LatestMessages {
         if (!event || !id) return known && this.follow(room, known, me);
         const order = rooms.orderOf(event);
         const message = toMessage(room, event, me, true);
+        const place = { id, ...(order === undefined ? {} : { order }) };
+        const seen = message.mine ? readersOf(room, place, me) : [];
+        const progress = progressOf({ ...message, seen });
         // A sender's slow clock must not send the chat back down the list.
         const before = known && known.id !== id && events.some((e) => e.getId() === known.id) ? known.at : 0;
         this.known.set(roomId, {
-            id,
+            ...place,
             at: Math.max(moment(event.getTs()), before, known?.id === id ? known.at : 0),
             mine: event.getSender() === me,
             preview: previewOf(message, group),
-            progress: progressOf(message.mine ? { ...message, seen: readersOf(room, { id }, me) } : message) ?? null,
+            progress: (events.includes(event) ? progress : furthest(progress, known?.progress)) ?? null,
             done: message.body.kind !== "locked" && (!group || !!room.getMember(message.senderId)),
-            ...(order === undefined ? {} : { order }),
             ...(message.disappears ? { until: message.disappears.at ?? null } : {}),
         });
         return this.known.get(roomId);
@@ -116,9 +118,13 @@ export class LatestMessages {
     /** Keeps up with how far a message came that isn't loaded, from what is. */
     private follow(room: Room, known: Latest, me: string): Latest {
         if (!known.mine || known.progress === null) return known;
-        const progress = furthest(room, known, me);
-        if (progress === undefined) return known;
-        const next = { ...known, progress };
+        const { delivery } = deliveryIn(room, known.id);
+        const seen = readersOf(room, known, me);
+        // Of one saved without this, only that it was read is certain.
+        if (!known.progress && !seen.length && !isBad(delivery)) return known;
+        const before = known.progress ?? { id: known.id, delivery: "delivered" };
+        const now = isBad(delivery) ? undefined : { id: known.id, delivery: delivery ?? "accepted", seen };
+        const next = { ...known, progress: furthest(now, before) ?? null };
         this.known.set(room.roomId, next);
         return next;
     }
@@ -154,16 +160,14 @@ export class LatestMessages {
 const STEPS = ["accepted", "sent", "delivered"] as const;
 
 /**
- * How far a message came that isn't loaded. Its reports and receipts may not be loaded either, so it never goes back,
- * except when it turns out to have failed. Of one saved without this, only that it was read is certain.
+ * How far a message came that isn't loaded, from what is known now and what was known before. Its reports and receipts
+ * may not be loaded either, so it never goes back. Nothing now means that it went wrong or is gone.
  */
-function furthest(room: Room, { progress, ...known }: Latest, me: string): Progress | null | undefined {
-    const { delivery } = deliveryIn(room, known.id);
-    if (isBad(delivery)) return null;
-    const seen = [...new Set([...(progress?.seen ?? []), ...readersOf(room, known, me)])];
-    if (!progress) return seen.length ? { id: known.id, delivery: "delivered", seen } : undefined;
-    const reached = STEPS.findLast((s) => s === delivery || s === progress.delivery) ?? progress.delivery;
-    return { ...progress, delivery: reached, ...(seen.length ? { seen } : {}) };
+function furthest(now: Progress | undefined, before: Progress | null | undefined): Progress | undefined {
+    if (!now || before?.id !== now.id) return now;
+    const seen = [...new Set([...(before.seen ?? []), ...(now.seen ?? [])])];
+    const delivery = STEPS.findLast((s) => s === now.delivery || s === before.delivery) ?? before.delivery;
+    return { id: now.id, delivery, ...(seen.length ? { seen } : {}) };
 }
 
 /** The server's order decides, not the clocks. A lookup's or a saved message only wins when it isn't loaded. */
