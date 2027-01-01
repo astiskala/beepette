@@ -1,4 +1,14 @@
-import { MemoryStore, SyncAccumulator, type IMinimalEvent, type IRooms, type ISyncResponse } from "matrix-js-sdk";
+/** @file What to ask of a sync, and the encrypted copy of it that the library starts from. */
+
+import {
+    Filter,
+    MemoryStore,
+    SyncAccumulator,
+    type IMinimalEvent,
+    type IRooms,
+    type IStartClientOpts,
+    type ISyncResponse,
+} from "matrix-js-sdk";
 import type { ISavedSync } from "matrix-js-sdk/lib/store/index.js";
 import type { Vault } from "../storage/vault.ts";
 import { partOf, PARTS } from "./parts.ts";
@@ -7,6 +17,33 @@ import { partOf, PARTS } from "./parts.ts";
 const SAVE_EVERY = 60_000;
 /** The wait after a save that failed, in milliseconds. */
 const TRY_AGAIN = 15_000;
+
+/**
+ * State that nothing here reads. Bridges write their record twice, and this is the name it had before `m.bridge`. Some
+ * chats hold little else.
+ */
+const UNREAD = ["uk.half-shot.bridge"];
+
+/** What to ask of a sync: little to begin with, nothing about who is online, and no state that isn't read. */
+export function syncOptions(me: string): IStartClientOpts {
+    const filter = Filter.fromJson(me, "", {
+        presence: { not_types: ["*"] },
+        room: { state: { not_types: UNREAD } },
+    });
+    filter.setUnreadThreadNotifications(true);
+    return { initialSyncLimit: 1, lazyLoadMembers: true, disablePresence: true, filter };
+}
+
+/** Drops the state that isn't read, which a server may send all the same. */
+function trim(rooms: IRooms["join"]): void {
+    for (const { state, state_after } of Object.values(rooms)) {
+        for (const part of [state, state_after]) {
+            if (part?.events.some((e) => UNREAD.includes(e.type))) {
+                part.events = part.events.filter((e) => !UNREAD.includes(e.type));
+            }
+        }
+    }
+}
 
 /** What is saved beside the joined chats: the sync position, the account's settings, and rooms the person isn't in. */
 interface Meta {
@@ -55,6 +92,7 @@ export class EncryptedSyncStore extends MemoryStore {
             Array.from({ length: PARTS }, (_, i) => this.vault.get<IRooms["join"]>(`sync ${i}`)),
         );
         const join = Object.assign({}, ...parts) as IRooms["join"];
+        trim(join);
         this.sync.accumulate(
             { next_batch: meta.nextBatch, rooms: { ...meta.rest, join }, account_data: { events: meta.accountData } },
             true,
@@ -67,6 +105,7 @@ export class EncryptedSyncStore extends MemoryStore {
         for (const id of [...Object.keys(rooms?.join ?? {}), ...Object.keys(rooms?.leave ?? {})]) {
             this.changed.add(partOf(id));
         }
+        if (rooms?.join) trim(rooms.join);
         this.sync.accumulate(data);
         this.pending = true;
         return Promise.resolve();

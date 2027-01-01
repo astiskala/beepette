@@ -161,7 +161,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
                             <Toggle
                                 of="autoLoad"
                                 label="Load photos automatically"
-                                note="When off, photos and GIFs from others wait until you press them."
+                                note="When off, photos and GIFs from others wait until you press them. They also wait while your browser saves data."
                             />
                             <Toggle
                                 of="autoplay"

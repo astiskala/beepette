@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as sdk from "matrix-js-sdk";
 import type { ISyncResponse } from "matrix-js-sdk";
-import { EncryptedSyncStore } from "./syncStore.ts";
+import { EncryptedSyncStore, syncOptions } from "./syncStore.ts";
 import type { Vault } from "../storage/vault.ts";
 import { FRIEND, ME, text } from "./testing.ts";
 
@@ -112,6 +112,33 @@ describe("the saved sync", () => {
         full = false;
         await store.flush();
         expect(await reopened()).toEqual({ token: "two", rooms: ["!a:s", "!b:s"] });
+    });
+    it("asks for no state that isn't read, and drops what comes or was saved all the same", async () => {
+        const asked = syncOptions(ME).filter?.getDefinition();
+        expect(asked?.presence).toEqual({ not_types: ["*"] });
+        expect(asked?.room?.state?.not_types).toEqual(["uk.half-shot.bridge"]);
+        expect(asked?.room?.timeline?.unread_thread_notifications).toBe(true);
+
+        /** A chat in which the bridge wrote its record under both names. */
+        const both = () => {
+            const events = ["m.bridge", "uk.half-shot.bridge"].map((type) => ({ type, state_key: "", content: {} }));
+            return {
+                timeline: { events: [] },
+                state: { events },
+                ephemeral: { events: [] },
+                account_data: { events: [] },
+            };
+        };
+        const types = async (of: EncryptedSyncStore, id: string) =>
+            (await of.getSavedSync())?.roomsData.join[id]?.state?.events.map((e) => e.type);
+        const store = new EncryptedSyncStore(vault);
+        await store.setSyncData({ next_batch: "one", rooms: { join: { "!a:s": both() } } } as unknown as ISyncResponse);
+        expect(await types(store, "!a:s")).toEqual(["m.bridge"]);
+        await store.flush();
+        for (const name of records.keys()) if (name !== "sync") records.set(name, { "!old:s": both() });
+        const later = new EncryptedSyncStore(vault);
+        await later.load();
+        expect(await types(later, "!old:s")).toEqual(["m.bridge"]);
     });
     it("keeps receiving when a save fails, says so, and catches up on it later", async () => {
         const store = new EncryptedSyncStore(vault);

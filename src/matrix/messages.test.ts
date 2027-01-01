@@ -153,6 +153,12 @@ describe("what a message holds", () => {
             await body({ msgtype: "m.video", body: "g", info: { "fi.mau.gif": true, thumbnail_url: "mxc://a/b" } }),
         ).toEqual({ kind: "video", name: "g", mime: "", loops: true, preview: true });
     });
+    it("knows whether a photo's smaller picture is large enough to show in its place", async () => {
+        const photo = (w: number, h: number) =>
+            body({ msgtype: "m.image", body: "x", info: { thumbnail_url: "mxc://a/b", thumbnail_info: { w, h } } });
+        expect(await photo(480, 800)).toMatchObject({ preview: true, sharp: true });
+        expect(await photo(320, 240)).not.toHaveProperty("sharp");
+    });
     it("shows stickers, and names a poll it can't read", async () => {
         const list = messages(
             await room([

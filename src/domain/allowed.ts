@@ -75,7 +75,7 @@ export function whyNoEdit(m: Message, chat: Chat, place: string): string | undef
 /** Whether a network takes files of this type. A rule can name a type, a whole family of them, or all. */
 const accepts = (rule: FileRule, mime: string): boolean => {
     const plain = mime.replace(/;.*/, "");
-    return [mime, plain, `${plain.split("/")[0]}/*`, "*/*"].some((t) => rule.types.includes(t));
+    return [mime, plain, `${plain.split("/", 1)[0]}/*`, "*/*"].some((t) => rule.types.includes(t));
 };
 
 /** Puts a size limit in words. */

@@ -198,13 +198,15 @@ A maintained library is preferred when it does the whole job. These parts are Be
 
 The inbox loads only when opened. Mediabunny, ical.js and the emoji list load on first use. The build keeps only the choices, search words and tones the picker uses. The SDK's ESM entry lets unused exports drop out. Its browser entry exposes them all on the page. Beepette only uses the Rust store, so it needs no legacy browser store for migration.
 
+The SDK also brings along code for calls, widgets and name comparison that Beepette has no use for, and offers no way to leave it out. At build time, the small files in `src/matrix/lean` take the place of those parts. Only the matcher for push rules does real work: it counts mentions, so it must match exactly what the SDK's own would. The build fails if a new version of the SDK needs more of a part, or if something else brings the code back. Unit tests run with the whole SDK, and `npm run test:matrix` with the lean one.
+
 Two versions of TypeScript are installed. `@typescript/native` is the compiler that checks the types. `typescript` is version 6, because typescript-eslint's support for the native compiler is still experimental. Drop it once that is stable.
 
 ## Performance
 
 Cloudflare can preload the stylesheet and browsers can reuse files under `/assets/` for a year because the build puts a content hash in each name. Keep the page and the service worker revalidating so browsers discover updates. Social previews and crawler instructions stay out of the offline cache. A fresh install keeps sign-in and the demo. Opening a live inbox adds the SDK, WebAssembly and search worker together. Updates keep that set for browsers that already have it, so an upgrade cannot strand a saved account offline.
 
-The build checks the scripts each page imports, counting shared files once. Sign-in gets 310 kB, the demo 860 kB and each JavaScript file 500 kB after minification, before compression. The built assets for offline use get 1.5 MB before an account opens and 8 MB in all, including WebAssembly.
+The build checks the scripts each page imports, counting shared files once. Sign-in gets 310 kB, an opened inbox 1.6 MB, the demo 860 kB and each JavaScript file 500 kB after minification, before compression. The built assets for offline use get 1.5 MB before an account opens and 7.2 MB in all, including WebAssembly. An update downloads only the files whose names changed, so libraries are kept apart from code that changes with every release.
 
 `npm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:
 
@@ -217,6 +219,8 @@ The build checks the scripts each page imports, counting shared files once. Sign
 | Memory added by reading back 7 times | 2 MB   |
 
 Loaded messages stay in memory until the page closes: about 3 KB each in local tests, and more while their chat is open. Message files are held up to 200 MB, plus those of the open chat. The page keeps up to 128 unused profile pictures or failed lookups, releasing older picture URLs. Memory over days of use is unproven. Measure long sessions in a Chrome that Playwright isn't attached to, since Playwright keeps a record of every request.
+
+A photo whose smaller picture looks as good in the chat shows that until it is opened. While the browser asks sites to save data, photos wait for a press, as with the setting for it.
 
 The encryption library has memory of its own, which grows with the largest file and never shrinks. Free its objects that hold a file as soon as they were used, or each file adds to it.
 

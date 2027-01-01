@@ -7,6 +7,7 @@ import playwright from "eslint-plugin-playwright";
 import hooks from "eslint-plugin-react-hooks";
 import leaks from "eslint-plugin-react-web-api";
 import refresh from "eslint-plugin-react-refresh";
+import react from "eslint-plugin-react-x";
 import regexp from "eslint-plugin-regexp";
 import unicorn from "eslint-plugin-unicorn";
 import { defineConfig } from "eslint/config";
@@ -181,6 +182,22 @@ export default defineConfig(
         },
     },
     {
+        // Ways to do the same with less work. The size of what is downloaded is checked in vite.config.ts.
+        files: ["{src,monitor}/**/*.{ts,tsx}"],
+        ignores: ["**/*.test.ts"],
+        plugins: { unicorn },
+        rules: {
+            "unicorn/no-array-concat-in-loop": "error",
+            "unicorn/no-array-sort-for-min-max": "error",
+            "unicorn/prefer-array-find": "error",
+            "unicorn/prefer-array-index-of": "error",
+            "unicorn/prefer-array-some": "error",
+            "unicorn/prefer-regexp-test": "error",
+            "unicorn/prefer-split-limit": "error",
+            "unicorn/require-passive-events": "error",
+        },
+    },
+    {
         files: ["**/*.{ts,tsx}"],
         extends: [ts.configs.strictTypeChecked, ts.configs.stylisticTypeChecked],
         languageOptions: { parserOptions: { projectService: true } },
@@ -202,8 +219,15 @@ export default defineConfig(
     {
         files: ["src/**/*.{ts,tsx}"],
         extends: [hooks.configs.flat["recommended-latest"]],
-        plugins: { leaks },
+        plugins: { leaks, react },
         rules: {
+            // What is made again at every render draws everything below it again, or is thrown away.
+            "react/no-nested-component-definitions": "error",
+            "react/no-nested-lazy-component-declarations": "error",
+            "react/no-unstable-context-value": "error",
+            "react/no-unstable-default-props": "error",
+            "react/use-memo": "error",
+            "react/use-state": ["error", { enforceSetterName: false }],
             // What an effect starts has to end with the component.
             "leaks/no-leaked-event-listener": "error",
             "leaks/no-leaked-fetch": "error",
@@ -303,6 +327,8 @@ export default defineConfig(
         extends: [vitest.configs.recommended],
         rules: {
             "vitest/no-focused-tests": "error",
+            // A test may make the component it needs, and draws it only for itself.
+            "react/no-nested-component-definitions": "off",
             // It refuses a check that is started before the change it waits for and awaited after it.
             // no-floating-promises already catches one that nothing awaits.
             "vitest/valid-expect": "off",

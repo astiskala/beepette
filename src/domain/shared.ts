@@ -18,6 +18,8 @@ export interface Shared {
 
 /** A web address in plain words, without the punctuation that ends the sentence. */
 const ADDRESS = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]']/gu;
+/** The same, to find out whether there is one. It keeps no place between uses. */
+const ONE = new RegExp(ADDRESS, "u");
 
 /** The addresses in formatted text, both written out and behind other words. */
 const linked = (nodes: Rich[]): string[] =>
@@ -27,7 +29,7 @@ const linked = (nodes: Rich[]): string[] =>
     });
 
 /** Whether plain words hold a web address. */
-export const hasLink = (text: string): boolean => text.search(ADDRESS) >= 0;
+export const hasLink = (text: string): boolean => ONE.test(text);
 
 /** Every web address that a message holds. */
 export function linksIn(body: Body): string[] {

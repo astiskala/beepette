@@ -126,7 +126,26 @@ test("the build rejects a heavy sign-in even across chunks, and an oversized fil
             ],
         });
     await assert.rejects(inflated("src/ui/Start.tsx", 100_000), /Sign-in scripts over budget/);
+    await assert.rejects(inflated("src/matrix/session.ts", 200_000), /Inbox scripts over budget/);
     await assert.rejects(inflated("src/ui/App.tsx", 500_001), /exceeds 500 kB/);
+});
+
+test("the build rejects library code that was left out on purpose", async () => {
+    const back = build({
+        logLevel: "silent",
+        build: { write: false },
+        plugins: [
+            {
+                name: "bring-back",
+                enforce: "pre",
+                transform(code, id) {
+                    if (!id.endsWith("src/ui/Start.tsx")) return undefined;
+                    return `import alike from "unhomoglyph"; globalThis.alike = alike; ${code}`;
+                },
+            },
+        ],
+    });
+    await assert.rejects(back, /Unwanted code in .*unhomoglyph/);
 });
 
 test("every folder in src has a rule, and docs/architecture.md says the same", () => {
@@ -197,15 +216,26 @@ const TRAPS = [
     ['useEffect(() => { window.addEventListener("focus", tick); }, []);', "leaks/no-leaked-event-listener"],
     ["const size = big ? 3 : small ? 1 : 2;", "no-nested-ternary"],
     ["list.forEach((x) => show(x));", "unicorn/no-for-each"],
+    ["let all = []; for (const x of list) all = all.concat(x.items);", "unicorn/no-array-concat-in-loop"],
+    ["const first = list.filter((x) => x.mine)[0];", "unicorn/prefer-array-find"],
+    ["const some = list.filter((x) => x.mine).length > 0;", "unicorn/prefer-array-some"],
+    ['const first = name.split(" ")[0];', "unicorn/prefer-split-limit"],
+    ['el.addEventListener("touchmove", () => moved());', "unicorn/require-passive-events"],
+    ["const Row = ({ items = [] }) => <List items={items} />;", "react/no-unstable-default-props"],
+    ["const Outer = () => { const Inner = () => <p />; return <Inner />; };", "react/no-nested-component-definitions"],
+    ["const Row = () => { const [n] = useState(count(list)); return n; };", "react/use-state"],
+    ["const Page = () => <Look.Provider value={{ dark: true }} />;", "react/no-unstable-context-value"],
 ] as const;
 
 test("the lint rules stop habits that go wrong later or are hard to read", async () => {
     const lint = new ESLint({ ruleFilter: ({ ruleId }) => TRAPS.some(([, rule]) => rule === ruleId) });
     /** The rules that this code breaks in a component. */
     const broken = async (code: string) =>
-        (await lint.lintText(`import { useEffect } from "react"; ${code}`, { filePath: "src/ui/Toast.tsx" })).flatMap(
-            (r) => r.messages.map((m) => m.ruleId),
-        );
+        (
+            await lint.lintText(`import { useEffect, useState } from "react"; ${code}`, {
+                filePath: "src/ui/Toast.tsx",
+            })
+        ).flatMap((r) => r.messages.map((m) => m.ruleId));
     for (const [code, rule] of TRAPS) assert.deepEqual(await broken(code), [rule], code);
     const good =
         "useParts('view'); list.toSorted(byName); useEffect(() => { const t = setTimeout(tick, 1); return () => clearTimeout(t); }, []);";

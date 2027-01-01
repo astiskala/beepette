@@ -50,3 +50,17 @@ it("ignores late changes and queued saves after sign-out", async () => {
     expect(vi.getTimerCount()).toBe(0);
     expect(write).not.toHaveBeenCalled();
 });
+
+it("saves the first change soon, and a list that keeps changing less often", async () => {
+    vi.useFakeTimers();
+    const write = vi.fn().mockResolvedValue(undefined);
+    const writer = new SnapshotWriter(write);
+    writer.changed();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(write).toHaveBeenCalledTimes(1);
+    writer.changed();
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(write).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(write).toHaveBeenCalledTimes(2);
+});

@@ -28,6 +28,9 @@ const base = __FILES__;
 const live = __LIVE__;
 const files = new Set([...base, ...live]);
 
+/** Some servers say an answer varies with who asks. These files don't. */
+const ANY = { ignoreVary: true };
+
 /** A complete live installation includes the encryption library, even when its name changed between builds. */
 async function hasLive(cache: Cache): Promise<boolean> {
     return (await cache.keys()).some((r) => r.url.endsWith(".wasm"));
@@ -42,17 +45,36 @@ async function othersLive(): Promise<boolean> {
     return false;
 }
 
+/**
+ * Fills the cache. A file never changes under the same name, so what an earlier version kept isn't downloaded again. The
+ * encryption library goes last, because it stands for a complete set.
+ */
+async function fill(cache: Cache, names: string[]): Promise<void> {
+    const kept = await Promise.all(
+        names.map(async (name) => (name.startsWith("/assets/") ? await caches.match(name, ANY) : undefined)),
+    );
+    const reuse = async (last: boolean) => {
+        for (const [i, file] of kept.entries()) {
+            const name = names[i] ?? "";
+            if (file && name.endsWith(".wasm") === last) await cache.put(name, file);
+        }
+    };
+    await reuse(false);
+    await cache.addAll(names.filter((_, i) => !kept[i]));
+    await reuse(true);
+}
+
 /** On upgrade keep the same offline capabilities before letting the new version take over. */
 async function install(): Promise<void> {
     const cache = await caches.open(NAME);
-    await cache.addAll((await othersLive()) ? [...base, ...live] : base);
+    await fill(cache, (await othersLive()) ? [...base, ...live] : base);
 }
 listen("install", (e: Work) => e.waitUntil(install()));
 
 /** An opened inbox asks for the whole set at once. No address ever comes from a page. */
 async function keepLive(): Promise<void> {
     const cache = await caches.open(NAME);
-    if (!(await hasLive(cache))) await cache.addAll(live);
+    if (!(await hasLive(cache))) await fill(cache, live);
 }
 listen("message", (e: Work & MessageEvent<unknown>) => {
     if (e.data === "keep-live") e.waitUntil(keepLive());
@@ -71,9 +93,6 @@ listen("activate", (e: Work) => e.waitUntil(dropOld()));
 /** Fetches one of the app's own files from the network. */
 // eslint-disable-next-line no-restricted-globals -- the request guard only covers requests to the homeserver
 const load = (request: Request) => fetch(request);
-
-/** Some servers say an answer varies with who asks. These files don't. */
-const ANY = { ignoreVary: true };
 
 /**
  * Answers a request for the app: with the newest page when there is a connection, and with the saved file for anything
