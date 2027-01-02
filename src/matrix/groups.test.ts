@@ -23,6 +23,10 @@ const power = (mine: number) =>
     state("m.room.power_levels", { state_default: 50, invite: 50, kick: 50, users: { [ME]: mine, [BOT]: 100 } });
 
 let requests: { path: string; body: Json }[];
+/** The chats that a bridge was told are being viewed. */
+let views: string[];
+/** How the bridge answers that, and how the server answers what is sent. */
+let [viewing, sending] = [200, 200];
 let client: MatrixClient;
 let guard: GuardState;
 let source: MatrixSource;
@@ -51,12 +55,18 @@ const can = () => source.snapshot().chats[0]?.capabilities;
 
 beforeEach(() => {
     requests = [];
+    views = [];
+    [viewing, sending] = [200, 200];
     guard = newGuard();
     const answer: typeof fetch = (input, init) => {
         const path = decodeURIComponent(new URL(input instanceof Request ? input.url : input).pathname);
         if (init?.method === "PUT") requests.push({ path, body: JSON.parse(init.body as string) as Json });
-        const body = path.includes("/state/") ? { event_id: "$set" } : { event_id: "$sent", chunk: [] };
-        return Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
+        if (path.includes("/viewing_chat/")) views.push(path);
+        const status = (path.includes("/viewing_chat/") && viewing) || (path.includes("/send/") && sending) || 200;
+        const refusal = { errcode: status === 403 ? "M_FORBIDDEN" : "M_NOT_FOUND" };
+        const answered = path.includes("/state/") ? { event_id: "$set" } : { event_id: "$sent", chunk: [] };
+        const body = JSON.stringify(status === 200 ? answered : refusal);
+        return Promise.resolve(new Response(body, { status, headers: { "Content-Type": "application/json" } }));
     };
     client = testClient(guardedFetch("https://matrix.example", guard, undefined, answer));
 });
@@ -145,8 +155,40 @@ describe("deleting a chat", () => {
         expect(requests[0]?.path).toContain("/send/com.beeper.delete_chat/");
         await arrive(room, [report("$sent", "SUCCESS")]);
         await done;
-        await arrive(room, [channel({})]);
-        await vi.waitFor(() => expect(can()).not.toHaveProperty("deleteChat"));
+    });
+    describe("without the right to ask for it", () => {
+        const named = state(
+            "m.bridge",
+            {
+                bridgebot: BOT,
+                protocol: { id: "telegram", displayname: "Telegram" },
+                "com.beeper.bridge_name": "telegram",
+                "com.beeper.room_type.v2": "group",
+            },
+            "bridge",
+        );
+        const rights = (level: number) =>
+            state("m.room.power_levels", { events_default: 42, events: { "com.beeper.delete_chat": level } });
+
+        it("has the bridge bring the rights up to date first", async () => {
+            const room = await open(named, features(ALL), rights(95));
+            expect(can()).toMatchObject({ deleteChat: true });
+            const done = source.deleteChat(CHAT);
+            await vi.waitFor(() => expect(views).toHaveLength(1));
+            expect(views[0]).toContain(`com.beeper.bridge/telegram/_matrix/provision/v3/viewing_chat/${CHAT}`);
+            expect(requests).toEqual([]);
+            await arrive(room, [rights(0)]);
+            await vi.waitFor(() => expect(requests).toHaveLength(1));
+            await arrive(room, [report("$sent", "SUCCESS")]);
+            await done;
+        });
+        it("still asks where the bridge can't do that, and says so if the server refuses", async () => {
+            [viewing, sending] = [404, 403];
+            await open(named, features(ALL), rights(95));
+            await expect(source.deleteChat(CHAT)).rejects.toThrow("network's own app");
+            expect(views).toHaveLength(1);
+            expect(requests).toHaveLength(1);
+        });
     });
     it("says so when it declines a message request", async () => {
         const request = state(

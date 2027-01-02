@@ -1,8 +1,11 @@
 /** @file Changes to a group that everyone in it sees, and deleting a chat. */
 
+import { MatrixError } from "matrix-js-sdk";
 import type { GroupRules } from "../domain/types.ts";
-import type { GroupChange } from "../source/source.ts";
+import { Unseen, type GroupChange } from "../source/source.ts";
+import { viewChat } from "./bridgeCalls.ts";
 import { isDone, put, refused, type At } from "./chatSettings.ts";
+import { bridgeAddress } from "./guard.ts";
 import { untilSeen } from "./patience.ts";
 import * as rooms from "./rooms.ts";
 import { Blocked, requestDeletion } from "./writer.ts";
@@ -56,6 +59,32 @@ export async function setMember(at: At, personId: string, inside: boolean): Prom
     });
 }
 
+/** How long to wait for a bridge to bring the rights in a chat up to date, in milliseconds. */
+const REFRESH = 15_000;
+
+const NO_RIGHT = "Beeper didn't allow it. Leave it in the network's own app, or try again tomorrow.";
+
+/**
+ * Gets the right to delete a chat from its bridge. Chats keep the rights they had until the bridge looks at them again,
+ * and Telegram's bridge only lately began to give this one to members. It looks again, once a day at most, when it
+ * hears that the person views the chat.
+ */
+async function refreshRights({ client, guard, room, subscribe }: At, stop: () => string | undefined): Promise<void> {
+    const name = rooms.bridgesOf(room)[0]?.places.at(-1);
+    const prefix = name === undefined ? undefined : bridgeAddress(name);
+    if (!prefix) return;
+    try {
+        await viewChat({ client, guard, prefix, stop }, room.roomId);
+    } catch (e) {
+        // Not every bridge can do this. The server still decides about the deletion.
+        if (e instanceof MatrixError) return;
+        throw e;
+    }
+    await untilSeen(subscribe, () => rooms.mayDelete(room), REFRESH).catch((e: unknown) => {
+        if (!(e instanceof Unseen)) throw e;
+    });
+}
+
 /**
  * Deletes a chat for the person, and leaves it first if it is a group. The other people keep it. The bridge then takes
  * the room away. https://github.com/mautrix/go/blob/main/bridgev2/portal.go (`handleMatrixDeleteChat`)
@@ -64,6 +93,11 @@ export async function deleteChat(at: At): Promise<void> {
     const { client, guard, room, subscribe } = at;
     const stop = () => refused(at, () => rooms.capabilitiesOf(room).deleteChat === true);
     const content = rooms.bridgesOf(room)[0]?.request ? { from_message_request: true as const } : {};
-    const id = await requestDeletion(client, guard, room.roomId, content, stop);
+    const reason = stop();
+    if (reason) throw new Blocked(reason);
+    if (!rooms.mayDelete(room)) await refreshRights(at, stop);
+    const id = await requestDeletion(client, guard, room.roomId, content, stop).catch((e: unknown) => {
+        throw e instanceof MatrixError && e.errcode === "M_FORBIDDEN" ? new Blocked(NO_RIGHT) : e;
+    });
     await untilSeen(subscribe, () => room.getMyMembership() !== "join" || isDone(room, id), PATIENCE);
 }
