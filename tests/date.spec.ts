@@ -80,7 +80,7 @@ test("another chat calls it off", async ({ page }) => {
     await field(page).fill(await daysAgo(page, 2000));
     await page.keyboard.press("Enter");
     await row(page, "studio").click();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Studio move");
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText("Studio move");
     await row(page, "family").click();
     await expect(log(page).locator("[data-msg]").last()).toBeInViewport();
     await expect(log(page).getByRole("status")).toHaveCount(0);

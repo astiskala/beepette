@@ -3,7 +3,7 @@ import { command, isNoise } from "./browsers.ts";
 
 const row = (page: Page, id: string) => page.locator(`[data-chat="${id}"]`);
 const log = (page: Page) => page.getByRole("log");
-const title = (page: Page) => page.getByRole("heading", { level: 2 });
+const title = (page: Page) => page.getByRole("main").getByRole("heading", { level: 2 });
 const box = (page: Page) => page.getByRole("textbox", { name: /^Message / });
 /** The first message in view, and how far below the top it is. */
 const reading = (page: Page) =>

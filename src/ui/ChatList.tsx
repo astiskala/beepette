@@ -123,7 +123,10 @@ export function ChatList() {
     const { list, split } = useLayout();
     const scroller = useRef<HTMLDivElement>(null);
     const pins = useRef<HTMLDivElement>(null);
-    const switcher = useRef<HTMLButtonElement>(null);
+    const title = useRef<HTMLElement>(null);
+    const nameRef = useCallback((el: HTMLElement | null) => {
+        title.current = el;
+    }, []);
     const [margin, setMargin] = useState(0);
     const kind = rowsFor(view, filter);
     const height = HEIGHT[kind] + ROOM[density];
@@ -182,7 +185,7 @@ export function ChatList() {
     useEffect(() => {
         if (!landing) return;
         if (landing.id) focusRow(landing.id);
-        else requestAnimationFrame(() => switcher.current?.focus());
+        else requestAnimationFrame(() => title.current?.focus());
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each chat that leaves, not for each new list
     }, [landing]);
 
@@ -200,7 +203,7 @@ export function ChatList() {
         const next = order[Math.min(leaving.current, order.length - 1)];
         leaving.current = -1;
         if (next) focusRow(next.id);
-        else switcher.current?.focus();
+        else title.current?.focus();
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once when picking ends, not for each new list
     }, [picks, picked]);
 
@@ -231,7 +234,7 @@ export function ChatList() {
                 ) : (
                     <>
                         <div className="flex min-w-0 items-center gap-1">
-                            <ViewSwitcher trigger={switcher} />
+                            <ViewSwitcher name={nameRef} />
                             <button
                                 type="button"
                                 className="icon-btn"
@@ -265,7 +268,7 @@ export function ChatList() {
                     </>
                 )}
             </div>
-            {view === "outbox" && <Outbox otherwise={switcher} empty={<Nothing />} />}
+            {view === "outbox" && <Outbox otherwise={title} empty={<Nothing />} />}
             {view === "activity" && <Activity empty={<Nothing />} />}
             {view !== "outbox" && view !== "activity" && (
                 /* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions --

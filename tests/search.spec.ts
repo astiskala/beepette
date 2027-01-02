@@ -141,7 +141,7 @@ test("the chat finder clears in place and opens the snoozed list", async ({ page
     await expect(field).toHaveValue("");
     await field.fill("go to snoozed");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: /Showing Snoozed/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Snoozed", exact: true })).toBeVisible();
     await command(page, "k");
     await page.getByRole("button", { name: "Close search" }).click();
     await expect(field).toHaveCount(0);

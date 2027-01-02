@@ -62,7 +62,7 @@ test("goes to the message in its chat", async ({ page }) => {
     await item(page, FAILED)
         .getByRole("button", { name: /Jonah Whitlock/ })
         .click();
-    await expect(page.getByRole("heading", { level: 2 })).toContainText("Jonah");
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toContainText("Jonah");
     await expect(log(page).locator("[data-msg]").filter({ hasText: FAILED })).toBeInViewport();
 });
 
@@ -126,7 +126,7 @@ test("works from the keyboard", async ({ page }) => {
     await expect(item(page, FAILED)).toHaveCount(0);
     await expect(item(page, HELD).locator("[data-unsent]")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { level: 2 })).toContainText("Osei Dental");
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toContainText("Osei Dental");
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

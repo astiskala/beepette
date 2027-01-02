@@ -113,7 +113,7 @@ test("an empty list doesn't claim to be complete before it is", async ({ page })
     await expect(row(page, "studio")).toBeVisible();
     await page.keyboard.press("5");
     const list = page.getByRole("region", { name: "Chats" });
-    await expect(list.getByRole("button", { name: /^Showing Snoozed/ })).toBeVisible();
+    await expect(list.getByRole("heading", { name: "Snoozed", exact: true })).toBeVisible();
     await expect(list.getByText("Nothing snoozed")).toHaveCount(0);
 });
 
