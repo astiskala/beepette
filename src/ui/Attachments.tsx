@@ -23,24 +23,28 @@ const FileName = ({ name }: { name: string }) => {
 };
 
 /** A GIF that came as a silent clip. */
-const Loop = ({ url }: { url: string }) => (
+const Loop = ({ url, still }: { url: string; still: boolean }) => (
     <video
+        // A clip that already plays only stops if it starts anew.
+        key={String(still)}
         src={url}
         aria-hidden
         muted
         loop
         playsInline
-        autoPlay={!useStill()}
+        autoPlay={!still}
         className="size-12 rounded object-cover"
     />
 );
 
 /** What an attached file looks like, as far as it can be shown that small. A voice message has its player instead. */
 function Thumb({ file: { url, info } }: { file: Attached }) {
-    if (info.kind === "image" || info.kind === "sticker") {
+    const still = useStill();
+    const waits = still && info.mime === "image/gif";
+    if (!waits && (info.kind === "image" || info.kind === "sticker")) {
         return <img src={url} alt="" className="size-12 rounded object-cover" />;
     }
-    if (info.loops) return <Loop url={url} />;
+    if (info.loops) return <Loop url={url} still={still} />;
     return info.kind === "voice" ? null : <FileText size={22} className="mx-1 text-soft" />;
 }
 

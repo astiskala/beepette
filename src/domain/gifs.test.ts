@@ -30,6 +30,11 @@ test("reads KLIPY's list in its order, without entries that can't be shown", () 
     });
 });
 
+test("never passes a moving picture off as a still one", () => {
+    const file = { sm: { webp: at("sm.webp") } };
+    expect(gifsFrom(answer([{ ...hello, file }]))?.gifs[0]?.still).toBeUndefined();
+});
+
 test("doesn't take a refusal for an empty list", () => {
     expect(gifsFrom({ result: false, errors: { message: ["The provided API key is invalid."] } })).toBeUndefined();
     expect(gifsFrom("<html>")).toBeUndefined();

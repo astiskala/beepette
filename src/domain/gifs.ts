@@ -14,9 +14,10 @@ export interface Gif {
     id: string;
     /** What it shows, in KLIPY's words. */
     title: string;
-    /** A small moving picture, and one that stands still. */
+    /** A small picture that moves. */
     moving: string;
-    still: string;
+    /** One that stands still, if there is one. */
+    still: string | undefined;
     /** What can be sent, the best first. */
     clips: GifFile[];
     pictures: GifFile[];
@@ -56,7 +57,7 @@ function gifFrom(v: unknown): Gif[] {
             id: slug,
             title: typeof title === "string" && title ? title : "GIF",
             moving: moving.url,
-            still: (of("sm", "jpg") ?? moving).url,
+            still: of("sm", "jpg")?.url,
             clips: all("mp4"),
             pictures: all("gif"),
         },
@@ -94,5 +95,5 @@ export function choiceFor(gif: Gif, can: Capabilities): GifChoice | undefined {
 /** Whether a network takes GIFs in any form that KLIPY has. */
 export const takesGifs = (can: Capabilities): boolean => {
     const one = [{ url: "", bytes: 0 }];
-    return !!choiceFor({ id: "", title: "", moving: "", still: "", clips: one, pictures: one }, can);
+    return !!choiceFor({ id: "", title: "", moving: "", still: undefined, clips: one, pictures: one }, can);
 };

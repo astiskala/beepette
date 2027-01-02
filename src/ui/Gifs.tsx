@@ -28,8 +28,12 @@ function useGifs(words: string) {
     const [found, setFound] = useState<Found>();
     const [wanted, setWanted] = useState({ words, page: 1, attempt: 0 });
     const [problem, setProblem] = useState<string>();
-    // Other words start from the first page again.
-    const { page, attempt } = wanted.words === words ? wanted : { page: 1, attempt: 0 };
+    // Other words start from the first page again, also when they were searched before.
+    if (wanted.words !== words) {
+        setWanted({ words, page: 1, attempt: 0 });
+        setProblem(undefined);
+    }
+    const { page, attempt } = wanted;
     useEffect(() => {
         const stop = new AbortController();
         const ask = async () => {
@@ -77,6 +81,16 @@ export const PoweredByKlipy = () => (
     />
 );
 
+/** A GIF to choose. Its title stands in when it has no picture that stands still. */
+function Choice({ gif, still }: { gif: Gif; still: boolean }) {
+    const src = still ? gif.still : gif.moving;
+    return src ? (
+        <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+    ) : (
+        <span className="line-clamp-3 px-2 text-sm text-soft">{gif.title}</span>
+    );
+}
+
 /** Finds and picks a GIF. Popular ones show until the person types. */
 export function GifPicker({ onPick }: { onPick: (gif: Gif) => void }) {
     const [query, setQuery] = useState("");
@@ -117,12 +131,7 @@ export function GifPicker({ onPick }: { onPick: (gif: Gif) => void }) {
                         onClick={() => onPick(gif)}
                         className="h-24 overflow-hidden rounded-md bg-hover hover:brightness-110"
                     >
-                        <img
-                            src={still ? gif.still : gif.moving}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover"
-                        />
+                        <Choice gif={gif} still={still} />
                     </button>
                 ))}
                 <div role="status" className="col-span-full text-center text-sm text-soft">

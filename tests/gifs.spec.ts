@@ -49,6 +49,12 @@ test("asks KLIPY only once the GIFs are opened, and then for what the person typ
     await expect(gif(page, "hi cat 2 0")).toBeAttached();
     await expect(gif(page, "hi cat 1 0")).toBeAttached();
 
+    // The same words again start from their first page.
+    await field(page).fill("dog");
+    await expect(gif(page, "dog 1 0")).toBeVisible();
+    await field(page).fill("hi cat");
+    await expect(gif(page, "hi cat 1 0")).toBeVisible();
+
     await field(page).fill("nothing");
     await expect(panel(page).getByText("No GIFs found")).toBeVisible();
 });
@@ -72,6 +78,23 @@ test("a picked GIF waits with the files, and goes in the form the network takes"
     await panel(page).getByRole("tab", { name: "GIFs" }).click();
     await gif(page, "popular 1 2").click();
     await expect(tray(page)).toContainText("popular-1-2.gif");
+});
+
+test("nothing moves for someone who asked for less motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "studio");
+    await button(page).click();
+    await panel(page).getByRole("tab", { name: "GIFs" }).click();
+    await expect(gif(page, "popular 1 1").locator("img")).toHaveAttribute("src", /\.jpg$/);
+    await gif(page, "popular 1 1").click();
+    await expect(tray(page).locator("video")).toHaveJSProperty("paused", true);
+
+    await open(page, "daniela");
+    await button(page).click();
+    await panel(page).getByRole("tab", { name: "GIFs" }).click();
+    await gif(page, "popular 1 2").click();
+    await expect(tray(page)).toContainText("popular-1-2.gif");
+    await expect(tray(page).locator("img")).toHaveCount(0);
 });
 
 test("says why there are no GIFs, and tries again", async ({ page }) => {
