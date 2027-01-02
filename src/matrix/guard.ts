@@ -208,8 +208,11 @@ const BRIDGES = "/_matrix/client/unstable/com.beeper.bridge/";
 const BRIDGE = /^[a-z0-9][a-z0-9_-]*\/_matrix\/provision\/v3\/(.+)$/;
 /** What may be read from a bridge. Its address holds more, such as signing in to a network. */
 const BRIDGE_READS = /^(?:capabilities|logins|contacts|resolve_identifier\/[^/]+)$/;
-/** What a bridge may be asked to do. Searching changes nothing, but tells the network what was typed. */
-const BRIDGE_CALLS = /^(?:search_users|create_dm\/[^/]+|create_group\/group)$/;
+/**
+ * What a bridge may be asked to do. Searching and viewing change nothing, but searching tells the network what was
+ * typed.
+ */
+const BRIDGE_CALLS = /^(?:search_users|viewing_chat\/[^/]+|create_dm\/[^/]+|create_group\/group)$/;
 
 /** The address of a bridge, or nothing if its name could lead elsewhere. */
 export function bridgeAddress(name: string): string | undefined {

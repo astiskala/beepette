@@ -377,6 +377,10 @@ function rightsIn(room: Room, group: GroupRules): GroupRules {
     return Object.fromEntries(Object.entries(group).filter(([rule]) => may[rule as keyof GroupRules]));
 }
 
+/** Whether the person has the right to send the request to delete this chat, going by what the bridge last set. */
+export const mayDelete = (room: Room): boolean =>
+    room.getLiveTimeline().getState(sdk.EventTimeline.FORWARDS)?.maySendEvent(DELETE_CHAT, room.myUserId) ?? false;
+
 /**
  * What the network and the person's rights allow in a chat. The bridge describes it, under the same key as its
  * `m.bridge` record. Nobody else's word counts. A chat without a network has no bridge to ask.
@@ -391,15 +395,8 @@ export function capabilitiesOf(room: Room): Capabilities {
         stateOf(room, "m.bridge").filter((e) => bridgeRecords([{ at: 0, content: e.getContent() }])[0]),
     );
     const features = stateOf(room, "com.beeper.room_features").filter((e) => e.getStateKey() === bridge?.getStateKey());
-    const { timers, group, deleteChat, ...can } = capabilitiesFrom(obj(newest(features)?.getContent()));
-    const now = room.getLiveTimeline().getState(sdk.EventTimeline.FORWARDS);
-    const mayTime = now?.maySendStateEvent(TIMER, room.myUserId);
-    const mayDelete = now?.maySendEvent(DELETE_CHAT, room.myUserId);
+    const { timers, group, ...can } = capabilitiesFrom(obj(newest(features)?.getContent()));
+    const may = room.getLiveTimeline().getState(sdk.EventTimeline.FORWARDS)?.maySendStateEvent(TIMER, room.myUserId);
     const rules = group && bridgesOf(room)[0]?.group ? rightsIn(room, group) : {};
-    return {
-        ...can,
-        ...(timers && mayTime ? { timers } : {}),
-        ...(deleteChat && mayDelete ? { deleteChat } : {}),
-        ...(Object.keys(rules).length ? { group: rules } : {}),
-    };
+    return { ...can, ...(timers && may ? { timers } : {}), ...(Object.keys(rules).length ? { group: rules } : {}) };
 }

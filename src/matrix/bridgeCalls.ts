@@ -44,7 +44,11 @@ const read = (client: MatrixClient, prefix: string, path: string, login?: string
     });
 
 /** Asks a bridge to do something, once. The guard lets out only exactly this request. */
-async function ask({ client, guard, prefix, login, stop }: Desk, path: string, body?: Json): Promise<Json> {
+async function ask(
+    { client, guard, prefix, login, stop }: Omit<Desk, "login"> & { login?: string },
+    path: string,
+    body?: Json,
+): Promise<Json> {
     // Stopped here, it certainly wasn't asked. A request that is cut off later leaves that open.
     const reason = stop() ?? (navigator.onLine ? undefined : "Can't reach Beeper.");
     if (reason) throw new Blocked(reason);
@@ -157,6 +161,13 @@ export const resolve = async ({ client, prefix, login }: Desk, exact: string): P
 /** People with a name like this. */
 export const search = async (desk: Desk, like: string): Promise<Reachable[]> =>
     peopleFrom((await ask(desk, "/search_users", { query: like })).results);
+
+/**
+ * Tells a bridge that the person is looking at a chat. Some then ask the network about it again, and bring its settings
+ * and rights up to date. The chat itself says which account it belongs to.
+ */
+export const viewChat = async (desk: Omit<Desk, "login">, chatId: string): Promise<unknown> =>
+    ask(desk, `/viewing_chat/${encodeURIComponent(chatId)}`);
 
 /** Opens the direct chat with someone, or makes it. Gives the id of its room. */
 export const createDirect = async (desk: Desk, personId: string): Promise<string | undefined> =>

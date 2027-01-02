@@ -713,6 +713,7 @@ test("renames a group, takes someone out, brings them back, and leaves it", asyn
     const record = {
         bridgebot: bridge.getSafeUserId(),
         protocol: { id: "discord", displayname: "Discord" },
+        "com.beeper.bridge_name": "discord",
         "com.beeper.room_type.v2": "group",
     };
     const features = {
@@ -783,16 +784,28 @@ test("renames a group, takes someone out, brings them back, and leaves it", asyn
     await expect(add.getByRole("alert")).toHaveText("They don't accept invitations");
     await add.getByRole("button", { name: "Cancel" }).click();
 
-    // As in a Telegram channel, members may write nothing but this request.
-    const levels = { users: { [bridge.getSafeUserId()]: 100 }, events_default: 50 };
-    const events = { "com.beeper.delete_chat": 0 };
-    await owner.sendStateEvent(group, "m.room.power_levels" as never, { ...levels, events } as never, "");
+    // As in a Telegram channel, members may write nothing but this request, and that only once the bridge looks again.
+    const rights = (level: number) =>
+        ({
+            users: { [bridge.getSafeUserId()]: 100 },
+            events_default: 50,
+            events: { "com.beeper.delete_chat": level },
+        }) as never;
+    await owner.sendStateEvent(group, "m.room.power_levels" as never, rights(95), "");
+    const viewed: string[] = [];
+    proxy.bridge = async ({ method, bridge: name, path }) => {
+        viewed.push(`${method} ${name} ${decodeURIComponent(path)}`);
+        await bridge.sendStateEvent(group, "m.room.power_levels" as never, rights(0), "");
+        return { body: {} };
+    };
 
     await details.getByRole("button", { name: "Leave and delete" }).click();
     const leave = page.getByRole("dialog", { name: "Delete chat" });
     await leave.getByRole("button", { name: "Leave and delete" }).click();
     const asked = await find("com.beeper.delete_chat", () => true);
     expect(asked.getContent()).toEqual({});
+    expect(viewed).toEqual([`POST discord viewing_chat/${group}`]);
+    proxy.bridge = undefined;
     // The bridge leaves the group, and then takes the room away.
     await owner.leave(group);
     await expect(leave).toHaveCount(0);
