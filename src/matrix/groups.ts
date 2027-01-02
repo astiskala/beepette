@@ -1,12 +1,11 @@
 /** @file Changes to a group that everyone in it sees, and deleting a chat. */
 
-import { DELETE_CHAT } from "../beeper/formats.ts";
 import type { GroupRules } from "../domain/types.ts";
 import type { GroupChange } from "../source/source.ts";
 import { isDone, put, refused, type At } from "./chatSettings.ts";
 import { untilSeen } from "./patience.ts";
 import * as rooms from "./rooms.ts";
-import { Blocked, signal } from "./writer.ts";
+import { Blocked, requestDeletion } from "./writer.ts";
 
 /**
  * How long to wait for a deletion in milliseconds. Leaving a group and deleting its messages takes some networks a
@@ -64,7 +63,7 @@ export async function setMember(at: At, personId: string, inside: boolean): Prom
 export async function deleteChat(at: At): Promise<void> {
     const { client, guard, room, subscribe } = at;
     const stop = () => refused(at, () => rooms.capabilitiesOf(room).deleteChat === true);
-    const content = rooms.bridgesOf(room)[0]?.request ? { from_message_request: true } : {};
-    const id = await signal(client, guard, room.roomId, DELETE_CHAT, content, stop);
+    const content = rooms.bridgesOf(room)[0]?.request ? { from_message_request: true as const } : {};
+    const id = await requestDeletion(client, guard, room.roomId, content, stop);
     await untilSeen(subscribe, () => room.getMyMembership() !== "join" || isDone(room, id), PATIENCE);
 }

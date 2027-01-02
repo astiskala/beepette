@@ -5,7 +5,7 @@
 
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
-import { locationContent, mute, num, obj, TIMER, type ACCEPT, type DELETE_CHAT, type Json } from "../beeper/formats.ts";
+import { locationContent, mute, num, obj, TIMER, type ACCEPT, DELETE_CHAT, type Json } from "../beeper/formats.ts";
 import { POLL, pollContent, VOTE, voteContent } from "../beeper/polls.ts";
 import { UNSAVED, type Outcome, type Queued } from "../domain/outbox.ts";
 import { peopleIn } from "../domain/mentions.ts";
@@ -314,7 +314,7 @@ export async function signal(
     client: MatrixClient,
     guard: GuardState,
     chatId: string,
-    type: typeof VOTE | typeof ACCEPT | typeof DELETE_CHAT,
+    type: typeof VOTE | typeof ACCEPT,
     content: Json,
     check: Check,
 ): Promise<string> {
@@ -332,6 +332,28 @@ export async function signal(
         cancel(client, chatId, id);
         throw e;
     }
+}
+
+/**
+ * Asks the bridge to delete a chat, and returns the id of the request. It goes unencrypted even where messages are
+ * encrypted, and holds none of their content. Where only admins may write, bridges let members send this type alone, and
+ * the server can't see the type of an encrypted event.
+ */
+export async function requestDeletion(
+    client: MatrixClient,
+    guard: GuardState,
+    chatId: string,
+    content: { from_message_request?: true },
+    stop: Check,
+): Promise<string> {
+    const reason = stop();
+    if (reason) throw new Blocked(reason);
+    const id = `beepette-${crypto.randomUUID()}`;
+    const entry: Sending = { chatId, type: DELETE_CHAT, left: false, stop };
+    // The library would encrypt it.
+    const path = `/rooms/${encodeURIComponent(chatId)}/send/${DELETE_CHAT}/${id}`;
+    const send = () => client.http.authedRequest<{ event_id: string }>(sdk.Method.Put, path, undefined, content);
+    return (await allowing(guard.sending, id, entry, send)).event_id;
 }
 
 /** Deletes one of the person's own messages or reactions. */

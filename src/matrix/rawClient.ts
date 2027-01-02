@@ -1,7 +1,7 @@
 /** @file The one place that steps around the library's types, which only know events in the Matrix specification. */
 
 import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
-import type { ACCEPT, DELETE_CHAT, Json, TIMER } from "../beeper/formats.ts";
+import type { ACCEPT, Json, TIMER } from "../beeper/formats.ts";
 import type { POLL, VOTE } from "../beeper/polls.ts";
 import type { STICKER } from "./media.ts";
 
@@ -30,7 +30,7 @@ interface RawClient {
     /** Sends a message or another event, encrypted if the chat is. `id` lets a repeat count once. */
     sendEvent(
         chatId: string,
-        type: "m.room.message" | typeof STICKER | typeof POLL | typeof VOTE | typeof ACCEPT | typeof DELETE_CHAT,
+        type: "m.room.message" | typeof STICKER | typeof POLL | typeof VOTE | typeof ACCEPT,
         content: Json,
         id: string,
     ): Promise<Sent>;
