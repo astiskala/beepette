@@ -145,6 +145,8 @@ jobs:
               env:
                   BEEPETTE_MONITORING: "1"
                   BEEPETTE_CLOUDFLARE_ANALYTICS: "1"
+                  # Not a secret, since it ends up in the page. Without it there is no GIF search.
+                  BEEPETTE_KLIPY_KEY: ${{ vars.KLIPY_KEY }}
             # An older commit whose checks took longer must not replace a newer one.
             - id: newest
               run: echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" >> "$GITHUB_OUTPUT"

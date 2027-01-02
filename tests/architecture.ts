@@ -181,6 +181,7 @@ const RESERVED = [
     ["void raw(client).sendEvent(1);", "src/matrix/writer.ts", "may change anything at Beeper"],
     ["void client.setAccountDataRaw(1);", "src/matrix/pins.ts", "may change anything at Beeper"],
     ["void globalThis.fetch(1);", "src/matrix/guard.ts", "src/matrix/guard.ts"],
+    ["void globalThis.fetch(1);", "src/ui/klipy.ts", "src/matrix/guard.ts"],
     ["navigator.sendBeacon(1);", "src/ui/health.ts", "fault reports"],
     ["localStorage.clear();", "src/ui/state.ts", "src/storage/vault.ts"],
     ["indexedDB.open(1);", "src/storage/vault.ts", "src/storage/vault.ts"],

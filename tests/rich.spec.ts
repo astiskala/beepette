@@ -32,7 +32,7 @@ test("allows only the Cloudflare beacon when the host opts in", async ({ page })
     ]);
 });
 
-test("allows only the listed storage origins for Beeper media redirects", async ({ page }) => {
+test("allows only the listed origins for Beeper media redirects and GIF search", async ({ page }) => {
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
     const connect = policy?.split("; ").find((directive) => directive.startsWith("connect-src "));
     expect(connect?.split(" ")).toEqual([
@@ -42,6 +42,10 @@ test("allows only the listed storage origins for Beeper media redirects", async 
         "https://*.63a13c95efabf27036cee0f37386b781.r2.cloudflarestorage.com",
         "https://s3.eu-central-1.wasabisys.com",
         "https://*.media.beeper.com",
+        "https://api.klipy.com",
+        "https://static.klipy.com",
+        "https://static1.klipy.com",
+        "https://static2.klipy.com",
     ]);
 });
 

@@ -52,7 +52,7 @@ const RESERVED = [
         message: "Use allowing() or during() from src/matrix/guard.ts, so that the permission always ends.",
     },
     {
-        files: ["src/matrix/guard.ts"],
+        files: ["src/matrix/guard.ts", "src/ui/klipy.ts"],
         selector:
             "MemberExpression[object.name=/^(window|globalThis|self)$/][property.name=/^(fetch|XMLHttpRequest|WebSocket|EventSource)$/]",
         message: "Go through src/matrix/guard.ts.",

@@ -275,6 +275,7 @@ describe("network features", () => {
             file: {
                 "m.image": { mime_types: { "image/png": 2, "image/gif": -2 }, caption: 2, max_caption_length: 100 },
                 "m.video": { mime_types: { "video/mp4": -1 }, caption: 2 },
+                "fi.mau.gif": { mime_types: { "video/mp4": 2, "image/gif": -2 }, caption: 2 },
                 "org.matrix.msc3245.voice": { mime_types: { "audio/ogg; codecs=opus": 2 }, max_duration: 60 },
                 "m.file": { mime_types: { "*/*": 1 }, caption: -1, max_size: 1000 },
             },
@@ -283,6 +284,7 @@ describe("network features", () => {
         expect(can.formatting).toEqual(["b", "a"]);
         expect(can.files).toEqual({
             image: { types: ["image/png"], caption: true, maxCaption: 100 },
+            gif: { types: ["video/mp4"], caption: true },
             voice: { types: ["audio/ogg; codecs=opus"], caption: false, maxSeconds: 60 },
             file: { types: ["*/*"], caption: false, maxBytes: 1000 },
         });

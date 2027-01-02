@@ -112,7 +112,8 @@ export interface Capabilities {
     delete?: boolean;
     /** How long after sending a message can still be deleted for everyone. */
     deleteSeconds?: number;
-    files?: Partial<Record<MediaKind, FileRule>>;
+    /** What `gif` says is for short silent loops, whether a video or a picture. */
+    files?: Partial<Record<MediaKind | "gif", FileRule>>;
     formatting?: RichTag[];
     /** Undefined where the network has no polls. */
     polls?: PollRules;

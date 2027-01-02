@@ -169,6 +169,14 @@ describe("the message that carries a file", () => {
             body: "a.pdf",
         });
     });
+    it("marks a clip that plays as a GIF, and no other video", () => {
+        const clip = { kind: "video", name: "hi.mp4", mime: "video/mp4" } as const;
+        expect(fileContent({ ...clip, loops: true }, "", {})).toMatchObject({
+            msgtype: "m.video",
+            info: { mimetype: "video/mp4", "fi.mau.gif": true },
+        });
+        expect(fileContent(clip, "", {}).info).not.toHaveProperty("fi.mau.gif");
+    });
     it("marks a voice message as one, with its shape and length", () => {
         const voice = {
             kind: "voice",

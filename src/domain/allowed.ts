@@ -81,25 +81,30 @@ const accepts = (rule: FileRule, mime: string): boolean => {
 /** Puts a size limit in words. */
 const size = (bytes: number) => `${Math.floor(bytes / 1_048_576)} MB`;
 
-/** Whether a file can be sent, with the kind it goes as, or the reason it can't. */
-export type Fit = { ok: true; kind: MediaKind; rule: FileRule } | { ok: false; reason: string };
+/** Whether a file can be sent, with the kind it goes as and whether it still plays as a loop, or the reason it can't. */
+export type Fit = { ok: true; kind: MediaKind; loops: boolean; rule: FileRule } | { ok: false; reason: string };
 
 /**
  * Picks how a file can go out here. A picture the network won't take as a picture may still go as a file, and a
- * sticker may go as a picture.
+ * sticker may go as a picture. A GIF follows the network's rule for those if it has one.
  */
 export function fitFile(file: Media, can: Capabilities, place: string): Fit {
     if (!can.files) return { ok: false, reason: `${place} doesn't accept files here.` };
     let reason = `${place} doesn't accept this type of file.`;
-    const ways: MediaKind[] = file.kind === "sticker" ? ["sticker", "image", "file"] : [file.kind, "file"];
-    for (const kind of new Set(ways)) {
-        const rule = can.files[kind];
+    const loop = file.kind === "video" && !!file.loops;
+    const ways: (MediaKind | "gif")[] = [
+        ...(loop || (file.kind === "image" && file.mime === "image/gif") ? (["gif"] as const) : []),
+        ...(file.kind === "sticker" ? (["sticker", "image"] as const) : [file.kind]),
+        "file",
+    ];
+    for (const way of new Set(ways)) {
+        const rule = can.files[way];
         if (!rule || !accepts(rule, file.mime)) continue;
         if (rule.maxBytes !== undefined && (file.bytes ?? 0) > rule.maxBytes) {
             reason = `${place} accepts files up to ${size(rule.maxBytes)}.`;
         } else if (rule.maxSeconds !== undefined && (file.seconds ?? 0) > rule.maxSeconds) {
             reason = `${place} accepts recordings up to ${Math.round(rule.maxSeconds)} seconds.`;
-        } else return { ok: true, kind, rule };
+        } else return { ok: true, kind: way === "gif" ? file.kind : way, loops: loop && way === "gif", rule };
     }
     return { ok: false, reason };
 }

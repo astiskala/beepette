@@ -1,5 +1,6 @@
 /** @file Turns what is in the composer into messages to send, and says beforehand what will arrive differently. */
 
+import { omit } from "es-toolkit";
 import type { Fit } from "../domain/allowed.ts";
 import { parseMarkers } from "../domain/rich.ts";
 import type { Chat, Message, Person, Rich, RichTag } from "../domain/types.ts";
@@ -44,7 +45,11 @@ export function draftsFor({ chat, text, reply, thread, edits, files, people }: R
                   {
                       ...(i === 0 && captioned ? words : { text: "" }),
                       file: {
-                          info: { ...file.info, kind: fit.kind },
+                          info: {
+                              ...omit(file.info, ["loops"]),
+                              kind: fit.kind,
+                              ...(fit.loops ? { loops: true } : {}),
+                          },
                           data: file.data,
                           ...(file.small && fit.kind === file.info.kind ? { small: file.small } : {}),
                       },

@@ -248,7 +248,7 @@ export function Composer({ c, thread }: { c: Convo; thread?: Draft["thread"] }) 
                 <Notes id={`${box}-notes`} draft={draft} via={via} />
                 <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
                     <AttachButton convo={id} disabled={!!edit || !target?.capabilities.files} />
-                    <EmojiButton box={input} />
+                    <EmojiButton box={input} convo={id} chat={edit ? undefined : target} />
                     {!bound && !recording && <NewKinds c={c} chat={target} place={label} />}
                     <div className="flex min-w-0 flex-auto flex-wrap items-center gap-1">
                         {draft.canPick ? (

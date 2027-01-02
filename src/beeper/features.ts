@@ -18,10 +18,11 @@ const FORMATTING: Record<string, RichTag> = {
     spoiler: "spoiler",
 };
 /** Beeper's name for each kind of file, with ours. */
-const FILES: [string, MediaKind][] = [
+const FILES: [string, MediaKind | "gif"][] = [
     ["m.image", "image"],
     ["m.sticker", "sticker"],
     ["m.video", "video"],
+    ["fi.mau.gif", "gif"],
     ["m.audio", "audio"],
     ["org.matrix.msc3245.voice", "voice"],
     ["m.file", "file"],
@@ -43,6 +44,7 @@ export const NATIVE: Capabilities = {
         image: ANY_FILE,
         sticker: { types: ["image/*"], caption: false },
         video: ANY_FILE,
+        gif: ANY_FILE,
         audio: ANY_FILE,
         voice: { types: ["audio/*"], caption: false },
         file: ANY_FILE,

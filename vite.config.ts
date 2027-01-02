@@ -46,14 +46,24 @@ const BEEPER_MEDIA = [
     // Beeper's own names for storage, one for each region and purpose. It adds these over time too.
     "https://*.media.beeper.com",
 ];
-const CONNECT = ["'self'", HOMESERVER, ...(HOMESERVER === BEEPER ? BEEPER_MEDIA : [])].join(" ");
+/** The key for KLIPY's GIF search. Everyone who opens the page can read it. Without one there is no GIF search. */
+const KLIPY_KEY = process.env.BEEPETTE_KLIPY_KEY ?? "";
+if (!/^[\w-]*$/.test(KLIPY_KEY)) throw new Error("BEEPETTE_KLIPY_KEY isn't a key");
+/** Where KLIPY keeps the GIFs, from https://docs.klipy.com/network-requirements. */
+const GIFS = KLIPY_KEY ? ["static", "static1", "static2"].map((name) => `https://${name}.klipy.com`) : [];
+const CONNECT = [
+    "'self'",
+    HOMESERVER,
+    ...(HOMESERVER === BEEPER ? BEEPER_MEDIA : []),
+    ...(KLIPY_KEY ? ["https://api.klipy.com", ...GIFS] : []),
+].join(" ");
 
 /** The content security policy, which the build writes into the page. */
 const policy = [
     "default-src 'none'",
     scripts,
     "style-src 'self'",
-    "img-src 'self' blob: data:",
+    ["img-src 'self' blob: data:", ...GIFS].join(" "),
     "media-src blob:",
     "worker-src 'self'",
     "manifest-src 'self'",
@@ -254,6 +264,7 @@ export default defineConfig({
         }),
         __REPORT_PATH__: JSON.stringify(release ? `/_reports/app/${release}` : null),
         __HOMESERVER__: JSON.stringify(HOMESERVER),
+        __KLIPY_KEY__: JSON.stringify(KLIPY_KEY),
     },
     optimizeDeps: { exclude: ["@matrix-org/matrix-sdk-crypto-wasm"] },
     // The browser entry publishes every export on window. The ESM entry keeps the single-SDK guard and lets

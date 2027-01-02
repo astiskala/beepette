@@ -9,10 +9,10 @@ import type { Media, Message } from "../domain/types.ts";
 import { Spinner } from "./bits.tsx";
 import { useDownload, useFile } from "./files.ts";
 import { fileSize, minutes } from "./format.ts";
-import { wantsLessMotion } from "./look.ts";
 import { useUi } from "./state.ts";
 import { useLate } from "./useLate.ts";
 import { useSeen } from "./useSeen.ts";
+import { useStill } from "./useStill.ts";
 
 /** The most room a picture takes in a chat, in pixels each way. */
 const BIGGEST = 320;
@@ -74,13 +74,6 @@ function PictureWait({ on }: { on: boolean }) {
 /** The size of a file, for its label. A size that turned out wrong is not repeated. */
 const sizeOf = ({ bytes }: Media, wrong: boolean) =>
     wrong || bytes === undefined ? ", size unknown" : `, ${fileSize(bytes)}`;
-
-/** Whether a moving picture waits for a click, as the person or their device asked. */
-const useStill = (): boolean => {
-    const autoplay = useUi((s) => s.autoplay);
-    const motion = useUi((s) => s.motion);
-    return !autoplay || wantsLessMotion(motion);
-};
 
 /** Whether the person told their browser to use less data. Only Chrome says so, and the page's types don't know it. */
 const savesData = (): boolean => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;

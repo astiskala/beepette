@@ -9,6 +9,7 @@ import { cutName, fileSize } from "./format.ts";
 import { Player } from "./MediaView.tsx";
 import { type Attached, useUi } from "./state.ts";
 import { useLate } from "./useLate.ts";
+import { useStill } from "./useStill.ts";
 
 /** A file's name, shortened in the middle so that its ending stays in view. */
 const FileName = ({ name }: { name: string }) => {
@@ -20,6 +21,28 @@ const FileName = ({ name }: { name: string }) => {
         </span>
     );
 };
+
+/** A GIF that came as a silent clip. */
+const Loop = ({ url }: { url: string }) => (
+    <video
+        src={url}
+        aria-hidden
+        muted
+        loop
+        playsInline
+        autoPlay={!useStill()}
+        className="size-12 rounded object-cover"
+    />
+);
+
+/** What an attached file looks like, as far as it can be shown that small. A voice message has its player instead. */
+function Thumb({ file: { url, info } }: { file: Attached }) {
+    if (info.kind === "image" || info.kind === "sticker") {
+        return <img src={url} alt="" className="size-12 rounded object-cover" />;
+    }
+    if (info.loops) return <Loop url={url} />;
+    return info.kind === "voice" ? null : <FileText size={22} className="mx-1 text-soft" />;
+}
 
 /** An attached file, and how it can go to the chat it waits for. */
 interface Held {
@@ -70,11 +93,7 @@ export function Tray({ convo, files }: { convo: string; files: Held[] }) {
                         key={file.id}
                         className={`flex max-w-full items-center gap-2 rounded-lg border bg-page p-1.5 ${fit.ok ? "border-line" : "border-danger"}`}
                     >
-                        {file.info.kind === "image" || file.info.kind === "sticker" ? (
-                            <img src={file.url} alt="" className="size-12 rounded object-cover" />
-                        ) : (
-                            file.info.kind !== "voice" && <FileText size={22} className="mx-1 text-soft" />
-                        )}
+                        <Thumb file={file} />
                         {file.info.kind === "voice" ? (
                             <Player url={file.url} media={file.info} />
                         ) : (
