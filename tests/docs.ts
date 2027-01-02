@@ -60,7 +60,7 @@ for (const doc of docs) {
         const code = found(text, /`([^`\n]+)`/g);
         const paths = code.filter((c) => /^[\w./-]+\.(?:tsx?|mjs|js|sh|md|json|yml)$/.test(c));
         const missing = paths.filter((p) => (p.includes("/") ? !exists(p) : !names.has(p)));
-        const commands = found(text, /npm run ([\w:]+)/g);
+        const commands = found(text, /pnpm run ([\w:]+)/g);
         assert.deepEqual([...missing, ...commands.filter((c) => !(c in scripts))], []);
     });
 }

@@ -50,13 +50,13 @@ Open [Beepette](https://beepette.app) in your browser. No installation is needed
 
 ## Self-host
 
-Beepette is a set of static files, with no server or database of its own. To run it on your own computer, you need [Node.js](https://nodejs.org) 24.15 or a later 24 release, or 26 and newer.
+Beepette is a set of static files, with no server or database of its own. To run it on your own computer, you need [pnpm](https://pnpm.io/installation), and [Node.js](https://nodejs.org) 24.15 or a later 24 release, or 26 and newer.
 
 ```sh
 git clone https://github.com/astiskala/beepette.git
 cd beepette
-npm ci
-npm start
+pnpm install
+pnpm start
 ```
 
 Then open <http://127.0.0.1:5180>. To look around without an account, open <http://127.0.0.1:5180/?demo>. Everything in the demo is invented, and nothing leaves your browser.

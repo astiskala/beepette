@@ -1,17 +1,19 @@
 import { expect, it, vi } from "vitest";
+import type { Chat, MergedChat, Message, Progress } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
 import { StartingSource, withoutExpired } from "./saved.ts";
 
 const status = { kind: "live", text: "Up to date" } as const;
 const snapshot = { networks: [], accounts: [], chats: [], merged: [], changes: "on", status } as const;
-const message = {} as never;
+const message = {} as Message;
 
 it("shows saved chats, and accepts nothing until the live source is there", async () => {
+    const listed = { id: "a" } as Chat;
     const source = new StartingSource({
-        snapshot: { ...snapshot, chats: [message], networks: [], accounts: [], merged: [] },
+        snapshot: { ...snapshot, chats: [listed], networks: [], accounts: [], merged: [] },
         latest: {},
     });
-    expect(source.snapshot()).toMatchObject({ chats: [message], changes: "starting", status: { kind: "connecting" } });
+    expect(source.snapshot()).toMatchObject({ chats: [listed], changes: "starting", status: { kind: "connecting" } });
     expect(source.page("a")).toMatchObject({ messages: [], loading: true });
     await source.loadOlder("a");
     for (const ask of [
@@ -36,8 +38,8 @@ it("tells an account whose chats were never here from one that has none", () => 
 });
 
 it("forgets who read a message that has disappeared", () => {
-    const progress = { id: "$1", delivery: "sent", seen: ["Dana"] } as const;
-    const chat = { id: "a", preview: "You: hi", progress } as never;
+    const progress: Progress = { id: "$1", delivery: "sent", seen: ["Dana"] };
+    const chat = { id: "a", preview: "You: hi", progress } as Chat;
     const saved = { ...snapshot, networks: [], accounts: [], chats: [chat], merged: [] };
     const latest = { id: "$1", at: 1, mine: true, preview: "You: hi", progress: { ...progress, seen: ["Dana"] } };
     const kept = withoutExpired({ snapshot: saved, latest: { a: { ...latest, until: 5 } } }, 6);
@@ -46,12 +48,18 @@ it("forgets who read a message that has disappeared", () => {
 });
 
 it("doesn't keep a chat away whose snooze ended while the app was closed", () => {
-    const ended = { id: "a", snoozedUntil: Date.now() - 1 } as never;
-    const still = { id: "b", snoozedUntil: Date.now() + 60_000 } as never;
-    const saved = { ...snapshot, networks: [], accounts: [], chats: [ended, still], merged: [ended] };
+    const ended = { id: "a", snoozedUntil: Date.now() - 1 } as Chat;
+    const still = { id: "b", snoozedUntil: Date.now() + 60_000 } as Chat;
+    const saved = {
+        ...snapshot,
+        networks: [],
+        accounts: [],
+        chats: [ended, still],
+        merged: [{ ...ended, chatIds: [] } as MergedChat],
+    };
     const now = new StartingSource({ snapshot: saved, latest: {} }).snapshot();
     expect(now.chats).toEqual([{ id: "a" }, still]);
-    expect(now.merged).toEqual([{ id: "a" }]);
+    expect(now.merged).toEqual([{ id: "a", chatIds: [] }]);
 });
 
 it("hands everything to the live source, and stops offering changes if that fails", () => {

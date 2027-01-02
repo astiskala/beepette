@@ -3,6 +3,7 @@ import type { MatrixClient } from "matrix-js-sdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Json } from "../beeper/formats.ts";
 import { Outbox, type Outcome, type Queued } from "../domain/outbox.ts";
+import type { Chat } from "../domain/types.ts";
 import { Expiry } from "./latest.ts";
 import { BOT, bridged, CHAT, FRIEND, ME, people, raw, STRANGER, testClient, testRoom } from "./testing.ts";
 import { CONFIRMS_WITHIN, LEAVES_WITHIN, unconfirmedIn, UnsentList } from "./unsent.ts";
@@ -158,7 +159,7 @@ it("shows a message as blocked when it is tried again behind another", () => {
 
 it("names the account a message was fixed to, not the one its chat has now", () => {
     const { list } = queueWith({ id: "a", state: "failed" });
-    const route = { state: "clear", accountId: "other" };
-    const chats = [{ id: CHAT, route }] as never;
+    const route = { state: "clear", accountId: "other" } as const;
+    const chats = [{ id: CHAT, route } as Chat];
     expect(list.list(ME, { chats, accounts: [] })?.[0]?.accountId).toBe("wa");
 });
