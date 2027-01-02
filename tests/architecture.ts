@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -131,6 +132,8 @@ test("the build rejects a heavy sign-in even across chunks, and an oversized fil
 });
 
 test("the build rejects library code that was left out on purpose", async () => {
+    // Only the SDK depends on it, so it has to be found from there.
+    const unwanted = createRequire(import.meta.resolve("matrix-js-sdk")).resolve("unhomoglyph");
     const back = build({
         logLevel: "silent",
         build: { write: false },
@@ -140,7 +143,7 @@ test("the build rejects library code that was left out on purpose", async () => 
                 enforce: "pre",
                 transform(code, id) {
                     if (!id.endsWith("src/ui/Start.tsx")) return undefined;
-                    return `import alike from "unhomoglyph"; globalThis.alike = alike; ${code}`;
+                    return `import alike from ${JSON.stringify(unwanted)}; globalThis.alike = alike; ${code}`;
                 },
             },
         ],

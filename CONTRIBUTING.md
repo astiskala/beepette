@@ -4,38 +4,38 @@ Bug reports, fixes and documentation improvements are welcome. Please open an is
 
 ## Setup
 
-You need Node.js 24.15 or a later 24 release, or 26 and newer; [.nvmrc](.nvmrc) names the version that development and CI use. The Matrix tests also need Python 3.11 or newer.
+You need Node.js 24.15 or a later 24 release, or 26 and newer; [.nvmrc](.nvmrc) names the version that development and CI use. You also need [pnpm](https://pnpm.io/installation), which switches to the version that `package.json` names. The Matrix tests also need Python 3.11 or newer.
 
 ```sh
-npm ci
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
-Work in the demo at <http://127.0.0.1:5180/?demo>, which needs no account. `npm run dev` leaves out the content security policy, so use `npm start` for your own account.
+Work in the demo at <http://127.0.0.1:5180/?demo>, which needs no account. `pnpm run dev` leaves out the content security policy, so use `pnpm start` for your own account.
 
 Read [docs/architecture.md](docs/architecture.md) before changing how messages are sent, stored or routed.
 
 ## Checks
 
 ```sh
-npm run check           # formatting, types, lint, module boundaries, unused code, docs, comments and unit tests
-npm run test:browser    # the built demo in Chrome, with accessibility checks
-npm run test:matrix     # sending, sync and encryption against a local Matrix server
+pnpm run check           # formatting, types, lint, module boundaries, unused code, docs, comments and unit tests
+pnpm run test:browser    # the built demo in Chrome, with accessibility checks
+pnpm run test:matrix     # sending, sync and encryption against a local Matrix server
 ```
 
 Run the first two for every change, and the third for anything that sends, writes, stores or syncs. CI runs all of them, and the browser and Matrix tests in Firefox and WebKit too. It also checks the workflows, new packages and the monitoring Worker's bundle.
 
-| Command                        | Use                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| `npm run format`               | Fix the formatting                                                           |
-| `npm run test:coverage`        | Unit tests with coverage thresholds                                          |
-| `npm run test:browsers`        | Browser tests in Chrome, Firefox and WebKit                                  |
-| `npm run test:matrix:browsers` | Matrix tests in all three                                                    |
-| `npm run test:speed`           | [Performance budgets](docs/architecture.md#performance), on an idle computer |
+| Command                         | Use                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `pnpm run format`               | Fix the formatting                                                           |
+| `pnpm run test:coverage`        | Unit tests with coverage thresholds                                          |
+| `pnpm run test:browsers`        | Browser tests in Chrome, Firefox and WebKit                                  |
+| `pnpm run test:matrix:browsers` | Matrix tests in all three                                                    |
+| `pnpm run test:speed`           | [Performance budgets](docs/architecture.md#performance), on an idle computer |
 
-The tests build the app and start their own servers on free ports, so `npm start` can stay open. The first Matrix run downloads Synapse.
+The tests build the app and start their own servers on free ports, so `pnpm start` can stay open. The first Matrix run downloads Synapse.
 
-Chrome tests use your installed Chrome; set `CHROME_PATH` for another copy. For the other browsers, run `npx playwright install firefox webkit` once.
+Chrome tests use your installed Chrome; set `CHROME_PATH` for another copy. For the other browsers, run `pnpm exec playwright install firefox webkit` once.
 
 ## Code
 
@@ -45,15 +45,15 @@ Chrome tests use your installed Chrome; set `CHROME_PATH` for another copy. For 
 - When a mistake could come back, stop it with a lint or import rule where one can tell, and add code that breaks the rule to `tests/architecture.ts`.
 - Keep functions small and types strict. Interface text uses plain words and sentence case.
 - Prefer a maintained library over new code when it does the whole job.
-- Lint asks for a `/** */` comment on functions, classes, types and exports, and `npm run docs` on constants that hold a bare number or a pattern. Say the purpose first, then the contract and constraints, with the unit of a number. Leave out what the name or code already says. Inside a function, comment only on reasons the code can't show.
+- Lint asks for a `/** */` comment on functions, classes, types and exports, and `pnpm run docs` on constants that hold a bare number or a pattern. Say the purpose first, then the contract and constraints, with the unit of a number. Leave out what the name or code already says. Inside a function, comment only on reasons the code can't show.
 - A file that exports several things, or none, begins with `/** @file */` and what its parts are together.
-- Put names from the code in backticks. `npm run docs` fails if such a name, or a file or heading that a comment points to, no longer exists. It can't tell whether a comment is true, so read those around each change.
+- Put names from the code in backticks. `pnpm run docs` fails if such a name, or a file or heading that a comment points to, no longer exists. It can't tell whether a comment is true, so read those around each change.
 
 ## Beeper formats and requests
 
 Much of what Beeper adds to Matrix is undocumented, and a wrong guess can affect someone's real chats.
 
-- Never invent an endpoint, event type or field. Add its source, and how far it has been checked, to [docs/protocol.md](docs/protocol.md). `npm run docs` fails if the code uses a Beeper field that isn't listed there.
+- Never invent an endpoint, event type or field. Add its source, and how far it has been checked, to [docs/protocol.md](docs/protocol.md). `pnpm run docs` fails if the code uses a Beeper field that isn't listed there.
 - A new request needs a rule in `src/matrix/guard.ts`, a test, and a row under [Permitted requests](docs/protocol.md#permitted-requests).
 - Build only what Beeper's free plan includes, and never get around a plan limit.
 - Don't contribute code taken from Beeper's apps, or derived from reverse-engineering them.

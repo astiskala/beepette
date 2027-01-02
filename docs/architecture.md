@@ -20,7 +20,7 @@ It is built on matrix-js-sdk with its Rust encryption. The interface is its own,
 
 The Matrix library's types only know events in the Matrix specification. `src/matrix/rawClient.ts` is the one place that gets around that, and names each of Beeper's events that the app may read or write through it.
 
-Some things are reserved for a few files within a folder, so that a new feature can't get around them by accident. `eslint.config.js` and `.dependency-cruiser.js` list those files, and `npm run architecture` tries the rules on code that breaks them.
+Some things are reserved for a few files within a folder, so that a new feature can't get around them by accident. `eslint.config.js` and `.dependency-cruiser.js` list those files, and `pnpm run architecture` tries the rules on code that breaks them.
 
 - Requests leave through `src/matrix/guard.ts`. The exceptions are fault reports, optional feature counts, the service worker and GIF search in `src/ui/klipy.ts`.
 - What the guard lets through is announced with its `allowing` or `during`, which always withdraw the permission again.
@@ -198,7 +198,7 @@ A maintained library is preferred when it does the whole job. These parts are Be
 
 The inbox loads only when opened. Mediabunny, ical.js and the emoji list load on first use. The build keeps only the choices, search words and tones the picker uses. The SDK's ESM entry lets unused exports drop out. Its browser entry exposes them all on the page. Beepette only uses the Rust store, so it needs no legacy browser store for migration.
 
-The SDK also brings along code for calls, widgets and name comparison that Beepette has no use for, and offers no way to leave it out. At build time, the small files in `src/matrix/lean` take the place of those parts. Only the matcher for push rules does real work: it counts mentions, so it must match exactly what the SDK's own would. The build fails if a new version of the SDK needs more of a part, or if something else brings the code back. Unit tests run with the whole SDK, and `npm run test:matrix` with the lean one.
+The SDK also brings along code for calls, widgets and name comparison that Beepette has no use for, and offers no way to leave it out. At build time, the small files in `src/matrix/lean` take the place of those parts. Only the matcher for push rules does real work: it counts mentions, so it must match exactly what the SDK's own would. The build fails if a new version of the SDK needs more of a part, or if something else brings the code back. Unit tests run with the whole SDK, and `pnpm run test:matrix` with the lean one.
 
 Two versions of TypeScript are installed. `@typescript/native` is the compiler that checks the types. `typescript` is version 6, because typescript-eslint's support for the native compiler is still experimental. Drop it once that is stable.
 
@@ -208,7 +208,7 @@ Cloudflare can preload the stylesheet and browsers can reuse files under `/asset
 
 The build checks the scripts each page imports, counting shared files once. Sign-in gets 310 kB, an opened inbox 1.6 MB, the demo 860 kB and each JavaScript file 500 kB after minification, before compression. The built assets for offline use get 1.5 MB before an account opens and 7.2 MB in all, including WebAssembly. An update downloads only the files whose names changed, so libraries are kept apart from code that changes with every release.
 
-`npm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:
+`pnpm run test:speed` and the unit tests enforce these budgets, with 1,000 invented chats:
 
 | Measure                              | Budget |
 | ------------------------------------ | ------ |

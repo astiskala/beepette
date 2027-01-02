@@ -9,12 +9,14 @@ Two things are required:
 
 ## Build
 
+You need Node.js and pnpm, as the [README](../README.md#self-host) says.
+
 ```sh
-npm ci
-npm run build
+pnpm install
+pnpm run build
 ```
 
-Serve the `dist` folder. `npm start` is for your own computer only: it listens on `127.0.0.1` and refuses requests for other hostnames, so don't point a reverse proxy at it.
+Serve the `dist` folder. `pnpm start` is for your own computer only: it listens on `127.0.0.1` and refuses requests for other hostnames, so don't point a reverse proxy at it.
 
 ## Your own web server
 
@@ -54,9 +56,9 @@ The copy doesn't follow this repository. To update it, publish a newer version f
 To publish from your own computer instead:
 
 ```sh
-npm ci
-npm run build
-npx wrangler deploy
+pnpm install
+pnpm run build
+pnpm dlx wrangler deploy
 ```
 
 Both use [wrangler.toml](../wrangler.toml), and Cloudflare reads the headers from `dist/_headers`. Add your own domain to the Worker in Cloudflare's dashboard.
@@ -68,7 +70,7 @@ For Cloudflare's automatic Web Analytics, set `BEEPETTE_CLOUDFLARE_ANALYTICS=1` 
 GIF search is off unless you build with a key from the [KLIPY Partner Panel](https://partner.klipy.com):
 
 ```sh
-BEEPETTE_KLIPY_KEY=your-key npm run build
+BEEPETTE_KLIPY_KEY=your-key pnpm run build
 ```
 
 The key ends up in the page, where anyone can read it.
@@ -77,11 +79,11 @@ The key ends up in the page, where anyone can read it.
 
 ```sh
 git pull
-npm ci
-npm run build
+pnpm install
+pnpm run build
 ```
 
-Then publish `dist` again, or run `npm start`. Open pages switch to the new version when they are next loaded. Settings → About shows the commit a copy was built from. Its version number stays at the one in `package.json`, because only beepette.app numbers its releases.
+Then publish `dist` again, or run `pnpm start`. Open pages switch to the new version when they are next loaded. Settings → About shows the commit a copy was built from. Its version number stays at the one in `package.json`, because only beepette.app numbers its releases.
 
 Saved chats and keys belong to the address in the browser. At a new address, you sign in and verify again.
 

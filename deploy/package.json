@@ -1,12 +1,8 @@
 {
     "private": true,
     "description": "The tool that publishes beepette.app and its monitoring. It is apart from the app's own packages, because only that job needs it.",
+    "packageManager": "pnpm@12.31.0",
     "devDependencies": {
         "wrangler": "4.177.0"
-    },
-    "overrides": {
-        "miniflare": {
-            "ws": "^8.23.4"
-        }
     }
 }

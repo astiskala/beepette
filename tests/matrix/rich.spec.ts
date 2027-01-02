@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Json } from "../../src/beeper/formats.ts";
 import { CLIP, playKlipy } from "../klipy.ts";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy, type Proxy } from "./proxy.ts";
@@ -527,10 +528,10 @@ test("a large photo brings a smaller one, locked too", async () => {
         .setInputFiles({ name: "large.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") });
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const sent = await got("the large photo", (c) => c.filename === "large.png");
-    const { info, file } = sent.getContent<{ info: Record<string, never>; file: never }>();
+    const { info, file } = sent.getContent<{ info: { thumbnail_file: Json }; file: Json }>();
     expect(info).toMatchObject({ w: 1000, h: 500, thumbnail_info: { mimetype: "image/jpeg", w: 800, h: 400 } });
     expect(info).not.toHaveProperty("thumbnail_url");
-    const small = await openFile(world.friend, info.thumbnail_file!);
+    const small = await openFile(world.friend, info.thumbnail_file);
     expect([...small.subarray(0, 2)]).toEqual([0xff, 0xd8]);
     expect(await openFile(world.friend, file)).toEqual(Buffer.from(photo, "base64"));
 });

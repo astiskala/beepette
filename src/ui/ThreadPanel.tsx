@@ -14,6 +14,7 @@ import { Modal } from "./Modal.tsx";
 import { moveFocus } from "./rowFocus.ts";
 import { DropHint } from "./Panel.tsx";
 import { Rows } from "./Rows.tsx";
+import { useOnSent } from "./sending.ts";
 import { useUi, type OpenThread } from "./state.ts";
 import { closeThread } from "./threads.ts";
 import { useAllowed } from "./useAllowed.ts";
@@ -100,11 +101,10 @@ const tidy = (replies: Message[], root: string, showDeleted: boolean): Message[]
     );
 
 /** Keeps the end of a thread in view while the person is there or writes, and starts at the message it was opened from. */
-function usePlace(from: string, rows: TimelineRow[]) {
+function usePlace(c: Conversation, root: string, from: string, rows: TimelineRow[]) {
     const look = useUi((s) => `${s.textSize} ${s.density}`);
     const box = useRef<HTMLDivElement>(null);
     const atEnd = useRef(false);
-    const queued = useRef(rows.at(-1)?.message.queuedId);
     const note = useCallback(() => {
         const el = box.current;
         if (el) atEnd.current = el.scrollHeight - el.clientHeight - el.scrollTop < 40;
@@ -115,10 +115,16 @@ function usePlace(from: string, rows: TimelineRow[]) {
         (row ?? box.current)?.focus({ preventScroll: true });
         note();
     }, [from, note]);
+    useOnSent(
+        c.id,
+        useCallback(
+            (thread) => {
+                if (thread === root) atEnd.current = true;
+            },
+            [root],
+        ),
+    );
     useLayoutEffect(() => {
-        const id = rows.at(-1)?.message.queuedId;
-        if (id !== undefined && id !== queued.current) atEnd.current = true;
-        queued.current = id;
         if (atEnd.current) box.current?.scrollTo(0, box.current.scrollHeight);
     }, [rows, look]);
     return { box, note };
@@ -134,7 +140,7 @@ function Content({ c, thread: { chatId, root, from } }: Props) {
         const shown = tidy(replies, root, showDeleted);
         return layoutTimeline(first ? [first, ...shown] : shown);
     }, [first, replies, root, showDeleted]);
-    const { box, note } = usePlace(`${chatId}/${from}`, rows);
+    const { box, note } = usePlace(c, root, `${chatId}/${from}`, rows);
     const allowed = useAllowed(c);
     const chat = c.chats.find((x) => x.id === chatId);
     const count = replies.filter((m) => m.body.kind !== "deleted").length;

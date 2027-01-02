@@ -184,7 +184,7 @@ export interface UiState {
     /** The default the person set for each merged chat. */
     preferred: Record<string, string>;
     /** The last message sent from here in each merged chat. */
-    sentOn: Record<string, { chatId: string; at: number }>;
+    sentOn: Record<string, { chatId: string; at: number; thread?: string }>;
     /** A `busy` one is about something under way, and stays until another takes its place. */
     toast: { text: string; undo?: () => void; again?: () => void; busy?: true } | undefined;
     set: (p: Partial<Omit<UiState, "set">>) => void;
