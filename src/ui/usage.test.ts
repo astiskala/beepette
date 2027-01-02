@@ -48,7 +48,7 @@ it("keeps counts while they can't be sent, but not past the UTC day", () => {
     vi.advanceTimersByTime(60000);
     send.mockReturnValue(true);
     vi.advanceTimersByTime(120000);
-    expect(send.mock.calls).toEqual(Array(2).fill(['{"palette":[1,1],"active":[1,1]}']));
+    expect(send.mock.calls).toEqual(Array.from({ length: 2 }, () => ['{"palette":[1,1],"active":[1,1]}']));
     useUi.setState({ dialog: "settings" });
     vi.setSystemTime(new Date("2026-01-03T00:00Z"));
     vi.advanceTimersByTime(60000);

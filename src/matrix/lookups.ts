@@ -121,6 +121,14 @@ export class Lookups {
     }
 }
 
+/** Puts the edits among newer events into a message. */
+async function applyEdits(client: MatrixClient, event: MatrixEvent, newer: MatrixEvent[]): Promise<void> {
+    for (const e of newer.filter((x) => isEditOf(x, event))) {
+        await client.decryptEventIfNeeded(e);
+        if (!e.isDecryptionFailure()) applyEdit(e, [event]);
+    }
+}
+
 /** Beeper's server ignores a filter on event types, so this reads past settings changes and reactions itself. */
 async function newestMessage(client: MatrixClient, id: string): Promise<MatrixEvent | "unfinished" | undefined> {
     const map = client.getEventMapper();
@@ -140,10 +148,7 @@ async function newestMessage(client: MatrixClient, id: string): Promise<MatrixEv
             }
             await client.decryptEventIfNeeded(event);
             if (!isMessage(event)) continue;
-            for (const e of newer.filter((x) => isEditOf(x, event))) {
-                await client.decryptEventIfNeeded(e);
-                if (!e.isDecryptionFailure()) applyEdit(e, [event]);
-            }
+            await applyEdits(client, event, newer);
             return event;
         }
         if (!res.end) return undefined;

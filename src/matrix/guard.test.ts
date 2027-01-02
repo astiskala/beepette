@@ -85,18 +85,17 @@ it("lets a message leave only for the chat it was written for, and notes that it
     ).rejects.toThrow();
     expect(state.sending.get("t1")?.left).toBe(true);
 });
+/** Sends the message `t1` through the guard. `inner` counts what gets past it. */
+function sender(state: ReturnType<typeof newGuard>) {
+    const inner = vi.fn(() => Promise.resolve(new Response("{}")));
+    const url = "https://m.x/_matrix/client/v3/rooms/!a:x/send/m.room.message/t1";
+    return { inner, send: () => guardedFetch("https://m.x", state, undefined, inner)(url, { method: "PUT" }) };
+}
 it("stops a message that would leave while the browser is offline, so nobody has to wonder about it", async () => {
     const state = { ...newGuard(), changes: true };
     const entry = { chatId: "!a:x", type: "m.room.message" as const, left: false, stop: () => undefined };
     state.sending.set("t1", entry);
-    const inner = vi.fn(() => Promise.resolve(new Response("{}")));
-    const send = () =>
-        guardedFetch(
-            "https://m.x",
-            state,
-            undefined,
-            inner,
-        )("https://m.x/_matrix/client/v3/rooms/!a:x/send/m.room.message/t1", { method: "PUT" });
+    const { inner, send } = sender(state);
     vi.stubGlobal("navigator", { onLine: false });
     await expect(send()).rejects.toThrow("offline");
     expect([entry.left, inner.mock.calls.length]).toEqual([false, 0]);
@@ -308,14 +307,7 @@ it("makes a room for a merged chat only if it is private and invites nobody", ()
 it("never lets the same announced message leave twice", async () => {
     const state = { ...newGuard(), changes: true };
     state.sending.set("t1", { chatId: "!a:x", type: "m.room.message", left: false, stop: () => undefined });
-    const inner = vi.fn(() => Promise.resolve(new Response("{}")));
-    const send = () =>
-        guardedFetch(
-            "https://m.x",
-            state,
-            undefined,
-            inner,
-        )("https://m.x/_matrix/client/v3/rooms/!a:x/send/m.room.message/t1", { method: "PUT" });
+    const { inner, send } = sender(state);
     await send();
     expect([(await send()).status, inner.mock.calls.length]).toEqual([403, 1]);
 });

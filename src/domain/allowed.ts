@@ -81,6 +81,17 @@ const accepts = (rule: FileRule, mime: string): boolean => {
 /** Puts a size limit in words. */
 const size = (bytes: number) => `${Math.floor(bytes / 1_048_576)} MB`;
 
+/** Which limit of the network a file goes over, in words. Undefined if it fits. */
+function overLimit({ maxBytes, maxSeconds }: FileRule, file: Media, place: string): string | undefined {
+    if (maxBytes !== undefined && (file.bytes ?? 0) > maxBytes) {
+        return `${place} accepts files up to ${size(maxBytes)}.`;
+    }
+    if (maxSeconds !== undefined && (file.seconds ?? 0) > maxSeconds) {
+        return `${place} accepts recordings up to ${Math.round(maxSeconds)} seconds.`;
+    }
+    return undefined;
+}
+
 /** Whether a file can be sent, with the kind it goes as and whether it still plays as a loop, or the reason it can't. */
 export type Fit = { ok: true; kind: MediaKind; loops: boolean; rule: FileRule } | { ok: false; reason: string };
 
@@ -100,11 +111,9 @@ export function fitFile(file: Media, can: Capabilities, place: string): Fit {
     for (const way of new Set(ways)) {
         const rule = can.files[way];
         if (!rule || !accepts(rule, file.mime)) continue;
-        if (rule.maxBytes !== undefined && (file.bytes ?? 0) > rule.maxBytes) {
-            reason = `${place} accepts files up to ${size(rule.maxBytes)}.`;
-        } else if (rule.maxSeconds !== undefined && (file.seconds ?? 0) > rule.maxSeconds) {
-            reason = `${place} accepts recordings up to ${Math.round(rule.maxSeconds)} seconds.`;
-        } else return { ok: true, kind: way === "gif" ? file.kind : way, loops: loop && way === "gif", rule };
+        const over = overLimit(rule, file, place);
+        if (!over) return { ok: true, kind: way === "gif" ? file.kind : way, loops: loop && way === "gif", rule };
+        reason = over;
     }
     return { ok: false, reason };
 }

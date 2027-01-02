@@ -66,6 +66,7 @@ test("stays fast on hostile input", () => {
     const times = [1, 2, 3].map(() => {
         const start = performance.now();
         for (const s of ["*a ", "**a ", "[a](", "_a ", "`", "||a "]) parseMarkers(s.repeat(5000), [...ALL, "spoiler"]);
+        parseMarkers("[".repeat(100_000), ALL);
         return performance.now() - start;
     });
     expect(Math.min(...times)).toBeLessThan(1000);

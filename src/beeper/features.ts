@@ -79,25 +79,33 @@ function fileRule(raw: unknown): FileRule | undefined {
     };
 }
 
-/** `com.beeper.room_features`. Anything the bridge doesn't declare is not offered. */
-export function capabilitiesFrom(features: Json): Capabilities {
-    const files = Object.fromEntries(
+/** Reads what a network allows for each kind of file it takes. */
+const filesIn = (rules: Json) =>
+    Object.fromEntries(
         FILES.flatMap(([type, kind]) => {
-            const rule = fileRule(obj(features.file)[type]);
+            const rule = fileRule(rules[type]);
             return rule ? [[kind, rule]] : [];
         }),
     );
+
+/** Reads the limits on a new poll. */
+function pollRules(features: Json): NonNullable<Capabilities["polls"]> {
+    const [maxOptions, maxLength] = [features.poll_max_options, features.poll_option_max_length].map(atLeastOne);
+    return {
+        ...(maxOptions ? { maxOptions } : {}),
+        ...(maxLength ? { maxLength } : {}),
+        ...(offered(features.poll_duplicate_options) ? { repeats: true as const } : {}),
+    };
+}
+
+/** `com.beeper.room_features`. Anything the bridge doesn't declare is not offered. */
+export function capabilitiesFrom(features: Json): Capabilities {
+    const files = filesIn(obj(features.file));
     const levels = obj(features.formatting);
     const formatting = Object.entries(FORMATTING).flatMap(([name, tag]) => (offered(levels[name]) ? [tag] : []));
     const reactions = Array.isArray(features.allowed_reactions)
         ? features.allowed_reactions.filter((r) => typeof r === "string")
         : [];
-    const [maxOptions, maxLength] = [features.poll_max_options, features.poll_option_max_length].map(atLeastOne);
-    const polls = {
-        ...(maxOptions ? { maxOptions } : {}),
-        ...(maxLength ? { maxLength } : {}),
-        ...(offered(features.poll_duplicate_options) ? { repeats: true as const } : {}),
-    };
     const max = atLeastOne(features.max_text_length);
     const requests = obj(features.message_request);
     const button = offered(requests.accept_with_button);
@@ -114,7 +122,7 @@ export function capabilitiesFrom(features: Json): Capabilities {
         ...(Object.keys(files).length ? { files } : {}),
         ...(formatting.length ? { formatting } : {}),
         ...(reactions.length ? { reactions } : {}),
-        ...(offered(features.poll) ? { polls } : {}),
+        ...(offered(features.poll) ? { polls: pollRules(features) } : {}),
         ...(offered(features.location_message) ? { location: true } : {}),
         ...(max ? { maxTextLength: max } : {}),
         ...(editSeconds ? { editSeconds } : {}),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { groupProblem, type GroupLimits, type Reachable } from "../domain/newChats.ts";
 import { fold } from "../domain/text.ts";
-import type { Starter } from "../source/source.ts";
+import type { MadeGroup, Starter } from "../source/source.ts";
 import { openDirect } from "./actions.ts";
 import { Face, Waiting } from "./bits.tsx";
 import { Confirm } from "./Confirm.tsx";
@@ -19,6 +19,10 @@ const UNKNOWN = "The group may already exist. Check the network's app before you
 /** Says who couldn't be added, if anyone. */
 const leftOut = (missing: string[]): string => (missing.length ? ` Not added: ${missing.join(", ")}.` : "");
 
+/** Why there is no group, or none that is known of. */
+const whyNot = (made: Exclude<MadeGroup, { kind: "made" }>): string =>
+    made.kind === "refused" ? made.reason : UNKNOWN;
+
 /** Makes the group once, and says what became of it. */
 function useCreate(starter: Starter, onClose: () => void) {
     const source = useSource();
@@ -35,7 +39,7 @@ function useCreate(starter: Starter, onClose: () => void) {
         const { selected } = useUi.getState();
         const made = await starter.create(name, people);
         if (made.kind !== "made") {
-            const reason = made.kind === "refused" ? made.reason : UNKNOWN;
+            const reason = whyNot(made);
             if (!here.current) say(made.kind === "refused" ? `Couldn't create the group. ${reason}` : reason);
             if (made.kind === "unknown") setUnknown(true);
             throw new Error(reason);

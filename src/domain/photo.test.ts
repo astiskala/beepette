@@ -19,7 +19,8 @@ type Entry = [tag: number, type: number, count: number, value: number];
 
 /** An EXIF record. `lists` are placed one after another from byte 8, each with a link to the next list. */
 function exif(lists: { entries: Entry[]; next?: number }[], little = true, secretsFrom = 200): number[] {
-    const tiff = new DataView(new ArrayBuffer(260));
+    const bytes = new Uint8Array(260);
+    const tiff = new DataView(bytes.buffer);
     tiff.setUint16(0, little ? 0x4949 : 0x4d4d);
     tiff.setUint16(2, 42, little);
     tiff.setUint32(4, 8, little);
@@ -37,7 +38,6 @@ function exif(lists: { entries: Entry[]; next?: number }[], little = true, secre
         tiff.setUint32(at, next, little);
         at += 4;
     }
-    const bytes = new Uint8Array(tiff.buffer);
     bytes.fill(SECRET, secretsFrom, secretsFrom + 24);
     return segment(0xe1, [...text("Exif\0\0"), ...bytes]);
 }

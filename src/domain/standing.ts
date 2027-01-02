@@ -113,10 +113,23 @@ export function labelOf(m: Message, standing: Standing): string {
 const start = (place: string): string => place.charAt(0).toUpperCase() + place.slice(1);
 
 /** What to do before sending the same words again. Even a reported failure can turn out to have arrived. */
-const CHECK_FIRST = "Check there before you write it again, or it may arrive twice.";
+const onceMore = ({ edited }: Message): string =>
+    edited ? "" : " Check there before you write it again, or it may arrive twice.";
 
 /** What the network's bridge said went wrong, as a sentence. */
 const reported = ({ problem }: Message): string => (problem ? ` ${problem.replace(/[.!]?$/, ".")}` : "");
+
+/** What it means that nobody knows whether a message arrived. */
+function unknownMeaning(m: Message, place: string): string {
+    if (m.queuedId === undefined) {
+        return `Beeper has it, but can't tell whether it got to ${place}.${reported(m)}${onceMore(m)}`;
+    }
+    // The reason is that of the last try. One before it had no answer.
+    if (m.problem) {
+        return `${m.problem} An earlier try may have arrived. Check in Beeper before trying again, or it may arrive twice.`;
+    }
+    return "No answer came back. Check in Beeper before trying again, or it may arrive twice.";
+}
 
 /** What a standing means, without naming a cause that isn't known. */
 function meaning(m: Message, standing: Standing, { place, connection }: Around): string {
@@ -136,20 +149,11 @@ function meaning(m: Message, standing: Standing, { place, connection }: Around):
             return `${start(place)} has it, but hasn't said whether it reached anyone's device.`;
         case "delivered":
             return "It reached someone's device.";
-        case "failed": {
+        case "failed":
             if (m.queuedId !== undefined || m.body.kind === "deleted") return m.problem ?? "The reason isn't known.";
-            const again = m.edited ? "" : ` ${CHECK_FIRST}`;
-            return `Beeper has it, but reports that it didn't get to ${place}.${reported(m)}${again}`;
-        }
+            return `Beeper has it, but reports that it didn't get to ${place}.${reported(m)}${onceMore(m)}`;
         case "unknown":
-            if (m.queuedId === undefined) {
-                return `Beeper has it, but can't tell whether it got to ${place}.${reported(m)}${m.edited ? "" : ` ${CHECK_FIRST}`}`;
-            }
-            // The reason is that of the last try. One before it had no answer.
-            if (m.problem) {
-                return `${m.problem} An earlier try may have arrived. Check in Beeper before trying again, or it may arrive twice.`;
-            }
-            return "No answer came back. Check in Beeper before trying again, or it may arrive twice.";
+            return unknownMeaning(m, place);
     }
 }
 

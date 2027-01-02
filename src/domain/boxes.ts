@@ -153,17 +153,38 @@ function inside(file: DataView, box: Box | undefined, ...path: string[]): Box | 
     );
 }
 
-/** Where a track's data lies, one entry for each run of it. Undefined where its lists are missing. */
-function samples(file: DataView, track: Box, media: Box[]): Part[] | undefined {
+/** Reads one of the numbers in a list, after its version. */
+const numberAt = (file: DataView, b: Box, n: number): number => file.getUint32(b.from + 4 + n * 4);
+
+/** The lists that say where a track's data lies. */
+interface Lists {
+    /** How many samples each run has. */
+    groups: Box;
+    sizes: Box;
+    offsets: Box;
+    /** The offsets take eight bytes each instead of four. */
+    wide: boolean;
+}
+
+/** Finds those lists. Undefined if one is missing, or holds fewer entries than it says. */
+function listsOf(file: DataView, track: Box): Lists | undefined {
     const table = inside(file, track, "mdia", "minf", "stbl");
     const [groups, sizes, short, long] = ["stsc", "stsz", "stco", "co64"].map((type) => inside(file, table, type));
     const offsets = short ?? long;
     if (!groups || !sizes || !offsets) return undefined;
-    const u32 = (b: Box, n: number) => file.getUint32(b.from + 4 + n * 4);
-    // Each list has to hold as many entries as it says.
+    const u32 = (b: Box, n: number) => numberAt(file, b, n);
     const holds = (b: Box, head: number, count: number, size: number) => b.from + 4 + head * 4 + count * size <= b.to;
     if (!holds(groups, 1, u32(groups, 0), 12) || !holds(offsets, 1, u32(offsets, 0), short ? 4 : 8)) return undefined;
     if (!holds(sizes, 2, u32(sizes, 0) ? 0 : u32(sizes, 1), 4) || u32(groups, 0) < 1) return undefined;
+    return { groups, sizes, offsets, wide: !short };
+}
+
+/** Where a track's data lies, one entry for each run of it. Undefined where its lists are missing. */
+function samples(file: DataView, track: Box, media: Box[]): Part[] | undefined {
+    const lists = listsOf(file, track);
+    if (!lists) return undefined;
+    const { groups, sizes, offsets, wide } = lists;
+    const u32 = (b: Box, n: number) => numberAt(file, b, n);
     const found: Part[] = [];
     let [group, sample] = [0, 0];
     for (let chunk = 0; chunk < u32(offsets, 0); chunk++) {
@@ -174,7 +195,7 @@ function samples(file: DataView, track: Box, media: Box[]): Part[] | undefined {
         for (let i = 0; !same && i < count; i++) length += u32(sizes, 2 + sample + i);
         sample += count;
         if (sample > u32(sizes, 1)) return undefined;
-        const from = short ? u32(short, 1 + chunk) : Number(file.getBigUint64(offsets.from + 8 + chunk * 8));
+        const from = wide ? Number(file.getBigUint64(offsets.from + 8 + chunk * 8)) : u32(offsets, 1 + chunk);
         if (!media.some((m) => from >= m.from && from + length <= m.to)) return undefined;
         found.push({ from, length });
     }

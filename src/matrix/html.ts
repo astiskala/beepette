@@ -59,13 +59,16 @@ function linkOf(el: Element, children: Rich[]): Rich[] {
     return /^(?:https?:\/\/|mailto:)/i.test(href) && URL.canParse(href) ? [{ tag: "a", href, children }] : children;
 }
 
+/** The words in a text node. Only where spaces count do they all stay. */
+function wordsOf(node: Node, exact: boolean): Rich[] {
+    const text = node.textContent ?? "";
+    const shown = exact ? text : text.replaceAll(/[ \t\r\n]+/g, " ");
+    return shown ? [shown] : [];
+}
+
 /** Reads a node and everything in it, and leaves out whatever isn't known to be safe. */
 function read(node: Node, depth: number, exact: boolean): Rich[] {
-    if (node.nodeType === Node.TEXT_NODE) {
-        const text = node.textContent ?? "";
-        const shown = exact ? text : text.replaceAll(/[ \t\r\n]+/g, " ");
-        return shown ? [shown] : [];
-    }
+    if (node.nodeType === Node.TEXT_NODE) return wordsOf(node, exact);
     if (!(node instanceof Element)) return [];
     const name = node.localName;
     // The bridge repeats the sender's name in front of the words, for apps that don't show it.

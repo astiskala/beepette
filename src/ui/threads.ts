@@ -29,10 +29,10 @@ export function closeThread(): void {
     useUi.setState({ thread: undefined });
     requestAnimationFrame(() => {
         if (!thread || document.activeElement !== document.body) return;
-        const id = CSS.escape(`${thread.chatId}/${thread.from}`);
+        const id = `${thread.chatId}/${thread.from}`;
         const log = document.querySelector<HTMLElement>("[role=log]");
         // The chat may be somewhere else by now, and stays there.
-        (log?.querySelector<HTMLElement>(`[data-msg="${id}"]`) ?? log)?.focus({ preventScroll: true });
+        (log?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(id)}"]`) ?? log)?.focus({ preventScroll: true });
     });
 }
 

@@ -74,6 +74,18 @@ function relation(e: Entry, answered: Entry | undefined): { mention: boolean; re
     return reply || mention ? { mention, reply } : undefined;
 }
 
+/** Whether a message belongs in a part of Activity. The part with the threads lists no messages. */
+const isIn = (part: Part, { mention, reply }: Happening): boolean =>
+    part === "all" || (part === "mentions" && mention) || (part === "replies" && reply);
+
+/** Counts a message that has to do with the person. */
+function tally({ counts, fresh }: Collected, h: Happening): void {
+    counts.all++;
+    if (h.mention) counts.mentions++;
+    if (h.reply) counts.replies++;
+    if (h.fresh) fresh[h.entry.chatId] = (fresh[h.entry.chatId] ?? 0) + 1;
+}
+
 /** Collects Activity from messages that come newest first. `find` looks up one message of a chat. */
 export function collect(
     newestFirst: Iterable<Entry>,
@@ -103,13 +115,9 @@ export function collect(
         const fresh = !entry.mine && !!waiting.get(chatId)?.has(entry.id);
         threads.add(entry, { mention: !!relates?.mention, fresh });
         if (!relates) continue;
-        const { mention, reply } = relates;
-        all.counts.all++;
-        if (mention) all.counts.mentions++;
-        if (reply) all.counts.replies++;
-        if (fresh) all.fresh[chatId] = (all.fresh[chatId] ?? 0) + 1;
-        const fits = part === "all" || (part === "mentions" && mention) || (part === "replies" && reply);
-        if (fits && all.items.length < most) all.items.push({ entry, mention, reply, fresh });
+        const happening = { entry, ...relates, fresh };
+        tally(all, happening);
+        if (isIn(part, happening) && all.items.length < most) all.items.push(happening);
     }
     const listed = threads.list(everyThread, (chatId, id) => {
         const e = find(chatId, id);

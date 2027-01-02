@@ -9,6 +9,7 @@ import leaks from "eslint-plugin-react-web-api";
 import refresh from "eslint-plugin-react-refresh";
 import react from "eslint-plugin-react-x";
 import regexp from "eslint-plugin-regexp";
+import sonarjs from "eslint-plugin-sonarjs";
 import unicorn from "eslint-plugin-unicorn";
 import { defineConfig } from "eslint/config";
 import ts from "typescript-eslint";
@@ -132,6 +133,7 @@ export default defineConfig(
             "guard-for-in": "error",
             "no-console": "error",
             "no-constructor-return": "error",
+            "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
             "no-extend-native": "error",
             "no-new": "error",
             "no-param-reassign": "error",
@@ -143,6 +145,35 @@ export default defineConfig(
             "no-useless-return": "error",
             "object-shorthand": ["error", "properties"],
             "prefer-object-has-own": "error",
+            // Anyone can write a message that makes a slow pattern freeze the page.
+            "regexp/no-super-linear-move": "error",
+        },
+    },
+    {
+        // Mistakes that compile: work that is lost, checks that never differ, and calls that don't do what they say.
+        plugins: { sonarjs, unicorn },
+        rules: {
+            "sonarjs/anchor-precedence": "error",
+            "sonarjs/cognitive-complexity": ["error", 15],
+            "sonarjs/index-of-compare-to-positive-number": "error",
+            "sonarjs/no-all-duplicated-branches": "error",
+            "sonarjs/no-collection-size-mischeck": "error",
+            "sonarjs/no-element-overwrite": "error",
+            "sonarjs/no-empty-collection": "error",
+            "sonarjs/no-identical-functions": "error",
+            "sonarjs/no-ignored-return": "error",
+            "sonarjs/no-invariant-returns": "error",
+            "sonarjs/no-unused-collection": "error",
+            "sonarjs/reduce-initial-value": "error",
+            "unicorn/no-array-fill-with-reference-type": "error",
+            "unicorn/no-invalid-fetch-options": "error",
+            "unicorn/no-invalid-remove-event-listener": "error",
+            "unicorn/no-late-current-target-access": "error",
+            "unicorn/no-single-promise-in-promise-methods": "error",
+            "unicorn/no-thenable": "error",
+            "unicorn/no-unsafe-buffer-conversion": "error",
+            "unicorn/no-unsafe-string-replacement": "error",
+            "unicorn/require-css-escape": "error",
         },
     },
     {

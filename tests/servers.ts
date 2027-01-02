@@ -106,7 +106,7 @@ export async function checkPolicy(address: string): Promise<void> {
     }
     if (
         !headers.includes("/assets/*\n  Cache-Control: public, max-age=31536000, immutable") ||
-        !readdirSync(`${dir}/assets`).every((file) => /-[\w-]{8,}\.\w+$/.test(file))
+        !readdirSync(`${dir}/assets`).every((file) => /-[\w-]{8}\.\w+$/.test(file))
     ) {
         throw new Error("Only versioned assets can be immutable");
     }

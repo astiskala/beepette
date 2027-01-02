@@ -201,11 +201,14 @@ export class SearchIndex {
         const hits: Entry[] = [];
         if (!terms.length && !Object.keys(narrow).length) return { hits, more: false };
         const fits = fitting(narrow);
+        const isFound = (e: Kept) =>
+            (!chats || chats.has(e.chatId)) &&
+            fits(e) &&
+            (e.until === undefined || e.until > now) &&
+            terms.every((w) => e.folded.includes(w));
         for (const e of this.newestFirst()) {
             if (narrow.from !== undefined && e.at < narrow.from) break;
-            if ((chats && !chats.has(e.chatId)) || !fits(e)) continue;
-            if (e.until !== undefined && e.until <= now) continue;
-            if (!terms.every((w) => e.folded.includes(w))) continue;
+            if (!isFound(e)) continue;
             if (hits.length === MOST) return { hits, more: true };
             hits.push(plain(e));
         }

@@ -83,16 +83,17 @@ function forbidsThread(room: Room, known: Chat | undefined, root: string): strin
     return forbids(room, known, root, "thread");
 }
 
+/** Why a queued edit may not leave. Its message may not be loaded, but when that was sent is kept with the edit. */
+function forbidsEdit(room: Room, known: Chat | undefined, id: string, sentAt: number | undefined): string | undefined {
+    if (room.findEventById(id)) return forbids(room, known, id, "edit");
+    if (sentAt === undefined) return "The message this changes isn't loaded. Scroll up to it, then try again.";
+    return canEdit(rooms.capabilitiesOf(room), sentAt, Date.now()) ? undefined : NOT_ALLOWED;
+}
+
 /** Why a queued edit, reply or file may not leave, going by what the network allows now. */
 function outdated(room: Room, known: Chat | undefined, item: Queued): string | undefined {
+    if (item.edits) return forbidsEdit(room, known, item.edits, item.editsAt);
     const can = rooms.capabilitiesOf(room);
-    if (item.edits) {
-        if (room.findEventById(item.edits)) return forbids(room, known, item.edits, "edit");
-        if (item.editsAt === undefined) {
-            return "The message this changes isn't loaded. Scroll up to it, then try again.";
-        }
-        return canEdit(can, item.editsAt, Date.now()) ? undefined : NOT_ALLOWED;
-    }
     const stopped = item.thread && forbidsThread(room, known, item.thread.id);
     if (stopped) return stopped;
     const missing = [item.replyTo && !item.thread && !can.reply, item.poll && !can.polls, item.spot && !can.location];

@@ -185,9 +185,9 @@ const offline = (): Plugin => ({
                 .update(page?.type === "asset" ? page.source : "")
                 .update(worker.code);
             worker.code = worker.code
-                .replaceAll("__LIVE__", JSON.stringify(live.map((name) => `/${name}`)))
-                .replaceAll("__FILES__", JSON.stringify(["/", ...[...base, ...still].map((name) => `/${name}`)]))
-                .replaceAll("__VERSION__", JSON.stringify(hash.digest("hex").slice(0, 12)));
+                .replaceAll("__LIVE__", () => JSON.stringify(live.map((name) => `/${name}`)))
+                .replaceAll("__FILES__", () => JSON.stringify(["/", ...[...base, ...still].map((name) => `/${name}`)]))
+                .replaceAll("__VERSION__", () => JSON.stringify(hash.digest("hex").slice(0, 12)));
             // Cloudflare reads this file at deploy time. It has no public URL for the offline cache.
             this.emitFile({ type: "asset", fileName: "_headers", source: assetHeaders(built) });
         },

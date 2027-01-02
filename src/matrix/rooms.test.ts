@@ -1,8 +1,7 @@
-import type { Chat } from "../domain/types.ts";
+import type { Chat, Participant } from "../domain/types.ts";
 import * as sdk from "matrix-js-sdk";
 import { describe, expect, it } from "vitest";
 import type { Json } from "../beeper/formats.ts";
-import type { Participant } from "../domain/types.ts";
 import { PinOrder } from "./pins.ts";
 import * as rooms from "./rooms.ts";
 import {
