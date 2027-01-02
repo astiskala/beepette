@@ -61,7 +61,7 @@ test("discards one draft without opening its chat, and can undo that", async ({ 
     await page.getByRole("button", { name: "Discard the draft to Studio move" }).click();
     await expect(row(page, "studio")).toHaveCount(0);
     await expect(row(page, "family")).toContainText("I'll bring soup");
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Kavya Rao");
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText("Kavya Rao");
     await expect(row(page, "kavya")).toBeFocused();
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(row(page, "studio")).toContainText("Half a thought");
@@ -137,7 +137,7 @@ test("drafts can be selected like other chats, with nothing to discard by mistak
     await row(page, "studio").click();
     await expect(row(page, "studio")).toBeChecked();
     await expect(row(page, "family")).not.toBeChecked();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Kavya Rao");
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText("Kavya Rao");
     await page.getByRole("button", { name: "Stop selecting" }).click();
     await expect(page.getByRole("button", { name: "Discard all" })).toBeVisible();
     await expect(row(page, "studio")).toContainText("Half a thought");

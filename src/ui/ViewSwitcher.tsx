@@ -1,14 +1,18 @@
 import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronsUpDown } from "lucide-react";
-import type { Ref } from "react";
+import type { RefCallback } from "react";
 import type { View } from "../domain/inbox.ts";
 import { useInbox } from "./data.ts";
 import { useParts } from "./state.ts";
+import { usePhone } from "./touch.ts";
 import { useViews } from "./useViews.ts";
 import { MenuPanel } from "./Panel.tsx";
 
-/** Names the list on screen, and offers the others within the same network or label. */
-export function ViewSwitcher({ trigger }: { trigger: Ref<HTMLButtonElement> }) {
+/**
+ * Names the list on screen. It offers the others only where the rail can't: within a network or label, and on a phone.
+ * `name` gets the element that can take the focus.
+ */
+export function ViewSwitcher({ name }: { name: RefCallback<HTMLElement> }) {
     const { dir, labels } = useInbox();
     const { view, network, label, letterKeys, set } = useParts("view", "network", "label", "letterKeys", "set");
     const named = labels.find((l) => l.id === label);
@@ -16,10 +20,22 @@ export function ViewSwitcher({ trigger }: { trigger: Ref<HTMLButtonElement> }) {
     const items = useViews(scope);
     const now = items.find((v) => v.id === view)?.label ?? "";
     const where = named?.name ?? (network && dir.networks.get(network)?.name);
+    const phone = usePhone();
+    if (!phone && !network && !label) {
+        return (
+            <h2
+                ref={name}
+                tabIndex={-1}
+                className="-ml-1 flex h-8 touch:h-10 min-w-0 items-center rounded-lg px-2 text-title font-semibold tracking-tight"
+            >
+                <span className="truncate">{now}</span>
+            </h2>
+        );
+    }
     return (
         <Menu.Root>
             <Menu.Trigger
-                ref={trigger}
+                ref={name}
                 aria-label={`Showing ${now}${where ? ` in ${where}` : ""}. Change`}
                 className="-ml-1 flex h-8 touch:h-10 max-w-full min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-hover"
             >

@@ -8,7 +8,7 @@ const list = (page: Page) => page.getByRole("list", { name: "Activity" });
 const items = (page: Page) => list(page).getByRole("listitem");
 const item = (page: Page, words: string) => items(page).filter({ hasText: words });
 const tab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
-const title = (page: Page) => page.getByRole("heading", { level: 2 });
+const title = (page: Page) => page.getByRole("main").getByRole("heading", { level: 2 });
 const log = (page: Page) => page.getByRole("log");
 
 const CELERY = "Soup is fine. @You can you do it without celery?";
@@ -111,7 +111,7 @@ test("works from the keyboard", async ({ page }) => {
     await expect(title(page)).toContainText("Sunday lunch");
     await page.keyboard.press("Escape");
     await page.keyboard.press("f");
-    await expect(page.getByRole("button", { name: /^Showing Inbox/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Find a chat or action" }).click();
     await page.getByRole("combobox").fill("go to activity");
     await page.keyboard.press("Enter");

@@ -152,8 +152,10 @@ test("the lists stand on the left, and the name of the open one never wraps", as
     const lists = page.getByRole("group", { name: "Show" });
     await expect(lists.getByRole("button")).toHaveCount(7);
     await lists.getByRole("button", { name: "Low priority" }).click();
-    const name = page.getByRole("button", { name: "Showing Low priority. Change" });
+    const name = page.getByRole("heading", { name: "Low priority", exact: true });
     await expect(name).toBeVisible();
+    // The rail has the other lists, so the name offers them only within a network or label.
+    await expect(page.getByRole("button", { name: /^Showing/ })).toHaveCount(0);
     expect((await name.boundingBox())?.height).toBeLessThan(40);
     await page
         .getByRole("button", { name: /^WhatsApp/ })
@@ -163,7 +165,7 @@ test("the lists stand on the left, and the name of the open one never wraps", as
     await page.getByRole("menuitemradio", { name: "Archive" }).click();
     await expect(page.getByRole("button", { name: "Showing Archive in WhatsApp. Change" })).toBeVisible();
     await lists.getByRole("button", { name: /^Inbox/ }).click();
-    await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
 });
 
 test("the lists come in the same order in the rail and the menu, and their numbers count up", async ({ page }) => {
@@ -171,21 +173,27 @@ test("the lists come in the same order in the rail and the menu, and their numbe
     const rail = page.getByRole("group", { name: "Show" }).getByRole("button");
     await expect(rail).toHaveCount(names.length);
     for (const [i, name] of names.entries()) await expect(rail.nth(i)).toHaveAttribute("title", `${name} (${i + 1})`);
-    await page.getByRole("button", { name: "Showing Inbox. Change" }).click();
-    await expect(page.getByRole("menuitemradio")).toContainText(names);
+    await page
+        .getByRole("button", { name: /^WhatsApp/ })
+        .first()
+        .click();
+    await page.getByRole("button", { name: "Showing Inbox in WhatsApp. Change" }).click();
+    // Only what WhatsApp has something in.
+    const offered = names.filter((name) => name !== "Requests" && name !== "Snoozed");
+    await expect(page.getByRole("menuitemradio")).toContainText(offered);
 });
 
 test("a number opens a list, and stays a number in a message", async ({ page }) => {
     await page.keyboard.press("6");
-    await expect(page.getByRole("button", { name: "Showing Archive. Change" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Archive", exact: true })).toBeVisible();
     await expect(page.getByRole("group", { name: "Show" }).getByTitle("Archive (6)")).toBeVisible();
     await page.keyboard.press("1");
-    await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
     await page.locator('[data-chat="studio"]').click();
     const box = page.getByRole("textbox", { name: /^Message / });
     await box.pressSequentially("At 6");
     await expect(box).toHaveValue("At 6");
-    await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
 });
 
 test("pointing at a group message keeps its lines and neighbours still", async ({ page }) => {

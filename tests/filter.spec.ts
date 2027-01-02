@@ -77,11 +77,11 @@ test("shows unread chats in whichever list is open, from the menu, the 2 and the
 
     await page.keyboard.press("6");
     await page.keyboard.press("f");
-    await expect(page.getByRole("button", { name: "Showing Archive. Change" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Archive", exact: true })).toBeVisible();
     await expect(button(page)).toHaveAccessibleName("Filter chats: Unread");
     await page.keyboard.press("7");
     await page.keyboard.press("f");
-    await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
     await expect(row(page, "studio")).toBeVisible();
 
     await page.keyboard.press("1");
@@ -117,7 +117,7 @@ test("a long filter name leaves the list's name and the button in view on a smal
     await page.setViewportSize({ width: 320, height: 568 });
     await pick(page, "Unanswered");
     await pick(page, "Direct chats");
-    await expect(page.getByRole("button", { name: "Showing Inbox. Change" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeInViewport({ ratio: 1 });
     await expect(button(page)).toBeInViewport({ ratio: 1 });
     await button(page).click();
     await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });

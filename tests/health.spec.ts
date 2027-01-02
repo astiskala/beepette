@@ -37,7 +37,7 @@ test("shows how each part is doing, and leads to the outbox", async ({ page }) =
     await expect(area(page, "Search and Activity").getByRole("button", { name: "Rebuild index" })).toBeVisible();
     await area(page, "Outbox").getByRole("button", { name: "Open the outbox" }).click();
     await expect(health(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Showing Outbox/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Outbox", exact: true })).toBeVisible();
 });
 
 test("tells a device without a network from a Beeper that can't be reached, as it happens", async ({

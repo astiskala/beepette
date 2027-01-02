@@ -7,7 +7,7 @@ const list = (page: Page) => page.getByRole("region", { name: "Chats", exact: tr
 const all = (page: Page) => page.getByRole("checkbox", { name: /^Select all/ });
 const actions = (page: Page) => page.getByRole("group", { name: "Change the selected chats" });
 const counted = (page: Page, n: number) => expect(list(page).getByText(`${n} selected`)).toBeVisible();
-const title = (page: Page) => page.getByRole("heading", { level: 2 });
+const title = (page: Page) => page.getByRole("main").getByRole("heading", { level: 2 });
 
 let problems: string[];
 test.beforeEach(async ({ page }) => {
@@ -110,6 +110,7 @@ test("picks all of the open list only, and stops when another list opens", async
     await all(page).click();
     await actions(page).getByRole("button", { name: "Mark as read" }).click();
     await expect(page.locator("[data-chat]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeFocused();
     await expect(page.getByText(`Marked ${shown} chats as read`)).toBeVisible();
 });
 

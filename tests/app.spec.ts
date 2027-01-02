@@ -159,7 +159,7 @@ test("the palette finds archived chats and closes with Escape", async ({ page })
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 2 })).toContainText("Wanjiru");
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toContainText("Wanjiru");
     await command(page, "k");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
