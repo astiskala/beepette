@@ -13,6 +13,7 @@ import { ComingMessages } from "./FirstLoad.tsx";
 import { canForward } from "./forwarding.ts";
 import { focusRow, messageAt, moveFocus, nearest } from "./rowFocus.ts";
 import { Seeking } from "./Seeking.tsx";
+import { useOnSent } from "./sending.ts";
 import { useUi } from "./state.ts";
 import { openThread, replyInThread } from "./threads.ts";
 import { noteSpot } from "./trail.ts";
@@ -49,9 +50,6 @@ function useWanted(all: Message[]): Message[] {
     }, [all, showDeleted, target]);
 }
 
-/** Whether a message is still on its way out. */
-const isLeaving = (m: Message) => m.queuedId !== undefined || m.delivery === "sending";
-
 /** How many messages to draw at first, and how many more each time the person goes further back. */
 const WINDOW = 200;
 
@@ -85,7 +83,6 @@ export function Timeline({ c }: { c: Convo }) {
     const box = useRef<HTMLDivElement>(null);
     const content = useRef<HTMLDivElement>(null);
     const atEnd = useRef(true);
-    const sent = useRef<string>(undefined);
     const anchor = useRef<{ id: string; top: number } | undefined>(undefined);
     const last = useRef({ top: 0, range: 0 });
     /** More than a screen from the newest message. */
@@ -103,6 +100,8 @@ export function Timeline({ c }: { c: Convo }) {
         atEnd.current = true;
         if (box.current) toEnd(box.current);
     }, [toEnd]);
+    // Someone who sends a message wants to see it, wherever they were.
+    useOnSent(c.id, goToEnd);
     useForgetQuote(c, all, gone);
     const look = useUi((s) => `${s.textSize} ${s.density}`);
     const target = useTarget(c, { ...timeline, messages }, box, leaveEnd, goToEnd);
@@ -133,12 +132,6 @@ export function Timeline({ c }: { c: Convo }) {
     useLayoutEffect(() => {
         const el = box.current;
         if (!el) return;
-        const newest = shown.at(-1)?.message;
-        // Someone who sends a message wants to see it, wherever they were.
-        if (newest && newest.id !== sent.current && isLeaving(newest)) {
-            sent.current = newest.id;
-            atEnd.current = true;
-        }
         if (atEnd.current) toEnd(el);
         else if (anchor.current) {
             const row = el.querySelector<HTMLElement>(`[data-msg="${CSS.escape(anchor.current.id)}"]`);
