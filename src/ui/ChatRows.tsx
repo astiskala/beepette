@@ -26,19 +26,16 @@ import { usePinDrag } from "./usePinDrag.ts";
 
 /**
  * The menu that opens on a chat in the list with a right click or a long press. On a picked chat it is for all that are
- * picked.
+ * picked. While nothing can be changed, it only searches.
  */
 function RowMenu({ c, order, children }: { c: Conversation; order: Conversation[]; children: ReactElement }) {
     const source = useSource();
     const picked = usePicking((s) => !!s.ids?.has(c.id) && !s.busy);
-    if (useSnapshot().changes !== "on") return children;
-    const items: Pick<ChatAction, "icon" | "label" | "key" | "danger" | "run">[] = picked
-        ? bulkActions(source, pickedOf(order))
-        : [
-              { icon: ListChecks, label: "Select", key: "X", run: () => toggle(c.id) },
-              searchAction(c),
-              ...chatActions(source, c, order),
-          ];
+    const can = useSnapshot().changes === "on";
+    const select = { icon: ListChecks, label: "Select", key: "X", run: () => toggle(c.id) };
+    const own = can ? [select, searchAction(c), ...chatActions(source, c, order)] : [searchAction(c)];
+    const items: Pick<ChatAction, "icon" | "label" | "key" | "danger" | "run">[] =
+        can && picked ? bulkActions(source, pickedOf(order)) : own;
     return (
         <ContextMenu.Root>
             <ContextMenu.Trigger render={children} />

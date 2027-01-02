@@ -108,3 +108,11 @@ test("what loads by itself in the details comes last, so it moves nothing the pe
     await expect(shared).toHaveCount(1);
     await expect(shared.locator("xpath=following-sibling::*")).toHaveCount(0);
 });
+
+test("only offers to search a chat in the list while nothing can be changed", async ({ page }) => {
+    await page.goto("/?demo=unverified");
+    await row(page, "kavya").click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveText(["Search this chat"]);
+    await page.getByRole("menuitem").click();
+    await expect(page.getByRole("checkbox", { name: /^Only in Kavya/ })).toBeChecked();
+});
