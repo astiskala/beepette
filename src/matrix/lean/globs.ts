@@ -32,7 +32,7 @@ type Compare = (wanted: string) => Same;
 const exactly: Compare = (wanted) => (char) => char === wanted;
 /** Ignores case as Unicode defines it, which lower case alone misses: the two small forms of sigma are the same. */
 const inAnyCase: Compare = (wanted) => {
-    const pattern = new RegExp(`^${wanted.replace(/[$()*+./?[\\\]^{|}]/, "\\$&")}$`, "iu");
+    const pattern = new RegExp(`^${wanted.replaceAll(/[$()*+./?[\\\]^{|}]/g, "\\$&")}$`, "iu");
     return (char) => char === wanted || pattern.test(char);
 };
 

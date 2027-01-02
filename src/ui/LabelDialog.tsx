@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Conversation } from "../domain/inbox.ts";
 import type { Label } from "../domain/types.ts";
 import { toggleLabel } from "./actions.ts";
@@ -14,14 +15,21 @@ const close = () => useUi.getState().set({ asking: undefined });
 function Choice({ c, label }: { c: Conversation; label: Label }) {
     const source = useSource();
     const { busy, error, run } = useTask();
+    const has = c.labels.includes(label.id);
+    // The change can show up before its request ends, so the box holds what was chosen until then.
+    const [wanted, setWanted] = useState(has);
     return (
         <>
             <label className="flex min-h-11 items-center gap-3.5 rounded-lg px-2.5 py-1.5 hover:bg-hover">
                 <input
                     type="checkbox"
-                    checked={c.labels.includes(label.id) !== busy}
+                    checked={busy ? wanted : has}
                     aria-disabled={busy}
-                    onChange={() => !busy && run(() => toggleLabel(source, c, label))}
+                    onChange={() => {
+                        if (busy) return;
+                        setWanted(!has);
+                        run(() => toggleLabel(source, c, label));
+                    }}
                     className="size-4 accent-accent"
                 />
                 <LabelBadge label={label} size={24} />

@@ -156,7 +156,7 @@ test("photos wait for a click while the browser saves data", async ({ page }) =>
     await page.addInitScript(() => {
         Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
     });
-    await page.goto("/?demo");
+    await again(page);
     await open(page, "merged-nadia");
     await expect(log(page).getByRole("button", { name: /^Load photo/ })).toBeVisible();
 });
