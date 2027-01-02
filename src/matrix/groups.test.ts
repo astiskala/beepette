@@ -136,6 +136,18 @@ describe("deleting a chat", () => {
         client.emit(sdk.RoomEvent.Name, room);
         await done;
     });
+    it("asks unencrypted in an encrypted channel, where members may send nothing else", async () => {
+        const locked = state("m.room.encryption", { algorithm: "m.megolm.v1.aes-sha2" });
+        const channel = (events: Json) => state("m.room.power_levels", { events_default: 50, events });
+        const room = await open(bridge(), features(ALL), locked, channel({ "com.beeper.delete_chat": 0 }));
+        const done = source.deleteChat(CHAT);
+        await vi.waitFor(() => expect(requests).toHaveLength(1));
+        expect(requests[0]?.path).toContain("/send/com.beeper.delete_chat/");
+        await arrive(room, [report("$sent", "SUCCESS")]);
+        await done;
+        await arrive(room, [channel({})]);
+        await vi.waitFor(() => expect(can()).not.toHaveProperty("deleteChat"));
+    });
     it("says so when it declines a message request", async () => {
         const request = state(
             "m.bridge",

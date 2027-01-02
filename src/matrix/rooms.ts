@@ -9,6 +9,7 @@ import type { MatrixClient, MatrixEvent, Room, RoomMember } from "matrix-js-sdk"
 import {
     bridgeRecords,
     hiddenByRule,
+    DELETE_CHAT,
     isFamiliarMerge,
     isRemovalRecordRoom,
     mergedMembers,
@@ -390,8 +391,15 @@ export function capabilitiesOf(room: Room): Capabilities {
         stateOf(room, "m.bridge").filter((e) => bridgeRecords([{ at: 0, content: e.getContent() }])[0]),
     );
     const features = stateOf(room, "com.beeper.room_features").filter((e) => e.getStateKey() === bridge?.getStateKey());
-    const { timers, group, ...can } = capabilitiesFrom(obj(newest(features)?.getContent()));
-    const may = room.getLiveTimeline().getState(sdk.EventTimeline.FORWARDS)?.maySendStateEvent(TIMER, room.myUserId);
+    const { timers, group, deleteChat, ...can } = capabilitiesFrom(obj(newest(features)?.getContent()));
+    const now = room.getLiveTimeline().getState(sdk.EventTimeline.FORWARDS);
+    const mayTime = now?.maySendStateEvent(TIMER, room.myUserId);
+    const mayDelete = now?.maySendEvent(DELETE_CHAT, room.myUserId);
     const rules = group && bridgesOf(room)[0]?.group ? rightsIn(room, group) : {};
-    return { ...can, ...(timers && may ? { timers } : {}), ...(Object.keys(rules).length ? { group: rules } : {}) };
+    return {
+        ...can,
+        ...(timers && mayTime ? { timers } : {}),
+        ...(deleteChat && mayDelete ? { deleteChat } : {}),
+        ...(Object.keys(rules).length ? { group: rules } : {}),
+    };
 }

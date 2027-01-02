@@ -722,6 +722,8 @@ test("renames a group, takes someone out, brings them back, and leaves it", asyn
     };
     const { room_id: group } = await owner.createRoom({
         name: "Chess club",
+        // From version 12 on, whoever made a room may do anything in it.
+        room_version: "11",
         invite: [friend.getSafeUserId(), bridge.getSafeUserId()],
         initial_state: [
             { type: "m.bridge", state_key: "bridge", content: record },
@@ -780,6 +782,11 @@ test("renames a group, takes someone out, brings them back, and leaves it", asyn
     await answer(group, back.getId()!, "FAIL_PERMANENT", "They don't accept invitations");
     await expect(add.getByRole("alert")).toHaveText("They don't accept invitations");
     await add.getByRole("button", { name: "Cancel" }).click();
+
+    // As in a Telegram channel, members may write nothing but this request.
+    const levels = { users: { [bridge.getSafeUserId()]: 100 }, events_default: 50 };
+    const events = { "com.beeper.delete_chat": 0 };
+    await owner.sendStateEvent(group, "m.room.power_levels" as never, { ...levels, events } as never, "");
 
     await details.getByRole("button", { name: "Leave and delete" }).click();
     const leave = page.getByRole("dialog", { name: "Delete chat" });

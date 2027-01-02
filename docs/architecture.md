@@ -70,7 +70,7 @@ These rules come before every other goal, because a message that goes to the wro
 5. Waiting, sending, held by Beeper, sent, delivered, failed and "can't tell" are separate states.
 6. A message that can't be decrypted is shown as such, never left out.
 7. An action that the network doesn't declare isn't offered, because the bridge would drop it after it was sent.
-8. A chat that is encrypted never gets an unencrypted message or file.
+8. A chat that is encrypted never gets an unencrypted message or file. A request to delete the whole chat goes unencrypted, and holds nothing from it (`requestDeletion` in `src/matrix/writer.ts`).
 
 `src/domain/route.ts` holds rules 2 and 4. The usual route [follows Beeper's own apps](https://help.beeper.com/en_US/beeper-plus/merge-chats-getting-started-guide): the network of the newest message, or the person's default once 30 minutes have passed since their own last message. It counts as undetermined when a member's newest message is unknown or dated more than five minutes ahead, or when two networks tie.
 
