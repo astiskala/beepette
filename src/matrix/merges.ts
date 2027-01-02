@@ -1,10 +1,11 @@
 /**
- * @file The requests that make, change and end a merged chat, which is a Matrix room that lists its chats. The rules
- * about when that is allowed are in merging.ts.
+ * @file The requests that make, change and end a merged chat, which is a Matrix room that lists its chats, and those
+ * that change which chats a label lists in the same way. The rules about when that is allowed are in merging.ts.
  */
 
 import type { MatrixClient } from "matrix-js-sdk";
 import {
+    isFamiliarLabel,
     isFamiliarMerge,
     linkedChild,
     mergedMembers,
@@ -34,27 +35,28 @@ const AUTOMATIC = [
 /** A state event to put in a new merged chat. */
 export type NewRecord = Omit<StateRecord, "sender">;
 
-/**
- * Reads a merged chat's records from the server, because another app may have changed it since the last sync. Throws if
- * its form is unfamiliar.
- */
-async function current(client: MatrixClient, id: string): Promise<StateRecord[]> {
-    const state = (await client.roomState(id)).map((e) => ({
+/** Reads a room's records from the server, because another app may have changed it since the last sync. */
+const recordsOf = async (client: MatrixClient, id: string): Promise<StateRecord[]> =>
+    (await client.roomState(id)).map((e) => ({
         type: e.type,
         key: e.state_key,
         sender: e.sender,
         content: obj(e.content),
     }));
+
+/** Reads a merged chat's records. Throws if its form is unfamiliar. */
+async function current(client: MatrixClient, id: string): Promise<StateRecord[]> {
+    const state = await recordsOf(client, id);
     if (!isFamiliarMerge(state, client.getSafeUserId())) {
         throw new Blocked("This merged chat is in a form Beepette doesn't know, so it was left alone.");
     }
     return state;
 }
 
-/** The record that links a chat to a merged one. */
+/** The record that links a chat to a merged one, or to a label. */
 const childOf = (state: StateRecord[], chatId: string): Json =>
     state.find((e) => e.type === CHILD && e.key === chatId)?.content ?? {};
-/** The chats that a merged one holds. */
+/** The chats that a merged one or a label holds. */
 const membersIn = (state: StateRecord[]): string[] =>
     mergedMembers(state.filter((e) => e.type === CHILD).map((e) => ({ id: e.key, content: e.content })));
 
@@ -124,6 +126,24 @@ export async function setMember(
         checkSize(membersIn(now), !inside);
         await putChild(client, guard, id, chatId, before);
     };
+}
+
+/** Puts a chat under a label that exists, or takes it out. */
+export async function setLabel(
+    client: MatrixClient,
+    guard: GuardState,
+    id: string,
+    chatId: string,
+    on: boolean,
+): Promise<void> {
+    const state = await recordsOf(client, id);
+    if (!isFamiliarLabel(state, client.getSafeUserId())) {
+        throw new Blocked("This label is in a form Beepette doesn't know, so it was left alone.");
+    }
+    if (membersIn(state).includes(chatId) === on) return;
+    const before = childOf(state, chatId);
+    const after = on ? linkedChild(before, client.getDomain() ?? "") : unlinkedChild(before);
+    await putChild(client, guard, id, chatId, after);
 }
 
 /** Leaves the merged chat's own room, which ends it. Returns what is needed to make it again. */

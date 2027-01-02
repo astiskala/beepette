@@ -228,6 +228,11 @@ export class StartingSource implements Source {
         return this.live?.regroup(...args) ?? STILL_CONNECTING();
     }
 
+    /** Puts a chat under a label or takes it out, once there is a connection. */
+    label(...args: Parameters<Source["label"]>): Promise<void> {
+        return this.live?.label(...args) ?? STILL_CONNECTING();
+    }
+
     /** Splits a merged chat, once there is a connection. */
     split(...args: Parameters<Source["split"]>): ReturnType<Source["split"]> {
         return this.live?.split(...args) ?? STILL_CONNECTING();

@@ -54,12 +54,24 @@ export interface StateRecord {
     content: Json;
 }
 
+/** What the event that made a room says, if the person made it. */
+const ownCreate = (state: StateRecord[], me: string): Json | undefined =>
+    state.find((e) => e.type === "m.room.create" && e.sender === me)?.content;
+
 /** Whether a merged chat has the form Beeper makes. Anything else is only read, never changed. */
 export function isFamiliarMerge(state: StateRecord[], me: string): boolean {
-    const create = state.find((e) => e.type === "m.room.create");
-    if (create?.sender !== me || roomKind(create.content) !== "merged" || create.content["com.beeper.union"] !== true) {
-        return false;
-    }
+    const create = ownCreate(state, me);
+    return !!create && roomKind(create) === "merged" && create["com.beeper.union"] === true && isPlain(state, me);
+}
+
+/** Whether a label has the form Beeper makes. Anything else is only read, never changed. */
+export function isFamiliarLabel(state: StateRecord[], me: string): boolean {
+    const create = ownCreate(state, me);
+    return !!create && !!labelIn(create, {}) && isPlain(state, me);
+}
+
+/** Whether a room that lists chats is still in use, holds nobody else, and links its chats in the known way. */
+function isPlain(state: StateRecord[], me: string): boolean {
     return state.every(({ type, key, content }) => {
         if (type === "m.room.tombstone") return false;
         if (type === "m.room.member") return key === me || content.membership !== "join";
@@ -69,7 +81,7 @@ export function isFamiliarMerge(state: StateRecord[], me: string): boolean {
 
 /** The same record with the chat linked, or no longer linked. Unknown fields stay. */
 export const linkedChild = (content: Json, host: string): Json => ({ ...content, via: [host] });
-/** The content that unlinks a chat from a merged one, keeping every field but the servers. */
+/** The content that unlinks a chat, keeping every field but the servers. */
 export const unlinkedChild = (content: Json): Json =>
     Object.fromEntries(Object.entries(content).filter(([field]) => field !== "via"));
 

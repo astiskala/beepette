@@ -19,12 +19,13 @@ import { listsMessages, searchConversations } from "../domain/inbox.ts";
 import { arrowStep } from "./arrows.ts";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
-import { chatActions, DATE_ACTION } from "./chatActions.ts";
+import { openActions } from "./chatActions.ts";
 import { placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { MOD } from "./keys.ts";
 import { showTroubleshooting } from "./notice.ts";
 import { ForwardDialog } from "./ForwardDialog.tsx";
 import { GroupDialogs } from "./GroupDialogs.tsx";
+import { LabelDialog } from "./LabelDialog.tsx";
 import { Help } from "./Help.tsx";
 import { VerifyDialog } from "./VerifyDialog.tsx";
 import { MergeDialog } from "./MergeDialog.tsx";
@@ -106,7 +107,7 @@ function Palette() {
         const letter = (key?: string) => (key && letterKeys ? [key] : []);
         const actions: Item[] = [
             ...(current
-                ? [DATE_ACTION, ...(changes === "on" ? chatActions(source, current, order) : [])].map((a) => ({
+                ? openActions(source, current, order, changes === "on").map((a) => ({
                       id: `a-${a.id}`,
                       icon: icon(a.icon),
                       label: `${a.label}: ${current.name}`,
@@ -310,6 +311,7 @@ export function Overlays() {
             <MergeDialog />
             <ForwardDialog />
             <GroupDialogs />
+            <LabelDialog />
             <Toast />
         </>
     );

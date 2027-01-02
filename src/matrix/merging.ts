@@ -1,6 +1,6 @@
 import type { MatrixClient } from "matrix-js-sdk";
 import { mergeable } from "../domain/inbox.ts";
-import type { Chat, MergedChat } from "../domain/types.ts";
+import type { Chat, Label, MergedChat } from "../domain/types.ts";
 import { Unseen } from "../source/source.ts";
 import type { GuardState } from "./guard.ts";
 import * as merges from "./merges.ts";
@@ -14,11 +14,12 @@ interface Host {
     client: () => MatrixClient | undefined;
     chat: (id: string) => Chat | undefined;
     merged: () => MergedChat[];
+    labels: () => Label[];
     subscribe: (listener: () => void) => () => void;
     refresh: () => void;
 }
 
-/** Makes, changes and ends merged chats, after checking the rules they follow. */
+/** Makes, changes and ends merged chats, after checking the rules they follow, and changes which chats a label has. */
 export class Merging {
     private last: Promise<unknown> = Promise.resolve();
 
@@ -54,6 +55,20 @@ export class Merging {
                     await undo();
                     await this.shown(is(!inside));
                 });
+        });
+    }
+
+    /** Puts a chat, which may be a merged one, under a label or takes it out. */
+    label(labelId: string, chatId: string, on: boolean): Promise<void> {
+        return this.run(async (client) => {
+            await merges.setLabel(client, this.guard, labelId, chatId, on);
+            await this.shown(
+                () =>
+                    this.host
+                        .labels()
+                        .find((l) => l.id === labelId)
+                        ?.chatIds.includes(chatId) === on,
+            );
         });
     }
 

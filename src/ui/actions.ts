@@ -3,7 +3,7 @@
  * says when it fails.
  */
 
-import type { Chat } from "../domain/types.ts";
+import type { Chat, Label } from "../domain/types.ts";
 import { moved } from "../domain/pins.ts";
 import type { Conversation } from "../domain/inbox.ts";
 import { isUnread } from "../domain/inbox.ts";
@@ -111,6 +111,25 @@ export const toggleLow = (source: Source, c: Conversation): void => change(sourc
 
 /** Mutes a chat, or lifts that. */
 export const toggleMute = (source: Source, c: Conversation): void => change(source, c, { muted: !c.muted });
+
+/**
+ * Puts a conversation under a label or takes it out. A merged chat may be there as itself or through its chats, and all
+ * of those links go, also when one that was removed doesn't show yet.
+ */
+export async function toggleLabel(source: Source, c: Conversation, label: Label): Promise<void> {
+    const ids = new Set([c.id, ...c.chats.map((x) => x.id)]);
+    const inside = [...ids].filter((id) => label.chatIds.includes(id));
+    let unseen: Unseen | undefined;
+    for (const id of inside.length ? inside : [c.id]) {
+        try {
+            await source.label(label.id, id, !inside.length);
+        } catch (e) {
+            if (!(e instanceof Unseen)) throw e;
+            unseen = e;
+        }
+    }
+    if (unseen) say(unseen.message);
+}
 
 /** Marks a chat as read. Quiet when it fails: the chat simply stays unread. */
 export function markRead(source: Source, c: Conversation): void {

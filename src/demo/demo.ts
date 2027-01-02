@@ -188,13 +188,13 @@ export class DemoSource implements Source {
 
     /** Adds a chat to a merged one or takes it out. Returns a way to undo that. */
     regroup(mergedId: string, chatId: string, inside: boolean): Promise<() => Promise<void>> {
-        this.setMerged(
-            this.snap.merged.map((m) => {
-                const others = m.chatIds.filter((id) => id !== chatId);
-                return m.id === mergedId ? { ...m, chatIds: inside ? [...others, chatId] : others } : m;
-            }),
-        );
+        this.setMerged(this.snap.merged.map(changes.linked(mergedId, chatId, inside)));
         return Promise.resolve(() => this.regroup(mergedId, chatId, !inside).then(() => undefined));
+    }
+
+    /** Puts a chat under a label or takes it out. */
+    label(labelId: string, chatId: string, on: boolean): Promise<void> {
+        return this.show(changes.labelled(this.snap, labelId, chatId, on));
     }
 
     /** Splits a merged chat. Returns a way to put it back together. */

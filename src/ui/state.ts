@@ -45,15 +45,20 @@ export interface Attached {
 interface Search {
     query: string;
     here: boolean;
+    /** The chat that `here` means, if it isn't the open one. */
+    chat?: string;
     filter?: SearchFilter;
     /** The result chosen last time. */
     at?: { id: string; index: number };
 }
 
-/** A step that others can see or that can't be undone: deleting a chat, or a change to who is in a group. */
+/** A step that others can see or that can't be undone: deleting a chat, or a change to a group. Also which labels a chat has,
+ * where `chatId` may be a merged one. */
 type Asking =
     | { what: "delete"; chatId: string }
     | { what: "add"; chatId: string }
+    | { what: "edit"; chatId: string }
+    | { what: "labels"; chatId: string }
     | { what: "take out"; chatId: string; person: Person };
 
 /** A message to go to in the open chat. */

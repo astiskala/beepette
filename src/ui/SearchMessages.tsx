@@ -148,7 +148,8 @@ export function SearchMessages({ onClose }: { onClose: () => void }) {
     const inbox = useInbox();
     const { all, byId, dir } = inbox;
     const start = useUi((s) => s.search);
-    const current = byId.get(useUi((s) => s.selected) ?? "");
+    const selected = useUi((s) => s.selected);
+    const current = byId.get(start.chat ?? selected ?? "");
     const [query, setQuery] = useState(start.query);
     const [here, setHere] = useState(start.here);
     const [cursor, setCursor] = useState(start.query.length);

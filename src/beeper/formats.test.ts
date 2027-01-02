@@ -6,6 +6,7 @@ import {
     disappearing,
     hiddenByRule,
     isArchived,
+    isFamiliarLabel,
     isFamiliarMerge,
     isRemovalRecordRoom,
     linkedChild,
@@ -319,6 +320,16 @@ describe("changing merged chats", () => {
         ["one with an empty list", [...usual, record("m.space.child", { via: [] }, "!b:s")]],
         ["one that was replaced", [...usual, record("m.room.tombstone", { replacement_room: "!n:s" })]],
     ])("leaves alone %s", (_what, state) => expect(isFamiliarMerge(state, me)).toBe(false));
+    it("changes only the person's own labels, in the form Beeper makes", () => {
+        const label = (content: Json, sender = me) => record("m.room.create", content, "", sender);
+        const mark = { type: "m.space", "com.beeper.label": true };
+        const child = record("m.space.child", { via: ["s"] }, "!a:s");
+        expect(isFamiliarLabel([label(mark), child], me)).toBe(true);
+        expect(isFamiliarLabel([label(mark, "@you:s"), child], me)).toBe(false);
+        expect(isFamiliarLabel([label({ type: "m.space" }), child], me)).toBe(false);
+        expect(isFamiliarLabel([label(mark), record("m.space.child", { via: "s" }, "!a:s")], me)).toBe(false);
+        expect(isFamiliarLabel(usual, me)).toBe(false);
+    });
     it("adds and takes out a chat without touching fields it doesn't know", () => {
         expect(linkedChild({ later: 1 }, "s")).toEqual({ later: 1, via: ["s"] });
         expect(unlinkedChild({ later: 1, via: ["s"] })).toEqual({ later: 1 });

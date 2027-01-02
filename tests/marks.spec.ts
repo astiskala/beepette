@@ -52,3 +52,21 @@ test("marks a chat and the message that has a reminder", async ({ page }) => {
     await expect(page.getByRole("log").getByText(/^Reminder /)).toHaveCount(1);
     await clean(page);
 });
+
+test("puts chats under a label and takes them out, merged ones too", async ({ page }) => {
+    const label = page.getByRole("navigation").getByRole("button", { name: /^Label Cabin weekend/ });
+    const choose = async (id: string, on: boolean) => {
+        await row(page, id).click({ button: "right" });
+        await page.getByRole("menuitem", { name: "Labels" }).click();
+        const dialog = page.getByRole("dialog", { name: "Labels" });
+        await expect(dialog.getByRole("checkbox")).toBeChecked({ checked: !on });
+        await dialog.getByRole("checkbox", { name: "Cabin weekend" }).setChecked(on);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+    };
+    await choose("family", true);
+    await label.click();
+    await expect(row(page, "family")).toBeVisible();
+    await choose("merged-nadia", false);
+    await expect(row(page, "merged-nadia")).toHaveCount(0);
+});

@@ -6,10 +6,11 @@ import type { MouseEvent, ReactElement } from "react";
 import { isUnread, type Conversation } from "../domain/inbox.ts";
 import { standingIn } from "../domain/standing.ts";
 import { partsOf } from "../domain/threads.ts";
+import { ActionItems } from "./ActionItems.tsx";
 import { open } from "./actions.ts";
 import { ConversationFace } from "./bits.tsx";
 import { bulkActions } from "./bulk.ts";
-import { chatActions, type ChatAction } from "./chatActions.ts";
+import { chatActions, searchAction, type ChatAction } from "./chatActions.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { useDraftOf } from "./draftList.ts";
 import { DiscardDraft, DraftRow } from "./DraftRows.tsx";
@@ -25,31 +26,21 @@ import { usePinDrag } from "./usePinDrag.ts";
 
 /**
  * The menu that opens on a chat in the list with a right click or a long press. On a picked chat it is for all that are
- * picked.
+ * picked. While nothing can be changed, it only searches.
  */
 function RowMenu({ c, order, children }: { c: Conversation; order: Conversation[]; children: ReactElement }) {
     const source = useSource();
-    const letterKeys = useUi((s) => s.letterKeys);
     const picked = usePicking((s) => !!s.ids?.has(c.id) && !s.busy);
-    if (useSnapshot().changes !== "on") return children;
-    const items: Pick<ChatAction, "icon" | "label" | "key" | "danger" | "run">[] = picked
-        ? bulkActions(source, pickedOf(order))
-        : [{ icon: ListChecks, label: "Select", key: "X", run: () => toggle(c.id) }, ...chatActions(source, c, order)];
+    const can = useSnapshot().changes === "on";
+    const select = { icon: ListChecks, label: "Select", key: "X", run: () => toggle(c.id) };
+    const own = can ? [select, searchAction(c), ...chatActions(source, c, order)] : [searchAction(c)];
+    const items: Pick<ChatAction, "icon" | "label" | "key" | "danger" | "run">[] =
+        can && picked ? bulkActions(source, pickedOf(order)) : own;
     return (
         <ContextMenu.Root>
             <ContextMenu.Trigger render={children} />
             <MenuPanel atPointer>
-                {items.map((i) => (
-                    <ContextMenu.Item
-                        key={i.label}
-                        className={`pick menu-item ${i.danger ? "text-danger" : ""}`}
-                        onClick={i.run}
-                    >
-                        <i.icon size={15} className={i.danger ? "" : "text-soft"} />
-                        <span className="flex-1">{i.label}</span>
-                        {i.key && letterKeys && <kbd className="key touch:hidden">{i.key}</kbd>}
-                    </ContextMenu.Item>
-                ))}
+                <ActionItems of={items} />
             </MenuPanel>
         </ContextMenu.Root>
     );

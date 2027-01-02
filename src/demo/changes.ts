@@ -21,6 +21,20 @@ export function arranged(snap: Snapshot, ids: string[]): Snapshot {
     return { ...snap, chats };
 }
 
+/** Adds a chat to the merged chat or label with this id, or takes it out. Others stay as they are. */
+export const linked =
+    (id: string, chatId: string, inside: boolean) =>
+    <T extends { id: string; chatIds: string[] }>(list: T): T => {
+        const others = list.chatIds.filter((x) => x !== chatId);
+        return list.id === id ? { ...list, chatIds: inside ? [...others, chatId] : others } : list;
+    };
+
+/** Puts a chat under a label, or takes it out. */
+export const labelled = (snap: Snapshot, labelId: string, chatId: string, on: boolean): Snapshot => ({
+    ...snap,
+    labels: (snap.labels ?? []).map(linked(labelId, chatId, on)),
+});
+
 /** Adds someone from another chat to a group, or takes them out. */
 export function withMember(snap: Snapshot, id: string, personId: string, inside: boolean): Snapshot {
     const person = snap.chats.flatMap((c) => c.participants).find((p) => p.id === personId);

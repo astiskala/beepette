@@ -83,7 +83,8 @@ Beepette is early software. Some network actions have only been tested against a
 - **Notifications need an open page.** There is no push service. The choice of what notifies applies to this browser, while muting a chat syncs with Beeper.
 - **Search covers this browser only.** Beeper's servers can't search encrypted messages. Beepette says how far back it has read, and can read further when asked. **Settings → Troubleshooting** shows what the search index holds, and can rebuild or clear it.
 - **Activity comes from the search index.** It covers the same messages, and clearing the index empties it too. It leaves out mentions of everyone in a group, such as `@everyone`, and after a long time away it may not mark the older of the unread messages as new.
-- **Reminders, snoozes and labels are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
+- **Reminders and snoozes are read-only.** Set them in Beeper. Beepette shows them, but doesn't alert you when a reminder is due.
+- **Labels are made in Beeper.** Beepette can add chats to them and take chats out.
 - **Not every network confirms messages.** The outbox can only show that a message is held up on networks that report what became of it, and covers the messages of the last week that this browser has loaded.
 - **Drafts stay in this browser.** The Drafts filter lists them with where they go. They survive a reload, but attached files don't, and Beeper's synced drafts don't appear.
 - **Location data is removed from common photo and video formats only.** See [Files you send](SECURITY.md#files-you-send).
