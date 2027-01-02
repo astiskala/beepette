@@ -6,6 +6,7 @@
 import { EventStatus, EventTimeline } from "matrix-js-sdk";
 import type { MatrixEvent, Room } from "matrix-js-sdk";
 import { moment, callIn, deliveryOf, disappearing, num, obj, placeIn, str, type Json } from "../beeper/formats.ts";
+import { contentOf, editOf, isEdit, isLocked } from "./edits.ts";
 import { linkInfos } from "../beeper/links.ts";
 import { answersIn, POLL_END, pollIn, VOTE } from "../beeper/polls.ts";
 import { naming } from "../domain/activity.ts";
@@ -22,25 +23,6 @@ import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain
 import type { Latest } from "./saved.ts";
 import { richFrom } from "./html.ts";
 import { bridgesOf, isNative } from "./rooms.ts";
-
-/** Whether an event is an edit of another one. */
-const isEdit = (e: MatrixEvent) => e.getRelation()?.rel_type === "m.replace";
-
-/** Whether an event is an edit of this message. Only the author of a message can change it. */
-export const isEditOf = (edit: MatrixEvent, e: MatrixEvent): boolean =>
-    isEdit(edit) &&
-    !edit.isRedacted() &&
-    edit.getRelation()?.event_id === e.getId() &&
-    edit.getSender() === e.getSender();
-
-/**
- * Applies an edit to its message, if that is in this page. Pages come newest first, so the first edit of a message is
- * the one that counts.
- */
-export function applyEdit(edit: MatrixEvent, page: MatrixEvent[]): void {
-    const target = page.find((e) => isEditOf(edit, e));
-    if (target && !target.replacingEvent()) target.makeReplaced(edit);
-}
 
 /** Whether a message with this content names the person. */
 const namesIn = (content: Json, body: Body, me: string, reply: boolean) =>
@@ -204,13 +186,7 @@ const isSharp = ({ w, h }: Json): boolean => Math.max(num(w) ?? 0, num(h) ?? 0) 
 
 /** Whether and when a message disappears. An edit may leave the timer out, which doesn't make the message stay. */
 export const disappears = (e: MatrixEvent) =>
-    disappearing(e.getOriginalContent(), moment(e.getTs())) ?? disappearing(e.getContent(), moment(e.getTs()));
-
-/** What a message says. An edit that is still locked would only hide the words that can be read. */
-const contentOf = (e: MatrixEvent): Json => (isLocked(e.replacingEvent()) ? e.getOriginalContent() : e.getContent());
-/** Whether an event is still encrypted, because its key is missing or it wasn't tried yet. */
-export const isLocked = (e: MatrixEvent | null): boolean =>
-    !!e && (e.isDecryptionFailure() || e.getType() === "m.room.encrypted");
+    disappearing(e.getOriginalContent(), moment(e.getTs())) ?? disappearing(contentOf(e), moment(e.getTs()));
 
 /** What to show for an event: its content, or a note that it was deleted, has disappeared or is locked. */
 function eventBody(e: MatrixEvent): Body {
@@ -278,7 +254,7 @@ function replyIn(room: Room, id: string, me: string): NonNullable<Message["reply
     const original = room.findEventById(id);
     if (!original) return { id, senderName: "Earlier message", text: "Load older messages to see it" };
     const sender = original.getSender() ?? "";
-    const senderName = sender === me ? "You" : nameOf(room, sender, obj(original.getContent()));
+    const senderName = sender === me ? "You" : nameOf(room, sender, contentOf(original));
     return { id, senderName, text: bodyText(eventBody(original)) };
 }
 
@@ -406,7 +382,7 @@ function outcomeIn(room: Room, e: MatrixEvent): Pick<Message, "delivery" | "prob
               }
             : {};
     }
-    return deliveryIn(room, e.replacingEvent()?.getId() ?? e.getId() ?? "");
+    return deliveryIn(room, editOf(e)?.getId() ?? e.getId() ?? "");
 }
 
 /** How a message relates to the person, for Activity. */
@@ -423,6 +399,21 @@ export function aboutMe(room: Room, e: MatrixEvent, me: string): About {
     };
 }
 
+/**
+ * Whether a message came unencrypted in an encrypted chat. Beeper's server could then have made it up, sender and all.
+ * One that is still being sent here isn't encrypted yet.
+ */
+const isExposed = (room: Room, e: MatrixEvent): boolean =>
+    room.hasEncryptionStateEvent() && !e.isEncrypted() && e.status === null;
+
+/** What to know about a message besides its words: that it isn't encrypted, or that its words have changed. */
+function caveatsOf(room: Room, e: MatrixEvent): Pick<Message, "unencrypted" | "outdated" | "edited"> {
+    if (e.isRedacted()) return {};
+    const edit = editOf(e);
+    const changed = edit?.isDecryptionFailure() ? { outdated: true as const } : { edited: true };
+    return { ...(isExposed(room, e) ? { unencrypted: true } : {}), ...(edit ? changed : {}) };
+}
+
 /** Reads an event as a message. `quick` skips the parts a chat list preview doesn't need. */
 export function toMessage(room: Room, e: MatrixEvent, me: string, quick = false): Message {
     const id = e.getId() ?? "";
@@ -433,18 +424,17 @@ export function toMessage(room: Room, e: MatrixEvent, me: string, quick = false)
         id,
         chatId: room.roomId,
         senderId,
-        senderName: mine ? "You" : nameOf(room, senderId, obj(e.getContent())),
+        senderName: mine ? "You" : nameOf(room, senderId, contentOf(e)),
         ...(picture ? { senderPicture: picture } : {}),
         mine,
         at: moment(e.getTs()),
         body: eventBody(e),
+        ...caveatsOf(room, e),
         ...(mine ? outcomeIn(room, e) : {}),
     };
     if (e.isRedacted()) return message;
     const end = disappears(e);
     if (end) message.disappears = end;
-    if (e.replacingEvent()?.isDecryptionFailure()) message.outdated = true;
-    else if (e.replacingEvent()) message.edited = true;
     if (quick) return message;
     if (message.body.kind === "poll") message.body = countVotes(room, e, message.body, me);
     const links = isLocked(e) ? [] : linkInfos(contentOf(e), message.body);

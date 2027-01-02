@@ -82,6 +82,8 @@ const directives = new Set([
 ]);
 /** The only site that is monitored. */
 export const origin = "https://beepette.app";
+/** The server that the site has to reach. */
+const homeserver = "https://matrix.beeper.com";
 
 /** Reduces an address that was blocked to a word for the kind of place it is. */
 function destination(value: unknown): string | null {
@@ -143,12 +145,13 @@ function policyOf(policy: unknown): string {
                   .find((rule) => rule[0] === "connect-src")
             : undefined;
     if (!sources) return "unknown";
-    return sources.includes("https://matrix.beeper.com") ? "listed" : "unlisted";
+    const listed = sources.some((s) => URL.canParse(s) && new URL(s).origin === homeserver);
+    return listed ? "listed" : "unlisted";
 }
 
 /** Cross-origin reports often give just the origin. Never infer a route from that. */
 function connection(url: URL): string {
-    if (url.origin !== "https://matrix.beeper.com") return "unexpected-origin";
+    if (url.origin !== homeserver) return "unexpected-origin";
     if (url.pathname === "/") return "origin-only";
     if (/^\/_matrix\/client\/[^/]+\/sync$/.test(url.pathname)) return "sync";
     if (/^\/_matrix\/(?:media|client\/[^/]+\/media)\//.test(url.pathname)) return "media";

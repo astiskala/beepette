@@ -1,10 +1,23 @@
 // @vitest-environment happy-dom
-import type { Room } from "matrix-js-sdk";
+import { MatrixEvent, type Room } from "matrix-js-sdk";
 import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { describe, expect, it, vi } from "vitest";
 import type { Json } from "../beeper/formats.ts";
 import { isMessage, myReaction, newestReaction, toMessage } from "./messages.ts";
-import { BOT, bridged, FRIEND, ME, member, people, raw, STRANGER, testClient, testRoom, text } from "./testing.ts";
+import {
+    BOT,
+    bridged,
+    FRIEND,
+    ME,
+    member,
+    people,
+    raw,
+    state,
+    STRANGER,
+    testClient,
+    testRoom,
+    text,
+} from "./testing.ts";
 
 const room = (events: Json[], states = [...people(), bridged()]) => testRoom(testClient(), [...states, ...events]);
 const messages = (r: Room) =>
@@ -21,6 +34,51 @@ const relate = (rel_type: string, event_id: unknown, more: Json = {}) => ({
 });
 const status = (sender: string, about: Json, content: Json) =>
     raw("com.beeper.message_send_status", sender, { ...content, ...relate("m.reference", about.event_id) });
+
+describe("edits", () => {
+    const CIPHER = { algorithm: "m.megolm.v1.aes-sha2" };
+    const change = (sender: string, of: Json) =>
+        text(sender, "* at eight", {
+            "m.new_content": { msgtype: "m.text", body: "at eight" },
+            ...relate("m.replace", of.event_id),
+        });
+    /** What is shown of a message after an edit, with those of the two that were encrypted. */
+    const shown = async (by: string, encrypted: { message?: boolean; edit?: boolean }) => {
+        const said = text(FRIEND, "at six");
+        const r = await room([said]);
+        const e = r.findEventById(String(said.event_id))!;
+        const edit = new MatrixEvent(change(by, said));
+        if (encrypted.message) e.makeEncrypted("m.room.encrypted", CIPHER, "", "");
+        if (encrypted.edit) edit.makeEncrypted("m.room.encrypted", CIPHER, "", "");
+        e.makeReplaced(edit);
+        const { body, edited } = toMessage(r, e, ME);
+        return [body.kind === "text" && body.text, edited];
+    };
+    it("count if they are as safe as their message", async () => {
+        expect(await shown(FRIEND, {})).toEqual(["at eight", true]);
+        expect(await shown(FRIEND, { message: true, edit: true })).toEqual(["at eight", true]);
+    });
+    it("don't count unencrypted on an encrypted message, or from someone else", async () => {
+        expect(await shown(FRIEND, { message: true })).toEqual(["at six", undefined]);
+        expect(await shown(STRANGER, {})).toEqual(["at six", undefined]);
+    });
+});
+
+describe("a message that isn't encrypted", () => {
+    const unencrypted = async (states: Json[], sealed = false) => {
+        const said = text(FRIEND, "hi");
+        const r = await room([said], [...people(), bridged(), ...states]);
+        const e = r.findEventById(String(said.event_id))!;
+        if (sealed) e.makeEncrypted("m.room.encrypted", {}, "", "");
+        return toMessage(r, e, ME).unencrypted;
+    };
+    it("is marked only in an encrypted chat", async () => {
+        const encryption = state("m.room.encryption", { algorithm: "m.megolm.v1.aes-sha2" });
+        expect(await unencrypted([encryption])).toBe(true);
+        expect(await unencrypted([encryption], true)).toBeUndefined();
+        expect(await unencrypted([])).toBeUndefined();
+    });
+});
 
 describe("delivery", () => {
     const said = text(ME, "hello");

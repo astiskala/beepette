@@ -1,7 +1,8 @@
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent } from "matrix-js-sdk";
 import type { Chat } from "../domain/types.ts";
-import { applyEdit, isEditOf, isMessage } from "./messages.ts";
+import { applyEdit, isEditOf } from "./edits.ts";
+import { isMessage } from "./messages.ts";
 import { createdAt } from "./rooms.ts";
 
 /** How many chats to look up at the same time. */
