@@ -1,19 +1,60 @@
-/** @file The buttons beside the message box that add an emoji and send the person's location. */
+/** @file The buttons beside the message box that add an emoji or a GIF, and send the person's location. */
 
 import { Popover } from "@base-ui/react/popover";
+import { Tabs } from "@base-ui/react/tabs";
 import { MapPin, Smile } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
+import { takesGifs, type Gif } from "../domain/gifs.ts";
 import type { Chat, Spot } from "../domain/types.ts";
 import { sendIn } from "./archiveOnReply.ts";
 import { useSnapshot, useSource } from "./data.ts";
 import { EmojiPicker } from "./Emoji.tsx";
 import { mapOf } from "./format.ts";
+import { GifPicker, PoweredByKlipy } from "./Gifs.tsx";
+import { addGif, hasGifs } from "./klipy.ts";
 import { Modal } from "./Modal.tsx";
 import { wordsOf } from "./notice.ts";
 import { PopoverPanel } from "./Panel.tsx";
 
-/** Puts an emoji where the cursor is in the message box. */
-export function EmojiButton({ box }: { box: RefObject<HTMLTextAreaElement | null> }) {
+/** The two things to pick from, on a tab each. */
+function Pickers({ onEmoji, onGif }: { onEmoji: (emoji: string) => void; onGif: (gif: Gif) => void }) {
+    const [part, setPart] = useState<"emoji" | "gifs">("emoji");
+    const tab =
+        "min-h-8 touch:min-h-10 rounded-lg border border-transparent px-2.5 text-sm hover:bg-hover aria-selected:border-accent aria-selected:bg-tint";
+    return (
+        <Tabs.Root value={part} onValueChange={setPart} className="w-76 phone:w-full">
+            <div className="flex px-2 pt-2">
+                <Tabs.List aria-label="Kind" className="flex gap-1">
+                    <Tabs.Tab value="emoji" className={tab}>
+                        Emoji
+                    </Tabs.Tab>
+                    <Tabs.Tab value="gifs" className={tab}>
+                        GIFs
+                    </Tabs.Tab>
+                </Tabs.List>
+                {part === "gifs" && <PoweredByKlipy />}
+            </div>
+            <Tabs.Panel value="emoji" tabIndex={-1}>
+                <EmojiPicker verb="Add" onPick={onEmoji} />
+            </Tabs.Panel>
+            <Tabs.Panel value="gifs" tabIndex={-1}>
+                <GifPicker onPick={onGif} />
+            </Tabs.Panel>
+        </Tabs.Root>
+    );
+}
+
+/** Puts an emoji where the cursor is in the message box, or a GIF with the files that wait. */
+export function EmojiButton({
+    box,
+    convo,
+    chat,
+}: {
+    box: RefObject<HTMLTextAreaElement | null>;
+    convo: string;
+    /** Where a GIF would go. Undefined while there can be none. */
+    chat: Chat | undefined;
+}) {
     const [open, setOpen] = useState(false);
     const insert = (emoji: string) => {
         const el = box.current;
@@ -23,13 +64,31 @@ export function EmojiButton({ box }: { box: RefObject<HTMLTextAreaElement | null
         }
         setOpen(false);
     };
+    const gifs = hasGifs() && chat && takesGifs(chat.capabilities) ? chat : undefined;
+    const name = gifs ? "Add an emoji or GIF" : "Add an emoji";
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
-            <Popover.Trigger className="icon-btn" aria-label="Add an emoji" title="Add an emoji">
+            <Popover.Trigger className="icon-btn" aria-label={name} title={name}>
                 <Smile size={17} />
             </Popover.Trigger>
-            <PopoverPanel label="Choose an emoji" side="top" align="start" sideOffset={6} finalFocus={box}>
-                <EmojiPicker verb="Add" onPick={insert} />
+            <PopoverPanel
+                label={gifs ? "Choose an emoji or GIF" : "Choose an emoji"}
+                side="top"
+                align="start"
+                sideOffset={6}
+                finalFocus={box}
+            >
+                {gifs ? (
+                    <Pickers
+                        onEmoji={insert}
+                        onGif={(gif) => {
+                            setOpen(false);
+                            void addGif(convo, gif, gifs);
+                        }}
+                    />
+                ) : (
+                    <EmojiPicker verb="Add" onPick={insert} />
+                )}
             </PopoverPanel>
         </Popover.Root>
     );

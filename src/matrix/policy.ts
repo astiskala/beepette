@@ -100,7 +100,8 @@ function outdated(room: Room, known: Chat | undefined, item: Queued): string | u
     if (!item.file) return undefined;
     const fit = fitFile(item.file, can, "This chat's network");
     if (!fit.ok) return fit.reason;
-    return fit.kind !== item.file.kind || (item.text && !fit.rule.caption) ? NOT_ALLOWED : undefined;
+    const changed = fit.kind !== item.file.kind || fit.loops !== (item.file.loops ?? false);
+    return changed || (item.text && !fit.rule.caption) ? NOT_ALLOWED : undefined;
 }
 
 /** Why a queued message may not leave. */

@@ -190,6 +190,7 @@ export function fileContent(file: Media, caption: string, pointer: Json, small?:
             size: file.bytes,
             ...(file.width && file.height ? { w: file.width, h: file.height } : {}),
             ...(duration === undefined ? {} : { duration }),
+            ...(file.kind === "video" && file.loops ? { "fi.mau.gif": true } : {}),
             ...(small
                 ? {
                       thumbnail_info: { mimetype: "image/jpeg", w: small.width, h: small.height, size: small.bytes },

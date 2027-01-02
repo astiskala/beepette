@@ -63,6 +63,16 @@ Both use [wrangler.toml](../wrangler.toml), and Cloudflare reads the headers fro
 
 For Cloudflare's automatic Web Analytics, set `BEEPETTE_CLOUDFLARE_ANALYTICS=1` when you build. Without it, the page blocks the script.
 
+## GIF search
+
+GIF search is off unless you build with a key from the [KLIPY Partner Panel](https://partner.klipy.com):
+
+```sh
+BEEPETTE_KLIPY_KEY=your-key npm run build
+```
+
+The key ends up in the page, where anyone can read it.
+
 ## Update
 
 ```sh

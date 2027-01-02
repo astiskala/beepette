@@ -17,8 +17,9 @@ Only the latest version on the `main` branch gets fixes.
 ## What leaves your browser
 
 - Every Matrix request passes through one allow-list, `src/matrix/guard.ts`. Anything not listed is refused. Until you verify the browser, it can't send messages or change chats.
-- The content security policy limits fetches and beacon reports to its own origin, Beeper's homeserver and the storage hosts that Beeper redirects downloads to.
+- The content security policy limits fetches and beacon reports to its own origin, Beeper's homeserver, the storage hosts that Beeper redirects downloads to, and KLIPY where GIF search is on.
 - In a new chat, a number, username or name is only looked up on the network you pick, which then learns what you typed. Your contacts there are read from its bridge when you open **New chat**, and aren't saved.
+- Opening the **GIFs** tab contacts [KLIPY](https://klipy.com/support/privacy-policy), which sees your IP address, what you search for and which GIFs load. It isn't told who you are or which chat you are in. A copy of Beepette built without a KLIPY key has no such tab.
 - Links, previews and maps never load from a third party by themselves. A link opens only when you click it.
 - On beepette.app, Cloudflare inserts its [Web Analytics script](https://developers.cloudflare.com/web-analytics/get-started/rum-beacon/) from `static.cloudflareinsights.com`. It runs with the same page access as the app and reports visits and performance to `/cdn-cgi/rum`. Beepette supplies no chat or account data to the script.
 - The hosted app reports fault categories and build revisions. Browser policy reports can include URLs. The monitoring Worker discards the raw reports and keeps only categories, build, browser family and major version, OS family and timing. No message text, account identifiers or exception details go into alerts. Cloudflare processes request metadata and monitors scripts.

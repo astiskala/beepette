@@ -22,7 +22,7 @@ The Matrix library's types only know events in the Matrix specification. `src/ma
 
 Some things are reserved for a few files within a folder, so that a new feature can't get around them by accident. `eslint.config.js` and `.dependency-cruiser.js` list those files, and `npm run architecture` tries the rules on code that breaks them.
 
-- Requests leave through `src/matrix/guard.ts`. The exceptions are fault reports, optional feature counts and the service worker.
+- Requests leave through `src/matrix/guard.ts`. The exceptions are fault reports, optional feature counts, the service worker and GIF search in `src/ui/klipy.ts`.
 - What the guard lets through is announced with its `allowing` or `during`, which always withdraw the permission again.
 - Only the files that send or change something may call the library's methods for that, or use `rawClient.ts`.
 - Only the stores open the vault, and only the page's settings and notes for the next start use the browser's plain storage.
@@ -228,6 +228,12 @@ A message that didn't change keeps its object, so that only changed rows are dra
 
 Search restores messages directly from the saved parts and writes them into their destinations without spreading a whole chat into function arguments. A long chat can exceed the browser's argument limit. The earliest possible expiry lets saves skip scanning the whole index until a disappearing message could be due.
 
+## GIF search
+
+GIFs come from [KLIPY](https://klipy.com), and only in a build that has a [key](self-hosting.md#gif-search). Nothing is asked until the person opens the **GIFs** tab. [KLIPY's rules](https://docs.klipy.com/integration-requirements) shape the rest: requests come straight from the browser and not through a proxy, answers keep their order and aren't mixed with others, files aren't cached, and the field says "Search KLIPY". The [logo](https://docs.klipy.com/attribution) above it is KLIPY's own. The key is therefore public. KLIPY isn't sent an id for the person.
+
+A picked GIF waits in the composer like any file, and is sent as an encrypted copy. `src/domain/gifs.ts` picks its format by what the network declares for `fi.mau.gif`: a clip marked as a loop, else a GIF picture, else an ordinary video.
+
 ## Deliberately left out
 
 | Feature                                                    | Reason                                                                                                                                                                                                       |
@@ -237,4 +243,4 @@ Search restores messages directly from the saved parts and writes them into thei
 | Push notifications                                         | Registering for push might affect the person's other Beeper apps, which is untested                                                                                                                          |
 | Blocking people                                            | Showing and undoing a block reliably hasn't been worked out. Published bridge code has a `com.beeper.user_blocked` field, which Beepette doesn't read. Message requests say where to block or report instead |
 | Pinned messages                                            | The bridge library doesn't write them                                                                                                                                                                        |
-| GIF and sticker search, and embedded maps                  | An outside service would see what people look for                                                                                                                                                            |
+| Sticker search and embedded maps                           | An outside service would see what people look for                                                                                                                                                            |

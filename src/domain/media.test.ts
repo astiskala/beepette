@@ -31,6 +31,26 @@ test("sends a file the way the network takes it, or says why not", () => {
     expect(fitFile(file("file", "application/pdf"), {}, "LinkedIn").ok).toBe(false);
 });
 
+test("sends a GIF by the network's rule for GIFs, and a loop as an ordinary video where that is all it takes", () => {
+    const mp4 = { types: ["video/mp4"], caption: true };
+    const loop = file("video", "video/mp4", { loops: true });
+    const picture = file("image", "image/gif");
+    const fit = (f: Media, files: Capabilities["files"]) => {
+        const found = fitFile(f, { files: files ?? {} }, "WhatsApp");
+        return found.ok ? [found.kind, found.loops, found.rule.caption] : undefined;
+    };
+    expect(fit(loop, { gif: mp4, video: { ...mp4, caption: false } })).toEqual(["video", true, true]);
+    expect(fit(loop, { gif: { types: ["image/gif"], caption: true }, video: mp4 })).toEqual(["video", false, true]);
+    expect(fit(file("video", "video/mp4"), { gif: mp4 })).toBeUndefined();
+    const plain = { types: ["image/*"], caption: true };
+    expect(fit(picture, { gif: { types: ["image/gif"], caption: false }, image: plain })).toEqual([
+        "image",
+        false,
+        false,
+    ]);
+    expect(fit(picture, { gif: mp4, image: plain })).toEqual(["image", false, true]);
+});
+
 test("offers only what the network allows, for as long as it allows it", () => {
     const chat = { capabilities: can, route: { state: "clear", accountId: "a" } } as Chat;
     const m: Message = {

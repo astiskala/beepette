@@ -63,8 +63,11 @@ function app(port: number, env: Record<string, string> = {}): Server {
     };
 }
 
+/** Turns GIF search on. The tests answer in KLIPY's place, so the key is invented. */
+const KLIPY = { BEEPETTE_KLIPY_KEY: "test-key" };
+
 /** The servers for the tests with invented chats. */
-export const demoServers = (): Server[] => [app(demo)];
+export const demoServers = (): Server[] => [app(demo, KLIPY)];
 /** The servers for the tests against a Matrix server. Each test file starts its lane's proxy itself. */
 export const matrixServers = (): Server[] => [
     {
@@ -74,7 +77,7 @@ export const matrixServers = (): Server[] => [
         timeout: 240_000,
         reuseExistingServer: false,
     },
-    ...Array.from({ length: LANES }, (_, i) => app(appPort(i), { BEEPETTE_HOMESERVER: on(proxyPort(i)) })),
+    ...Array.from({ length: LANES }, (_, i) => app(appPort(i), { ...KLIPY, BEEPETTE_HOMESERVER: on(proxyPort(i)) })),
 ];
 
 /**

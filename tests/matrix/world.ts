@@ -171,6 +171,7 @@ export async function createWorld(): Promise<World> {
         formatting: { bold: 2, italic: 2, inline_code: 2, unordered_list: 2, inline_link: 1, user_link: 2 },
         file: {
             "m.image": { mime_types: { "image/png": 1, "image/jpeg": 2 }, caption: 2 },
+            "fi.mau.gif": { mime_types: { "video/mp4": 2 }, caption: 2 },
             "m.sticker": { mime_types: { "image/png": 2 }, caption: -1 },
             "org.matrix.msc3245.voice": { mime_types: { "audio/ogg; codecs=opus": 2 }, caption: -1 },
             "m.file": { mime_types: { "*/*": 2 }, caption: 2 },

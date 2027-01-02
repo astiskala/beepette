@@ -37,6 +37,7 @@ const files = {
     image: any,
     sticker: { types: ["image/png", "image/webp"], caption: false },
     video: any,
+    gif: any,
     audio: any,
     voice: any,
     file: any,

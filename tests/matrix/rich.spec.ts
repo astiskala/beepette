@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { CLIP, playKlipy } from "../klipy.ts";
 import { PROXY_PORT, SYNAPSE } from "../servers.ts";
 import { startProxy, type Proxy } from "./proxy.ts";
 import {
@@ -198,6 +199,24 @@ test("sends a photo and a file, locked, with one caption", async () => {
     expect([...proxy.writes.keys()].filter((w) => w.includes("upload") && w.includes("media"))).toEqual([
         "POST /_matrix/media/v3/upload",
     ]);
+});
+
+test("sends a GIF from KLIPY, locked and marked as a loop", async () => {
+    await playKlipy(page);
+    await page.getByRole("button", { name: "Add an emoji or GIF" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose an emoji or GIF" });
+    await picker.getByRole("tab", { name: "GIFs" }).click();
+    await picker.getByRole("button", { name: "popular 1 0", exact: true }).click();
+    await expect(tray().getByRole("listitem")).toHaveCount(1);
+    await write("Hooray");
+    const gif = (await got("the GIF", (c) => c.filename === "popular-1-0.mp4")).getContent();
+    expect(gif).toMatchObject({
+        msgtype: "m.video",
+        body: "Hooray",
+        info: { mimetype: "video/mp4", size: CLIP.length, "fi.mau.gif": true },
+    });
+    expect(gif).not.toHaveProperty("url");
+    expect(await openFile(world.friend, gif.file as never)).toEqual(CLIP);
 });
 
 test("forwards a photo and its caption as a new message with its own key, only where the network takes it", async () => {
