@@ -132,20 +132,22 @@ export function useComposer(c: Convo, id: string, thread: Draft["thread"], recor
     const why = route.ok ? sends : route.reason;
 
     const isEmpty = !recording && !text && !attached.length;
+    const onEscape = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+        // In a thread it closes that.
+        if (thread) return;
+        if (edit) clearEdit();
+        else if (reply) clearReply();
+        else e.currentTarget.blur();
+        e.stopPropagation();
+    };
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.nativeEvent.isComposing) return;
         const mark = (e.metaKey || e.ctrlKey) && MARKS[(e.shiftKey ? "shift+" : "") + e.key.toLowerCase()];
         if (isSend(e, enterSends)) {
             e.preventDefault();
             send();
-        } else if (e.key === "Escape") {
-            // In a thread it closes that.
-            if (thread) return;
-            if (edit) clearEdit();
-            else if (reply) clearReply();
-            else e.currentTarget.blur();
-            e.stopPropagation();
-        } else if (e.key === "ArrowUp" && !e.altKey && !thread && isEmpty) {
+        } else if (e.key === "Escape") onEscape(e);
+        else if (e.key === "ArrowUp" && !e.altKey && !thread && isEmpty) {
             const last = lastEditable(source, c);
             if (!last) return;
             e.preventDefault();

@@ -17,12 +17,11 @@ import { isBad } from "../domain/standing.ts";
 import { bodyText, reactionText, searchable } from "../domain/preview.ts";
 import { whyLocked } from "./locked.ts";
 import { repliedTo, threadIn } from "./relations.ts";
-import { pictureOfMember, startedAt } from "./rooms.ts";
+import { bridgesOf, isNative, pictureOfMember, startedAt } from "./rooms.ts";
 import { isPlain, plainText } from "../domain/rich.ts";
 import type { Chat, Body, Media, Message, Poll, Reaction, Rich } from "../domain/types.ts";
 import type { Latest } from "./saved.ts";
 import { richFrom } from "./html.ts";
-import { bridgesOf, isNative } from "./rooms.ts";
 
 /** Whether a message with this content names the person. */
 const namesIn = (content: Json, body: Body, me: string, reply: boolean) =>

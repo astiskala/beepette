@@ -133,6 +133,14 @@ export function startProxy(target: string, port: number): Proxy {
         if (body.read_markers) await put(`/rooms/${room}/read_markers`, "POST", body.read_markers);
     }
 
+    /** Picks what goes wrong with a message. One that was lost or stays unanswered does so each time. */
+    function faultOf(id: string): Fault | undefined {
+        const fault = proxy.lost.has(id) ? "lose request" : proxy.faults.shift();
+        if (fault === "lose request") proxy.lost.add(id);
+        if (fault === "lose every answer") proxy.unanswered.add(id);
+        return proxy.unanswered.has(id) ? "lose answer" : fault;
+    }
+
     /** Notes what the app tries to change, and picks what goes wrong with a message. */
     function record(method: string, url: string, type = ""): Fault | undefined {
         if (method === "POST" && url.includes("/media/v3/upload")) {
@@ -141,11 +149,7 @@ export function startProxy(target: string, port: number): Proxy {
         const [, chatId, kind, id] = SEND.exec(url) ?? [];
         if (chatId && kind && id) {
             proxy.sends.push({ chatId: decodeURIComponent(chatId), type: kind, id });
-            const fault = proxy.lost.has(id) ? "lose request" : proxy.faults.shift();
-            if (fault === "lose request") proxy.lost.add(id);
-            if (fault === "lose every answer") proxy.unanswered.add(id);
-            if (proxy.unanswered.has(id)) return "lose answer";
-            return fault;
+            return faultOf(id);
         }
         if (method !== "GET") {
             const what = `${method} ${url.replace(/\?.*/, "").replaceAll(/%[24][^/]*|[!@$][^/]+/g, "…")}`;

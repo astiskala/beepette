@@ -10,7 +10,7 @@ import type { Person, Rich, RichTag } from "./types.ts";
 /** Markers within a line, with the formatting each stands for. The first that matches at a place wins. */
 const INLINE: [RegExp, RichTag | "link" | "url"][] = [
     [/`([^`\n]+)`/u, "code"],
-    [/\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)/u, "link"],
+    [/\[([^[\]\n]+)\]\((https?:\/\/[^\s()]+)\)/u, "link"],
     [/https?:\/\/\S+/u, "url"],
     [/(?<![\p{L}\p{N}\\/*])\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*(?![\p{L}\p{N}\\/*])/u, "b"],
     [/(?<![\p{L}\p{N}\\/~])~~(?=[^\s~])(.+?)(?<=[^\s~])~~(?![\p{L}\p{N}\\/~])/u, "s"],
@@ -35,10 +35,17 @@ const finders = (people: Person[]): Allows["people"] =>
             test: new RegExp(`(?<![\\p{L}\\p{N}])@${escapeRegExp(person.name)}(?![\\p{L}\\p{N}])`, "u"),
         }));
 
-/** Finds the formatting in one line of typed text, starting with whatever comes first. */
-function inline(text: string, allows: Allows): Rich[] {
-    let first: { at: number; length: number; node: Rich } | undefined;
-    for (const { person, test } of allows.people) {
+/** Something found in a line: where it starts, how much of the text it takes up, and what it stands for. */
+interface Find {
+    at: number;
+    length: number;
+    node: Rich;
+}
+
+/** Finds the first mention in a line. */
+function firstMention(text: string, people: Allows["people"]): Find | undefined {
+    let first: Find | undefined;
+    for (const { person, test } of people) {
         const m = test.exec(text);
         if (m && (!first || m.index < first.at)) {
             first = {
@@ -48,19 +55,27 @@ function inline(text: string, allows: Allows): Rich[] {
             };
         }
     }
+    return first;
+}
+
+/** Turns what one of the markers matched into formatting, and reads on between them. An address stays as it is. */
+function formatted(m: RegExpExecArray, kind: RichTag | "link" | "url", allows: Allows): Rich {
+    if (kind === "url") return m[0];
+    const inner = m[1] ?? "";
+    if (kind === "code") return { tag: kind, children: [inner] };
+    const children = inline(inner, allows);
+    return kind === "link" ? { tag: "a", ...(m[2] ? { href: m[2] } : {}), children } : { tag: kind, children };
+}
+
+/** Finds the formatting in one line of typed text, starting with whatever comes first. */
+function inline(text: string, allows: Allows): Rich[] {
+    let first = firstMention(text, allows.people);
     for (const [re, kind] of INLINE) {
         const m = re.exec(text);
         if (!m || (first && m.index >= first.at)) continue;
         const tag = kind === "link" ? "a" : kind;
         if (tag !== "url" && !allows(tag)) continue;
-        const inner = m[1] ?? "";
-        let node: Rich = m[0];
-        if (tag === "code") node = { tag, children: [inner] };
-        else if (tag !== "url") {
-            const href = kind === "link" && m[2] ? { href: m[2] } : {};
-            node = { tag, ...href, children: inline(inner, allows) };
-        }
-        first = { at: m.index, length: m[0].length, node };
+        first = { at: m.index, length: m[0].length, node: formatted(m, kind, allows) };
     }
     if (!first) return text ? [text] : [];
     const before = text.slice(0, first.at);
@@ -198,6 +213,10 @@ export const openText = (text: string, rich: Rich[] | undefined): string =>
 /** The marker to put on both sides of the words. */
 const MARK: Partial<Record<RichTag, string>> = { b: "**", i: "*", s: "~~", code: "`", spoiler: "||" };
 
+/** Writes a link with its words, or only its address if those are the same. */
+const linkAsTyped = (words: string, href: string | undefined): string =>
+    href && href !== words ? `[${words}](${href})` : words;
+
 /** Turns formatted text back into what a person would type, so editing keeps the formatting. */
 export function toMarkers(nodes: Rich[], ordered = false): string {
     return write(nodes, (n, inner, i) => {
@@ -207,7 +226,7 @@ export function toMarkers(nodes: Rich[], ordered = false): string {
         if (n.tag === "mention") return n.person && !inner.startsWith("@") ? `@${inner}` : inner;
         if (n.tag === "pre") return `\`\`\`\n${inner}\n\`\`\``;
         if (n.tag === "quote") return inner.replaceAll(/^/gm, "> ");
-        if (n.tag === "a") return n.href && n.href !== inner ? `[${inner}](${n.href})` : inner;
+        if (n.tag === "a") return linkAsTyped(inner, n.href);
         if (n.tag === "li") return ordered ? `${i + 1}. ${inner}` : `- ${inner}`;
         return n.tag === "ol" ? toMarkers(n.children, true) : inner;
     }).trim();

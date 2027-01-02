@@ -104,6 +104,11 @@ const nameOf = (part: number) => `index ${part}`;
 /** The names of all records that belong to the index. */
 const NAMES = [DEPTH, OLD_DEPTH, EDITS, CLEARED, ...Array.from({ length: PARTS }, (_, i) => nameOf(i))];
 
+/** Every message in the parts that could be read, one at a time. */
+function* messagesIn(parts: (Entry[] | null | undefined)[]): Iterable<Entry> {
+    for (const part of parts) if (part) yield* part;
+}
+
 /** Keeps the index and its encrypted copy together. */
 export class MessageIndex implements SearchDesk {
     private index = new SearchIndex();
@@ -174,13 +179,11 @@ export class MessageIndex implements SearchDesk {
 
     /** Reads one part at a time without flattening or copying the whole index. Older records lack file fields. */
     private *entries(parts: (Entry[] | null | undefined)[], old: Set<string>, current: boolean): Iterable<Entry> {
-        for (const part of parts) {
-            for (const e of part ?? []) {
-                const dropped = this.dropped?.has(e.chatId);
-                if (!current || dropped) this.changed.add(partOf(e.chatId));
-                if (!current) this.depthChanged = true;
-                if (!dropped && !old.has(e.chatId)) yield current ? e : completed(e);
-            }
+        for (const e of messagesIn(parts)) {
+            const dropped = this.dropped?.has(e.chatId);
+            if (!current || dropped) this.changed.add(partOf(e.chatId));
+            if (!current) this.depthChanged = true;
+            if (!dropped && !old.has(e.chatId)) yield current ? e : completed(e);
         }
     }
 
@@ -213,13 +216,18 @@ export class MessageIndex implements SearchDesk {
         for (const e of put) if (this.index.put(e)) this.changed.add(partOf(e.chatId));
         for (const e of edit) if (this.index.edit(e)) this.changed.add(partOf(e.chatId));
         this.editsChanged ||= edit.length + put.length + remove.length + forget.length > 0;
+        this.changeDepth(depth);
+        this.saveSoon();
+    }
+
+    /** Takes in how far each chat reaches now. Without a depth, it starts afresh. */
+    private changeDepth(depth: Change["depth"]): void {
         for (const [id, d] of Object.entries(depth)) {
             if (d) this.depth.set(id, d);
             // Before the saved ones are here, it may still be among them.
             else if (!this.depth.delete(id) && !this.restarted?.add(id)) continue;
             this.depthChanged = true;
         }
-        this.saveSoon();
     }
 
     /** Plans a save, if there is anything to save. */

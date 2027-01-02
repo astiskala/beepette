@@ -18,13 +18,21 @@ interface Entry {
     at: number;
 }
 
+/** Where the lists start that an entry points to. Read one by one, since a damaged record can claim billions. */
+function* listsBelow({ u32 }: ReturnType<typeof reader>, at: number): Generator<number> {
+    const count = u32(at + 4);
+    const from = count > 1 ? u32(at + 8) : at + 8;
+    for (let i = 0; i < count; i++) yield u32(from + i * 4);
+}
+
 /**
  * Goes through the entries of every list in a record: the photo's own, its thumbnail's, and those below another. Throws
  * a `RangeError` at a list that isn't all there. With `lenient` it passes over one that would start outside the record,
  * which no app can read.
  */
 function* entriesOf(tiff: Bytes, lenient = false): Generator<Entry> {
-    const { u16, u32 } = reader(tiff);
+    const read = reader(tiff);
+    const { u16, u32 } = read;
     const lists = new Set([u32(4)]);
     // A set also gives what is added to it on the way, and each list only once.
     for (const list of lists) {
@@ -33,10 +41,7 @@ function* entriesOf(tiff: Bytes, lenient = false): Generator<Entry> {
         for (let at = list + 2; at < end; at += 12) {
             const tag = u16(at);
             yield { tag, at };
-            if (!BELOW.includes(tag)) continue;
-            const count = u32(at + 4);
-            const from = count > 1 ? u32(at + 8) : at + 8;
-            for (let i = 0; i < count; i++) lists.add(u32(from + i * 4));
+            if (BELOW.includes(tag)) for (const below of listsBelow(read, at)) lists.add(below);
         }
         if (!lenient || end + 4 <= tiff.length) lists.add(u32(end));
     }

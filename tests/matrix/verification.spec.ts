@@ -118,6 +118,24 @@ test("compares emojis before trusting this browser and opens history from the ex
     }
 });
 
+test("is verified by the recovery key while nothing new arrives", async ({ page }) => {
+    const proxy = startProxy(SYNAPSE, PROXY_PORT);
+    const world = await createWorld();
+    try {
+        const { composer } = await openLockedChat(page, world);
+        await page.getByRole("button", { name: "Verify", exact: true }).click();
+        await page.getByLabel("Recovery key").fill(world.recoveryKey);
+        await deafen(page, world, proxy);
+        await page.getByRole("dialog").getByRole("button", { name: "Verify", exact: true }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(composer).toBeVisible();
+    } finally {
+        await page.close();
+        proxy.close();
+        for (const client of [world.owner, world.friend, world.bridge]) client.stopClient();
+    }
+});
+
 test("is verified when the other device's last two answers arrive together", async ({ page }) => {
     const proxy = startProxy(SYNAPSE, PROXY_PORT);
     const world = await createWorld();

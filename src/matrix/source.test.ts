@@ -748,7 +748,7 @@ describe("merged chats", () => {
         start();
         expect(await source.merge("Dana", [A, B])).toBe(NEW);
         expect(source.snapshot().merged).toEqual([{ id: NEW, name: "Dana", chatIds: [A, B] }]);
-        expect(writes().map((r) => [r.method, r.path.replace(/.*v3/, "")])).toEqual([["POST", "/createRoom"]]);
+        expect(writes().map((r) => [r.method, r.path.replace(/^.*v3/, "")])).toEqual([["POST", "/createRoom"]]);
         expect(writes()[0]?.body).toMatchObject({
             initial_state: [
                 { type: "m.room.name", content: { name: "Dana" } },
@@ -860,7 +860,7 @@ describe("merged chats", () => {
                 .chats.map((c) => c.id)
                 .sort(),
         ).toEqual([A, B, C]);
-        expect(writes().map((r) => r.path.replace(/.*v3/, ""))).toEqual([
+        expect(writes().map((r) => r.path.replace(/^.*v3/, ""))).toEqual([
             `/rooms/${UNION}/leave`,
             `/rooms/${UNION}/forget`,
         ]);

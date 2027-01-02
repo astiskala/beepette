@@ -41,7 +41,7 @@ export function Help({ onClose }: { onClose: () => void }) {
                                                         <span key={k}>{k}</span>
                                                     ) : (
                                                         <kbd key={k} className="key">
-                                                            {k.replace("Mod", MOD).replace("Alt", ALT)}
+                                                            {k.replace("Mod", () => MOD).replace("Alt", () => ALT)}
                                                         </kbd>
                                                     ),
                                                 )}

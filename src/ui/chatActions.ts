@@ -91,14 +91,46 @@ const editActions = (chat: Chat | undefined): ChatAction[] =>
           ]
         : [];
 
+/** Asks whether to delete a chat, if its network can. */
+const deleteActions = (chat: Chat | undefined): ChatAction[] =>
+    chat?.capabilities.deleteChat && chat.route.state === "clear"
+        ? [
+              {
+                  id: "delete",
+                  icon: Trash2,
+                  label: chat.group ? "Leave and delete" : "Delete chat",
+                  danger: true,
+                  run: () => useUi.setState({ asking: { what: "delete", chatId: chat.id } }),
+              },
+          ]
+        : [];
+
+/** Moves a pinned chat among the others, where there is room to. */
+function pinMoves(source: Source, c: Conversation, order: Conversation[]): ChatAction[] {
+    const pins = order.filter((x) => x.pinOrder !== undefined);
+    const at = pins.findIndex((x) => x.id === c.id);
+    if (at < 0) return [];
+    const earlier = {
+        id: "pin-earlier",
+        icon: ArrowLeft,
+        label: "Move pin earlier",
+        run: () => movePin(source, pins, c, at - 1),
+    };
+    const later = {
+        id: "pin-later",
+        icon: ArrowRight,
+        label: "Move pin later",
+        run: () => movePin(source, pins, c, at + 1),
+    };
+    return [...(at > 0 ? [earlier] : []), ...(at < pins.length - 1 ? [later] : [])];
+}
+
 /** What can be done to a chat, for its menus, the palette and the letter keys alike. */
 export function chatActions(source: Source, c: Conversation, order: Conversation[]): ChatAction[] {
     const pinned = c.pinOrder !== undefined;
     const unread = isUnread(c);
-    const pins = order.filter((x) => x.pinOrder !== undefined);
     // A merged chat would be left with a hole in it.
     const only = c.merged ? undefined : c.chats[0];
-    const at = pins.findIndex((x) => x.id === c.id);
     return [
         {
             id: "archive",
@@ -115,26 +147,7 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
             key: "P",
             run: () => togglePin(source, c),
         },
-        ...(at > 0
-            ? [
-                  {
-                      id: "pin-earlier",
-                      icon: ArrowLeft,
-                      label: "Move pin earlier",
-                      run: () => movePin(source, pins, c, at - 1),
-                  },
-              ]
-            : []),
-        ...(at >= 0 && at < pins.length - 1
-            ? [
-                  {
-                      id: "pin-later",
-                      icon: ArrowRight,
-                      label: "Move pin later",
-                      run: () => movePin(source, pins, c, at + 1),
-                  },
-              ]
-            : []),
+        ...pinMoves(source, c, order),
         {
             id: "unread",
             icon: unread ? MailOpen : Mail,
@@ -160,17 +173,7 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
         ...labelActions(source, c),
         ...editActions(only),
         ...mergeActions(source, c),
-        ...(only?.capabilities.deleteChat && only.route.state === "clear"
-            ? [
-                  {
-                      id: "delete",
-                      icon: Trash2,
-                      label: only.group ? "Leave and delete" : "Delete chat",
-                      danger: true as const,
-                      run: () => useUi.setState({ asking: { what: "delete" as const, chatId: only.id } }),
-                  },
-              ]
-            : []),
+        ...deleteActions(only),
     ];
 }
 

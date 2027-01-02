@@ -43,23 +43,25 @@ export const personIn = (group: Chat | undefined, id: string): Participant | und
         ? group.participants.find((p) => p.id === id && p.role === "person")
         : undefined;
 
+/** Everyone in these chats who has a name, with a key that is the same for one person on one account. */
+const namedIn = (chats: Chat[]): { from: Chat; person: Participant; key: string }[] =>
+    chats.flatMap((from) => {
+        const account = accountOf(from);
+        if (account === undefined) return [];
+        return from.participants
+            .filter((p) => p.role === "person" && hasName(p))
+            .map((person) => ({ from, person, key: JSON.stringify([account, person.id]) }));
+    });
+
 /** People without a direct chat, once per account. Keep the group that identifies each person to the bridge. */
 export function newContacts(chats: Chat[]): { from: Chat; person: Participant }[] {
-    const seen = new Set<string>();
-    const contacts: { from: Chat; person: Participant }[] = [];
     // Count existing chats even when hidden, so starting a chat can't reveal one.
-    for (const group of [false, true]) {
-        for (const from of chats) {
-            const account = accountOf(from);
-            if (from.group !== group || account === undefined || (group && (from.aside || !canStart(from)))) continue;
-            for (const person of from.participants) {
-                if (person.role !== "person" || !hasName(person)) continue;
-                const key = JSON.stringify([account, person.id]);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                if (group) contacts.push({ from, person });
-            }
-        }
+    const seen = new Set(namedIn(chats.filter((c) => !c.group)).map(({ key }) => key));
+    const contacts: { from: Chat; person: Participant }[] = [];
+    for (const { from, person, key } of namedIn(chats.filter((c) => c.group && !c.aside && canStart(c)))) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        contacts.push({ from, person });
     }
     return contacts.toSorted((a, b) => byName(a.person, b.person));
 }

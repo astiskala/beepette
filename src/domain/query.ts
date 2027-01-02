@@ -100,15 +100,18 @@ function placeOf(part: Place["part"], value: string, places: Place[]): string | 
     return fits.length === 1 ? fits[0]?.id : undefined;
 }
 
+/** Who `from:` stands for. In quotation marks it is a name. */
+function senderOf({ value, quoted }: Token): SearchFilter {
+    const word = value.toLowerCase();
+    return !quoted && (word === "me" || word === "others") ? { by: word } : { sender: value };
+}
+
 /** What an operator stands for. Undefined if its value means nothing, or not yet. */
-function meaningOf({ operator, value, quoted }: Token, places: Place[]): SearchFilter | undefined {
+function meaningOf(token: Token, places: Place[]): SearchFilter | undefined {
+    const { operator, value } = token;
     if (!operator || !value) return undefined;
     const word = value.toLowerCase();
-    if (operator === "from") {
-        // In quotation marks it is a name.
-        if (!quoted && (word === "me" || word === "others")) return { by: word };
-        return { sender: value };
-    }
+    if (operator === "from") return senderOf(token);
     if (operator === "has") {
         const kind = HAS.get(word);
         return kind && { kinds: [kind] };

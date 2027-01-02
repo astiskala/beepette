@@ -26,6 +26,13 @@ interface Source {
 /** The words in a text that could be names. */
 const wordsIn = (text: string): string[] => text.match(/\w+/g) ?? [];
 
+/** Joins the lines of a comment, without the star that each can start with. */
+const onOneLine = (comment: string): string =>
+    comment
+        .split("\n")
+        .map((line, i) => (i ? line.trim().replace(/^\*(?!\/) ?/, "") : line.trimEnd()))
+        .join(" ");
+
 /** Takes a file of code apart. The compiler tells comments from strings and markup that only look like them. */
 function take(name: string, text: string): Source {
     const tree = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
@@ -57,7 +64,7 @@ function take(name: string, text: string): Source {
     return {
         tree,
         // A name or a sentence can go on in the next line.
-        comments: ranges.map(([start, end]) => text.slice(start, end).replaceAll(/\s*\n\s*(?:\*(?!\/) ?)?/g, " ")),
+        comments: ranges.map(([start, end]) => onOneLine(text.slice(start, end))),
         words: new Set(wordsIn(code + text.slice(from))),
     };
 }
@@ -99,11 +106,8 @@ const unexplained = ({ tree }: Source): string[] =>
 /** The project's files that comments name and that don't exist. A bare name can be in any folder. */
 const missingFiles = ({ comments }: Source): string[] =>
     comments
-        .flatMap(
-            (c) =>
-                c.replaceAll(/https?:\/\/\S+/g, "").match(/[\w./-]*\w\.(?:tsx?|m?js|css|md|json|ya?ml|toml|sh)\b/g) ??
-                [],
-        )
+        .flatMap((c) => c.replaceAll(/https?:\/\/\S+/g, "").match(/[\w./-]+/g) ?? [])
+        .flatMap((path) => /^.*\w\.(?:tsx?|m?js|css|md|json|ya?ml|toml|sh)\b/.exec(path)?.[0] ?? [])
         .filter((path) => !(path.includes("/") ? files.includes(path) : names.has(path)));
 
 /** The headings that comments quote from a document, as in "Permitted requests" in docs/protocol.md, and that it lacks. */

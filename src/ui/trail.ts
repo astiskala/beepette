@@ -84,28 +84,27 @@ function noteBeside(now: UiState, before: UiState, opened: boolean): void {
     if (results !== before.results && (!results || results.convo === now.selected)) amend({ results });
 }
 
+/** Adds the place the person came to, and drops those that going forward led to. */
+function arrive(convo: string, within: boolean, target: Target | undefined): void {
+    const { places, at } = useTrail.getState();
+    // Closed and opened again, it is still the same place.
+    if (!target && places[at]?.convo === convo) {
+        amend({ within: false });
+        return;
+    }
+    const place: Place = { n: (places[at]?.n ?? 0) + 1, convo, within, ...(target ? { target } : {}) };
+    const next = [...places.slice(0, at + 1), place].slice(-MOST);
+    useTrail.setState({ places: next, at: next.length - 1 });
+    if (entries) history.pushState({ place: (stood = place.n) }, "");
+}
+
 // Watching the state covers every way to a chat: the list, the keys, a search, a quote, a notification or a merge.
 useUi.subscribe((now, before) => {
     if (going) return;
     const opened = now.selected !== before.selected;
     const jumped = now.target !== before.target ? now.target : undefined;
     if (before.selected !== undefined && (opened || jumped)) leave();
-    if (now.selected !== undefined && (opened || jumped)) {
-        const { places, at } = useTrail.getState();
-        // Closed and opened again, it is still the same place.
-        if (!jumped && places[at]?.convo === now.selected) amend({ within: false });
-        else {
-            const place: Place = {
-                n: (places[at]?.n ?? 0) + 1,
-                convo: now.selected,
-                within: before.selected !== undefined,
-                ...(jumped ? { target: jumped } : {}),
-            };
-            const next = [...places.slice(0, at + 1), place].slice(-MOST);
-            useTrail.setState({ places: next, at: next.length - 1 });
-            if (entries) history.pushState({ place: (stood = place.n) }, "");
-        }
-    }
+    if (now.selected !== undefined && (opened || jumped)) arrive(now.selected, before.selected !== undefined, jumped);
     noteBeside(now, before, opened);
 });
 

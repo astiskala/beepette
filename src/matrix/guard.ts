@@ -331,7 +331,8 @@ function describe(rest: string): string {
     const kinds: [RegExp, string][] = [
         [/\/send\//, "send a message"],
         [/\/redact\//, "delete a message"],
-        [/\/receipt\/|\/read_markers$/, "mark as read"],
+        [/\/receipt\//, "mark as read"],
+        [/\/read_markers$/, "mark as read"],
         [/\/typing\//, "typing notice"],
         [/^\/createRoom$/, "create a room"],
         [/\/(leave|forget)$/, "leave a room"],

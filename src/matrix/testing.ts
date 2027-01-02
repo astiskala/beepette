@@ -140,7 +140,10 @@ export function lockFloe(plain: Buffer) {
 /** The parts of a short file as they appear in a message. */
 export function floeFile(text: string) {
     const { key, header, body } = lockFloe(Buffer.from(text));
-    const plain = (b: Uint8Array) => Buffer.from(b).toString("base64").replace(/=+$/, "");
+    const plain = (b: Uint8Array) =>
+        Buffer.from(b)
+            .toString("base64")
+            .replace(/={1,2}$/, "");
     return {
         key: plain(key),
         header: plain(header),

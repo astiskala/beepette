@@ -280,7 +280,10 @@ export async function openFile(client: MatrixClient, file: Json): Promise<Buffer
         hashes: { sha256: string };
     };
     const data = await download(client, url);
-    const sum = createHash("sha256").update(data).digest("base64").replace(/=+$/, "");
+    const sum = createHash("sha256")
+        .update(data)
+        .digest("base64")
+        .replace(/={1,2}$/, "");
     if (sum !== hashes.sha256) throw new Error("Wrong hash");
     const d = createDecipheriv("aes-256-ctr", Buffer.from(key.k, "base64url"), Buffer.from(iv, "base64"));
     return Buffer.concat([d.update(data), d.final()]);
@@ -304,7 +307,7 @@ export async function sendFile(
         body: locked,
     });
     const { content_uri: url } = (await r.json()) as { content_uri: string };
-    const plain = (b: Buffer) => b.toString("base64").replace(/=+$/, "");
+    const plain = (b: Buffer) => b.toString("base64").replace(/={1,2}$/, "");
     const file = {
         v: "v2",
         url,
