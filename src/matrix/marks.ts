@@ -1,4 +1,4 @@
-/** @file What the person set in Beeper beside the chats themselves: labels and reminders. Beepette only reads them. */
+/** @file What the person set in Beeper beside the chats themselves: labels and reminders. This only reads them. */
 
 import * as sdk from "matrix-js-sdk";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
@@ -26,8 +26,8 @@ const isOwn = (room: Room): boolean =>
 const labelOf = (room: Room) =>
     labelIn(obj(createOf(room)?.getContent()), obj(stateOf(room, "com.beeper.label.color")[0]?.getContent()));
 
-/** The labels the person made in Beeper, oldest first. Beepette only shows them. */
-export function labelsOf(client: MatrixClient): Label[] {
+/** The labels the person made in Beeper, oldest first. Only their chats can be changed here. */
+function labelsOf(client: MatrixClient): Label[] {
     return client
         .getRooms()
         .filter((r) => isOwn(r) && labelOf(r))
@@ -114,3 +114,10 @@ export class Reminders {
         this.changed(room.roomId);
     }
 }
+
+/** The labels and reminders as the list needs them. There are no reminders before they are read for the first time. */
+export const marksOf = (client: MatrixClient, reminders: Reminders | undefined) => ({
+    labels: labelsOf(client),
+    reminders: reminders?.read() ?? [],
+    remindersMissing: reminders?.missing() ?? false,
+});

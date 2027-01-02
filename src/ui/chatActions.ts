@@ -11,12 +11,17 @@ import {
     CalendarSearch,
     Mail,
     MailOpen,
+    Pencil,
     Pin,
     PinOff,
+    Search,
+    Tag,
     Trash2,
     type LucideIcon,
 } from "lucide-react";
 import { isUnread, type Conversation } from "../domain/inbox.ts";
+import { canEditGroup } from "../domain/allowed.ts";
+import type { Chat } from "../domain/types.ts";
 import type { Source } from "../source/source.ts";
 import { archive, movePin, neighbour, toggleLow, toggleMute, togglePin, toggleUnread } from "./actions.ts";
 import { mergeActions } from "./merging.ts";
@@ -44,6 +49,47 @@ export const DATE_ACTION: ChatAction = {
     key: "G",
     run: () => useUi.setState({ dialog: "date" }),
 };
+
+/** Searches one chat, which needn't be open and stays unread. */
+export const searchAction = (c: Conversation): ChatAction => ({
+    id: "search",
+    icon: Search,
+    label: "Search this chat",
+    run: () => useUi.setState({ dialog: "search", search: { query: "", here: true, chat: c.id } }),
+});
+
+/** Everything for the open chat. Without `can`, only what changes nothing. */
+export const openActions = (source: Source, c: Conversation, order: Conversation[], can: boolean): ChatAction[] => [
+    searchAction(c),
+    DATE_ACTION,
+    ...(can ? chatActions(source, c, order) : []),
+];
+
+/** Opens the choice of labels, if the person has any. */
+const labelActions = (source: Source, c: Conversation): ChatAction[] =>
+    source.snapshot().labels?.length
+        ? [
+              {
+                  id: "labels",
+                  icon: Tag,
+                  label: "Labels",
+                  run: () => useUi.setState({ asking: { what: "labels", chatId: c.id } }),
+              },
+          ]
+        : [];
+
+/** Opens the form for a group's name and description, if they can be changed. */
+const editActions = (chat: Chat | undefined): ChatAction[] =>
+    chat && canEditGroup(chat)
+        ? [
+              {
+                  id: "edit",
+                  icon: Pencil,
+                  label: "Edit group",
+                  run: () => useUi.setState({ asking: { what: "edit", chatId: chat.id } }),
+              },
+          ]
+        : [];
 
 /** What can be done to a chat, for its menus, the palette and the letter keys alike. */
 export function chatActions(source: Source, c: Conversation, order: Conversation[]): ChatAction[] {
@@ -111,6 +157,8 @@ export function chatActions(source: Source, c: Conversation, order: Conversation
             key: "L",
             run: () => toggleLow(source, c),
         },
+        ...labelActions(source, c),
+        ...editActions(only),
         ...mergeActions(source, c),
         ...(only?.capabilities.deleteChat && only.route.state === "clear"
             ? [

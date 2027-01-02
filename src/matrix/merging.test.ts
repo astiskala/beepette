@@ -30,6 +30,7 @@ const merging = () =>
     new Merging(newGuard(), {
         client: () => client,
         chat,
+        labels: () => [],
         merged: () => merged,
         subscribe: (l) => {
             listeners.add(l);

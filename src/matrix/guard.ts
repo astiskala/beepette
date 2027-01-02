@@ -64,7 +64,10 @@ export interface GuardState {
     starting: Map<string, Check>;
     /** The requests to a bridge that the person is making now. Each may leave once. */
     bridging: Set<BridgeCall>;
-    /** Steps of the merge or split the person asked for, named by `mergeStep`. Leaving a failed new chat is one too. */
+    /**
+     * Steps of the merge, split or change to a label that the person asked for, named by `mergeStep`. Leaving a failed
+     * new chat is one too.
+     */
     merging: Set<string>;
     /** Aborted when this page is done with the account. Cuts off what is under way, and nothing follows. */
     ended: AbortController;
@@ -125,7 +128,7 @@ const REDACT = /^\/rooms\/[^/]+\/redact\/([^/]+)\/[^/]+$/;
 const DOWNLOAD = /^\/_matrix\/client\/v1\/media\/download\/[^/]+\/[^/]+$/;
 /** Uploading a file. */
 const UPLOAD = "/_matrix/media/v3/upload";
-/** Linking a chat to a merged one, or unlinking it. Captures the ids of both rooms. */
+/** Linking a chat to a merged one or a label, or unlinking it. Captures the ids of both rooms. */
 const CHILD = /^\/rooms\/([^/]+)\/state\/m\.space\.child\/([^/]+)$/;
 /** Leaving a room, or forgetting it. Captures its id and which of the two. */
 const LEAVE = /^\/rooms\/([^/]+)\/(leave|forget)$/;
@@ -284,7 +287,7 @@ function isPrivate(body: unknown): boolean {
     return preset === "private_chat" && visibility === "private" && !("invite" in more) && !("invite_3pid" in more);
 }
 
-/** Names a request that makes, changes or ends a merged chat, with the rooms it touches. */
+/** Names a request that makes, changes or ends a merged chat or changes a label, with the rooms it touches. */
 function mergeStep(method: string, rest: string, body: unknown): string | undefined {
     if (method === "POST" && rest === "/createRoom") return isPrivate(body) ? "create" : undefined;
     const [, room, child] = (method === "PUT" ? CHILD.exec(rest) : null) ?? [];

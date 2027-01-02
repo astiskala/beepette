@@ -4,7 +4,8 @@ import type { Conversation as Convo } from "../domain/inbox.ts";
 import { bodyText } from "../domain/preview.ts";
 import { inShort } from "../domain/text.ts";
 import { ConversationFace, Waiting } from "./bits.tsx";
-import { chatActions, DATE_ACTION } from "./chatActions.ts";
+import { ActionItems } from "./ActionItems.tsx";
+import { openActions } from "./chatActions.ts";
 import { Composer } from "./Composer.tsx";
 import { placeName, placesOf, useInbox, useList, useSnapshot, useSource, useTyping } from "./data.ts";
 import { DateDialog } from "./DateDialog.tsx";
@@ -29,7 +30,6 @@ import { DropHint, MenuPanel } from "./Panel.tsx";
 function ChatMenu({ c }: { c: Convo }) {
     const source = useSource();
     const { order } = useList();
-    const letterKeys = useUi((s) => s.letterKeys);
     const can = useSnapshot().changes === "on";
     return (
         <Menu.Root>
@@ -37,13 +37,7 @@ function ChatMenu({ c }: { c: Convo }) {
                 <EllipsisVertical size={18} />
             </Menu.Trigger>
             <MenuPanel align="end" sideOffset={6}>
-                {[DATE_ACTION, ...(can ? chatActions(source, c, order) : [])].map((a) => (
-                    <Menu.Item key={a.id} className={`pick menu-item ${a.danger ? "text-danger" : ""}`} onClick={a.run}>
-                        <a.icon size={15} className={a.danger ? "" : "text-soft"} />
-                        <span className="flex-1">{a.label}</span>
-                        {a.key && letterKeys && <kbd className="key touch:hidden">{a.key}</kbd>}
-                    </Menu.Item>
-                ))}
+                <ActionItems of={openActions(source, c, order, can)} />
             </MenuPanel>
         </Menu.Root>
     );

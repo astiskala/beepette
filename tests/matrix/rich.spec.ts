@@ -747,11 +747,12 @@ test("renames a group, takes someone out, brings them back, and leaves it", asyn
     if (!(await details.isVisible())) await page.getByRole("button", { name: "Details" }).click();
 
     await details.getByRole("button", { name: "Edit group" }).click();
-    await details.getByLabel("Group name").fill("Chess and tea");
-    await details.getByRole("button", { name: "Save" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit group" });
+    await edit.getByLabel("Group name").fill("Chess and tea");
+    await edit.getByRole("button", { name: "Save" }).click();
     const renamed = await find("m.room.name", (c) => c.name === "Chess and tea");
     await answer(group, renamed.getId()!, "SUCCESS");
-    await expect(details.getByRole("button", { name: "Edit group" })).toBeVisible();
+    await expect(edit).toHaveCount(0);
     await expect(row).toContainText("Chess and tea");
 
     await details.getByRole("button", { name: "Farah" }).click();

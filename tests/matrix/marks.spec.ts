@@ -125,8 +125,32 @@ test("follows a label made, changed and deleted in another app", async () => {
     await expect(row(merged)).toBeVisible();
 });
 
-test("wrote nothing about any of it", () => {
-    const writes = [...proxy.writes.keys()].filter((w) => /state\/|snoozed|createRoom|leave|redact/.test(w));
+test("puts a chat under a label made in another app, and takes it out", async () => {
+    const { basic } = world.chats;
+    const { room_id: label } = await world.owner.createRoom({
+        name: "Work",
+        preset: "private_chat" as Loose,
+        creation_content: { type: "m.space", "com.beeper.label": true },
+    });
+    const childNow = () => world.owner.getStateEvent(label, "m.space.child", basic).catch(() => undefined);
+    await expect(page.getByRole("navigation").getByRole("button", { name: /^Label Work/ })).toBeVisible();
+    await row(basic).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Labels" }).click();
+    const work = page.getByRole("dialog", { name: "Labels" }).getByRole("checkbox", { name: "Work" });
+    await work.check();
+    await expect.poll(childNow).toEqual({ via: ["localhost"] });
+    await expect(page.getByRole("dialog", { name: "Labels" }).getByRole("alert")).toHaveCount(0);
+    await work.uncheck();
+    await expect.poll(childNow).toEqual({});
+    await page.keyboard.press("Escape");
+    const links = [...proxy.writes].filter(([what]) => what.includes("m.space.child"));
+    expect(links.map(([, times]) => times)).toEqual([2]);
+});
+
+test("wrote nothing else about any of it", () => {
+    const writes = [...proxy.writes.keys()].filter(
+        (w) => /state\/|snoozed|createRoom|leave|redact/.test(w) && !w.includes("m.space.child"),
+    );
     expect(writes).toEqual([]);
     expect(proxy.sends).toEqual([]);
 });

@@ -6,7 +6,7 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md), and read [docs/architecture.md](docs/
 
 - Sign in to a real account, or write to one, without its owner's approval for that specific action. Use the demo or the local Matrix server.
 - Invent a Beeper endpoint, event type or field. Sources and evidence go in [docs/protocol.md](docs/protocol.md).
-- Get around a limit of the person's Beeper plan, or offer what the free plan lacks. When a limit can't be read, assume the lowest. Reminders, snoozes and labels are read-only.
+- Get around a limit of the person's Beeper plan, or offer what the free plan lacks. When a limit can't be read, assume the lowest. Reminders and snoozes are read-only. Labels can't be made, renamed or deleted, only the chats in them changed.
 - Write your own message encryption. Use matrix-js-sdk.
 - Insert message HTML into the page, load a remote address from a message, or open a received file in the page. Formatted messages go through `src/matrix/html.ts`.
 - Log message text, names, ids or tokens, or put real ones in the repository.

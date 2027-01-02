@@ -125,3 +125,7 @@ export function limitsOf(can: Capabilities): string {
         .filter(Boolean)
         .join(" ");
 }
+
+/** Whether the person may change a group's name or description. */
+export const canEditGroup = ({ group, route, capabilities }: Chat): boolean =>
+    group && route.state === "clear" && !!(capabilities.group?.name ?? capabilities.group?.about);

@@ -3,12 +3,14 @@ import { peopleToAdd } from "../domain/direct.ts";
 import { networkIdOf } from "../domain/inbox.ts";
 import type { Chat, Person } from "../domain/types.ts";
 import { Unseen } from "../source/source.ts";
-import { Face } from "./bits.tsx";
+import { Face, Label } from "./bits.tsx";
 import { Confirm } from "./Confirm.tsx";
 import { placeName, useInbox, useSnapshot, useSource } from "./data.ts";
+import { Modal } from "./Modal.tsx";
 import { say } from "./notice.ts";
 import { elsewhere } from "./requests.ts";
 import { useUi } from "./state.ts";
+import { useTask } from "./useTask.ts";
 
 /** Closes the dialog. */
 const close = () => useUi.getState().set({ asking: undefined });
@@ -132,11 +134,78 @@ function AddSomeone({ chat }: { chat: Chat }) {
     );
 }
 
+/** Changes a group's name and description, whichever the person may change. */
+function EditGroup({ chat }: { chat: Chat }) {
+    const source = useSource();
+    const rules = chat.capabilities.group ?? {};
+    const [name, setName] = useState(chat.name);
+    const [about, setAbout] = useState(chat.about ?? "");
+    const { busy, error, run } = useTask();
+    const [newName, newAbout] = [name.trim(), about.trim()];
+    const change = {
+        ...(rules.name && newName !== chat.name ? { name: newName } : {}),
+        ...(rules.about && newAbout !== (chat.about ?? "") ? { about: newAbout } : {}),
+    };
+    const ready = !busy && newName !== "" && Object.keys(change).length > 0;
+    return (
+        <Modal label="Edit group" onClose={close} className="my-auto w-[min(26rem,calc(100vw-2rem))]">
+            <form
+                className="max-h-[76vh] space-y-3 overflow-y-auto p-5 text-sm font-medium"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (ready) run(() => finish(source.editGroup(chat.id, change), `Changed ${newName}`));
+                }}
+            >
+                <h2 className="text-title font-semibold">Edit group</h2>
+                {rules.name && (
+                    <label className="block">
+                        Group name
+                        <input
+                            data-first
+                            className="field mt-1"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                        />
+                    </label>
+                )}
+                {rules.about && (
+                    <label className="block">
+                        Description
+                        <textarea
+                            rows={3}
+                            className="field mt-1"
+                            value={about}
+                            onChange={(e) => setAbout(e.target.value)}
+                        />
+                    </label>
+                )}
+                <p className="font-normal text-soft">Everyone in the group sees the change.</p>
+                {error && (
+                    <p role="alert" className="font-normal text-danger">
+                        {error}
+                    </p>
+                )}
+                <div className="dialog-buttons">
+                    <button type="button" className="btn" onClick={close}>
+                        Cancel
+                    </button>
+                    <button type="submit" className="btn btn-main" disabled={!ready}>
+                        <Label busy={busy} now="Saving">
+                            Save
+                        </Label>
+                    </button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
 /** The questions about a chat or a group. Shows nothing until one is asked. */
 export function GroupDialogs() {
     const asking = useUi((s) => s.asking);
     const chat = useSnapshot().chats.find((c) => c.id === asking?.chatId);
-    if (!asking || !chat) return null;
+    if (!asking || !chat || asking.what === "labels") return null;
     if (asking.what === "delete") return <DeleteChat chat={chat} />;
+    if (asking.what === "edit") return <EditGroup chat={chat} />;
     return asking.what === "add" ? <AddSomeone chat={chat} /> : <TakeOut chat={chat} person={asking.person} />;
 }

@@ -78,8 +78,9 @@ export interface Snapshot {
     accounts: Account[];
     chats: Chat[];
     merged: MergedChat[];
-    /** Set in Beeper. Beepette only shows them. */
+    /** Made in Beeper. Here only their chats can be changed. */
     labels?: Label[];
+    /** Set in Beeper. Beepette only shows them. */
     reminders?: Reminder[];
     /** Older reminders exist that couldn't be read yet. */
     remindersMissing?: boolean;
@@ -289,6 +290,8 @@ export interface Source {
     merge(name: string, chatIds: string[]): Promise<string>;
     /** Adds one chat to a merged chat or takes it out. Resolves with a way to undo exactly that. */
     regroup(mergedId: string, chatId: string, inside: boolean): Promise<() => Promise<void>>;
+    /** Puts a chat, which may be a merged one, under one of the person's labels or takes it out. */
+    label(labelId: string, chatId: string, on: boolean): Promise<void>;
     /** Ends a merged chat. Its chats stay. Resolves with a way to make it again, which gives its new id. */
     split(mergedId: string): Promise<() => Promise<string>>;
     /** Loads a file and unlocks it if it is encrypted. Rejects with `TooBig` if it is bigger than the limit. */

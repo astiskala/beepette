@@ -1,4 +1,5 @@
-import { Unlink, X } from "lucide-react";
+import { Ellipsis, Unlink, X } from "lucide-react";
+import { Menu } from "@base-ui/react/menu";
 import { useState } from "react";
 import { limitsOf } from "../domain/allowed.ts";
 import type { Conversation } from "../domain/inbox.ts";
@@ -6,35 +7,47 @@ import { networkIdOf } from "../domain/inbox.ts";
 import { blockedReason } from "../domain/route.ts";
 import type { Chat } from "../domain/types.ts";
 import { ConversationFace, Face, LabelBadge, NetworkBadge } from "./bits.tsx";
-import { chatActions } from "./chatActions.ts";
+import { ActionItems } from "./ActionItems.tsx";
+import { openActions } from "./chatActions.ts";
 import { dueTime, reminderText } from "./format.ts";
 import { membersOf, placeName, placesOf, useInbox, useList, useSnapshot, useSource } from "./data.ts";
 import { GroupSettings } from "./GroupSettings.tsx";
 import { useLayout } from "./layout.ts";
 import { attempt, mergeActions, takeOut } from "./merging.ts";
 import { Modal } from "./Modal.tsx";
+import { MenuPanel } from "./Panel.tsx";
 import { PersonMenu } from "./PersonMenu.tsx";
 import { Shared } from "./Shared.tsx";
 import { DefaultRoute } from "./DefaultRoute.tsx";
 import { useUi } from "./state.ts";
 import { TimerSetting } from "./TimerSetting.tsx";
 
+/** The labels the chat has. */
+function Labels({ c }: { c: Conversation }) {
+    const labels = useInbox().labels.filter((l) => c.labels.includes(l.id));
+    if (!labels.length) return null;
+    return (
+        <section className="space-y-2 border-b border-line px-4 py-3 text-sm">
+            <h3 className="font-medium">Labels</h3>
+            {labels.map((l) => (
+                <p key={l.id} className="flex items-center gap-2">
+                    <LabelBadge label={l} size={18} /> <span className="truncate">{l.name}</span>
+                </p>
+            ))}
+        </section>
+    );
+}
+
 /** What the person set in Beeper. It can only be changed there. */
 function FromBeeper({ c }: { c: Conversation }) {
-    const labels = useInbox().labels.filter((l) => c.labels.includes(l.id));
     const { remindersMissing } = useSnapshot();
-    if (!labels.length && !c.snoozedUntil && !c.remindAt && !remindersMissing) return null;
+    if (!c.snoozedUntil && !c.remindAt && !remindersMissing) return null;
     return (
         <section className="space-y-2 border-b border-line px-4 py-3 text-sm">
             <h3 className="font-medium">Set in Beeper</h3>
             {c.snoozedUntil && <p>Snoozed until {dueTime(c.snoozedUntil)}</p>}
             {c.remindAt && <p>{reminderText(c.remindAt)}</p>}
             {remindersMissing && <p className="text-soft">Some older reminders couldn't be read yet.</p>}
-            {labels.map((l) => (
-                <p key={l.id} className="flex items-center gap-2">
-                    <LabelBadge label={l} size={18} /> <span className="truncate">{l.name}</span>
-                </p>
-            ))}
         </section>
     );
 }
@@ -80,7 +93,7 @@ export function Details({ c }: { c: Conversation }) {
     );
 }
 
-/** The changes worth having at hand here. The chat's menu has the rest. */
+/** The changes worth having at hand here. The menu beside them has the rest. */
 const AT_HAND = ["pin", "mute", "archive"];
 
 /** The chat's picture and name, with the most useful actions. */
@@ -89,29 +102,36 @@ function Heading({ c, onAction }: { c: Conversation; onAction: (() => void) | un
     const { dir } = useInbox();
     const { order } = useList();
     const on = useSnapshot().changes === "on";
-    const actions = on ? chatActions(source, c, order) : [];
+    const actions = openActions(source, c, order, on);
     return (
         <section className="flex flex-col items-center border-b border-line px-4 pt-5 pb-3 text-center">
             <ConversationFace c={c} size={64} />
             <h3 className="mt-3 max-w-full text-base font-semibold wrap-anywhere">{c.name}</h3>
             <p className="text-sm text-soft">{placesOf(c, dir).full}</p>
-            {on && (
-                <div className="mt-3 grid w-full grid-cols-3 gap-1">
-                    {AT_HAND.flatMap((id) => actions.find((a) => a.id === id) ?? []).map((a) => (
-                        <button
-                            key={a.id}
-                            type="button"
-                            className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs hover:bg-hover"
-                            onClick={() => {
-                                if (a.id === "archive") onAction?.();
-                                a.run();
-                            }}
-                        >
-                            <a.icon size={18} className="text-soft" /> {a.label}
-                        </button>
-                    ))}
-                </div>
-            )}
+            <div className={`mt-3 grid w-full gap-1 ${on ? "grid-cols-4" : ""}`}>
+                {AT_HAND.flatMap((id) => actions.find((a) => a.id === id) ?? []).map((a) => (
+                    <button
+                        key={a.id}
+                        type="button"
+                        aria-label={a.label}
+                        className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs hover:bg-hover"
+                        onClick={() => {
+                            if (a.id === "archive") onAction?.();
+                            a.run();
+                        }}
+                    >
+                        <a.icon size={18} className="text-soft" /> {a.short ?? a.label}
+                    </button>
+                ))}
+                <Menu.Root>
+                    <Menu.Trigger className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs hover:bg-hover">
+                        <Ellipsis size={18} className="text-soft" /> More
+                    </Menu.Trigger>
+                    <MenuPanel align="end" sideOffset={4}>
+                        <ActionItems of={actions} before={onAction} />
+                    </MenuPanel>
+                </Menu.Root>
+            </div>
         </section>
     );
 }
@@ -178,6 +198,7 @@ function Content({ c, onClose, onAction }: { c: Conversation; onClose: () => voi
                     {c.missing === 1 ? "One chat" : `${c.missing} chats`} in this merged chat can't be shown here.
                 </p>
             )}
+            <Labels c={c} />
             <FromBeeper c={c} />
             {on && c.merged && <DefaultRoute c={c} />}
             {membersOf(c, dir).map((chat) => {

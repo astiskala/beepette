@@ -14,7 +14,7 @@ import { newGuard, type GuardState } from "./guard.ts";
 import { withoutExpired, type Saved } from "./saved.ts";
 import { Expiry, LatestMessages } from "./latest.ts";
 import { load } from "./media.ts";
-import { labelsOf, Reminders } from "./marks.ts";
+import { marksOf, Reminders } from "./marks.ts";
 import { Merging } from "./merging.ts";
 import { Lookups } from "./lookups.ts";
 import type { SearchDesk } from "./messageIndex.ts";
@@ -116,6 +116,7 @@ export class MatrixSource implements Source {
         this.merging = new Merging(guard, {
             ...shared,
             merged: () => this.snap.merged,
+            labels: () => this.snap.labels ?? [],
             refresh: () => this.touchAll(),
         });
         this.searchCare = new Searching(desk, {
@@ -294,9 +295,7 @@ export class MatrixSource implements Source {
             ...this.snap,
             ...directory,
             merged: rooms.mergedChats(client),
-            labels: labelsOf(client),
-            reminders: this.reminders?.read() ?? [],
-            remindersMissing: this.reminders?.missing() ?? false,
+            ...marksOf(client, this.reminders),
             unsent: this.outbox.size || undefined,
             outbox: this.unsent.list(me, directory),
             first: undefined,
@@ -434,6 +433,9 @@ export class MatrixSource implements Source {
     regroup(...args: Parameters<Source["regroup"]>): ReturnType<Source["regroup"]> {
         return this.merging.regroup(...args);
     }
+
+    /** Puts a chat under a label or takes it out. */
+    readonly label: Source["label"] = (...args) => this.merging.label(...args);
 
     /** Splits a merged chat. Returns a way to make it again. */
     split(...args: Parameters<Source["split"]>): ReturnType<Source["split"]> {
