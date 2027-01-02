@@ -370,7 +370,8 @@ export class Connection {
         const crypto = this.client.getCrypto();
         for (let i = 0; i < 10; i++) {
             this.guard.ended.signal.throwIfAborted();
-            await crypto?.getUserDeviceInfo([this.who.userId], true);
+            // Of the library's calls, only this one asks the server again. Others wait until a sync mentions the change.
+            await crypto?.userHasCrossSigningKeys().catch(none);
             if (await this.checkVerified()) return;
             await new Promise((r) => setTimeout(r, 1000));
         }
