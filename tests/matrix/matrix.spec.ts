@@ -286,7 +286,8 @@ test("a message that did arrive before a reload is recognised", async () => {
     await expect(bubble("Arrived unseen")).toContainText("May not be sent");
     const tries = proxy.sends.length;
     await page.reload();
-    await row(world.chats.merged).click();
+    // The chats can still change places, and a click that one moves away from opens nothing.
+    await row(world.chats.merged).press("Enter");
     await expect(bubble("Arrived unseen")).toContainText("May not be sent");
     proxy.deaf = false;
     await live();
