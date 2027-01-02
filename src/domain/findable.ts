@@ -41,6 +41,8 @@ export interface Entry extends About {
     link?: true;
     /** Parts of its words are covered in the chat, so they only show when someone searches for them. */
     spoils?: true;
+    /** It came unencrypted in an encrypted chat. */
+    unencrypted?: true;
     /** When a disappearing message must be gone. */
     until?: number;
     /** Its author's id. Only they can change it. */
@@ -92,6 +94,7 @@ export function entryOf(m: Message, about: About = {}): Entry | undefined {
         ...(m.mine ? { mine: true } : {}),
         ...(sticker ? { sticker } : {}),
         ...("rich" in m.body && holdsSpoiler(m.body.rich) ? { spoils: true } : {}),
+        ...(m.unencrypted ? { unencrypted: true } : {}),
         ...(kind ? { kind } : {}),
         ...(linksIn(m.body).length ? { link: true } : {}),
         ...(until === undefined ? {} : { until }),

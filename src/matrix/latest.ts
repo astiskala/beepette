@@ -21,7 +21,7 @@ const LONGEST_WAIT = 2 ** 31 - 1;
 /** The events in what is loaded that delete a message, by the id of that message. It may not be loaded itself. */
 function removalsIn(room: Room): Map<string, MatrixEvent> {
     const events = room.getLiveTimeline().getEvents();
-    const removals = events.filter((e) => e.getType() === "m.room.redaction");
+    const removals = events.filter((e) => e.getWireType() === "m.room.redaction");
     return new Map(
         removals.flatMap((e) => {
             const id = str(e.event.redacts) ?? str(obj(e.getContent()).redacts);

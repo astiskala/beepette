@@ -62,6 +62,7 @@ export function Status({ m, group, remindAt }: { m: Message; group: boolean; rem
                     <AlarmClock size={13} aria-hidden /> <span>{reminderText(remindAt)}</span>
                 </span>
             )}
+            {m.unencrypted && <span>Not encrypted</span>}
             {m.edited && <span>Edited</span>}
             {m.outdated && <span>Edited, but the new version can't be read yet</span>}
             {m.disappears && (

@@ -92,11 +92,32 @@ test("formatting arrives as Matrix HTML, and plain text stays plain", async () =
     expect(plain.getContent()).not.toHaveProperty("format");
 });
 
+test("marks a message that isn't encrypted, and ignores such an edit", async () => {
+    const sealed = await say(world.friend, chat(), "Sealed words");
+    await expect(bubble("Sealed words")).toBeVisible();
+    const send = (content: object) =>
+        fetch(`${SYNAPSE}/_matrix/client/v3/rooms/${chat()}/send/m.room.message/${crypto.randomUUID()}`, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${world.friend.getAccessToken()}` },
+            body: JSON.stringify({ msgtype: "m.text", ...content }),
+        });
+    await send({
+        body: "* Forged words",
+        "m.new_content": { msgtype: "m.text", body: "Forged words" },
+        "m.relates_to": { rel_type: "m.replace", event_id: sealed },
+    });
+    await send({ body: "Open words" });
+    await expect(bubble("Open words")).toContainText("Not encrypted");
+    await expect(bubble("Sealed words")).toBeVisible();
+    await expect(bubble("Sealed words")).not.toContainText("Not encrypted");
+    await expect(bubble("Forged words")).toHaveCount(0);
+});
+
 test("shows someone else's formatting, and nothing dangerous in it", async () => {
     await world.friend.sendHtmlMessage(
         chat(),
         "fallback",
-        `<mx-reply>old quote</mx-reply><h1>Plan</h1><p>See <a href="https://evil.example/x">https://bank.example</a>
+        `<mx-reply>old quote</mx-reply><h1>Plan</h1><p>See <a href="https://evil.example/x">https://bank.example?login=1</a>
         <a href="javascript:window.hacked=1">click</a> <span data-mx-spoiler>the end</span></p>
         <img src="https://tracker.example/x.png" onerror="window.hacked=1" alt="cat">
         <script>window.hacked=1</script><style>*{display:none}</style><iframe src="https://evil.example"></iframe>
@@ -105,7 +126,7 @@ test("shows someone else's formatting, and nothing dangerous in it", async () =>
     const b = bubble("Plan");
     await expect(b).toBeVisible();
     await expect(b.getByRole("link")).toHaveCount(1);
-    await expect(b.getByRole("link")).toHaveText("https://bank.example (goes to evil.example)");
+    await expect(b.getByRole("link")).toHaveText("https://bank.example?login=1 (goes to evil.example)");
     await expect(b).toContainText("cat");
     await expect(b).toContainText("cell");
     for (const hidden of ["old quote", "hacked", "display", "the end"]) await expect(b).not.toContainText(hidden);

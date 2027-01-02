@@ -41,6 +41,7 @@ const same = (a: Entry, b: Entry) =>
     a.answers === b.answers &&
     a.names === b.names &&
     a.spoils === b.spoils &&
+    a.unencrypted === b.unencrypted &&
     a.link === b.link;
 
 /** Every searchable message in memory. Reading through all of them is fast enough, and finds parts of words. */

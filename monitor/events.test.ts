@@ -231,4 +231,8 @@ test("classifies blocked connections without storing paths, query strings or pol
         assert.equal(batch[0].policy, "listed");
         assert.ok(!JSON.stringify(batch).includes("secret"));
     }
+    const near =
+        "connect-src https://matrix.beeper.com.evil.example https://evil.example/https://matrix.beeper.com 'self'";
+    const [other] = await reports(report("https://matrix.beeper.com", { originalPolicy: near }));
+    assert.equal(other?.policy, "unlisted");
 });

@@ -101,6 +101,35 @@ describe("removing where a photo was taken", () => {
         const cut = exif([{ entries: [upright, [0x8825, 4, 1, 38]] }, { entries: [[2, 5, 3, 5000]] }]);
         for (const bad of [beyond, cut]) expect(secrets(withoutPlace(jpeg(bad)))).toBe(0);
     });
+    it("blanks a damaged record even if the damage comes before the place", () => {
+        const long = exif([{ entries: [upright] }]);
+        // The list claims more entries than the record has room for.
+        long[4 + 6 + 8] = 99;
+        expect(secrets(withoutPlace(jpeg(long)))).toBe(0);
+    });
+    it("keeps a record whose link to a next list is missing or leads nowhere", () => {
+        const astray = jpeg(exif([{ entries: [upright], next: 9000 }]));
+        const ended = jpeg(segment(0xe1, exif([{ entries: [upright] }]).slice(4, 4 + 6 + 22)));
+        for (const photo of [astray, ended]) expect(withoutPlace(photo)).toBe(photo);
+    });
+    it.each<[string, { entries: Entry[] }[]]>([
+        [
+            "a list below another",
+            [{ entries: [[330, 4, 1, 26]] }, { entries: [[0x8825, 4, 1, 44]] }, { entries: [latitude] }],
+        ],
+        [
+            "the camera's settings",
+            [{ entries: [[0x8769, 4, 1, 26]] }, { entries: [[0x8825, 4, 1, 44]] }, { entries: [latitude] }],
+        ],
+        ["XMP", [{ entries: [upright, [700, 1, 24, 200]] }]],
+        ["IPTC", [{ entries: [[33723, 7, 24, 200]] }]],
+        ["Photoshop's records", [{ entries: [[34377, 1, 24, 200]] }]],
+    ])("finds the place inside EXIF in %s, and keeps the rest", (_, lists) => {
+        const before = jpeg(exif(lists));
+        const after = withoutPlace(before);
+        expect([secrets(before), secrets(after)]).toEqual([24, 0]);
+        expect(after.slice(0, 34)).toEqual(before.slice(0, 34));
+    });
     it("doesn't fail on a file that is cut short", () => {
         const whole = jpeg(withPlace(), xmp);
         for (let n = 0; n < whole.length; n++) expect(withoutPlace(whole.slice(0, n)).length).toBe(n);

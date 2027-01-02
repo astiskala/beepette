@@ -38,6 +38,8 @@ Your password is used once to sign in. To verify the browser, compare emojis wit
 
 Matrix does not encrypt reactions, chat names or membership, so Beeper's server can read them.
 
+A message that arrives unencrypted in an encrypted chat is marked "Not encrypted", because Beeper's server could have written it in anyone's name. An unencrypted edit of an encrypted message is ignored.
+
 ## Data stored in the browser
 
 | Data                                                                            | Protection                                                                     |

@@ -335,6 +335,8 @@ export interface Message {
     edited?: boolean;
     /** Its author changed it again, but that edit is still locked. */
     outdated?: true;
+    /** It came unencrypted in an encrypted chat, so nothing proves who wrote it. */
+    unencrypted?: true;
     /** The network deletes it later. The time is known only when it runs from sending. */
     disappears?: { at?: number };
     replyTo?: { id: string; senderName: string; text: string };
