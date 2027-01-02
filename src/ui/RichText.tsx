@@ -1,9 +1,15 @@
 import { useState, type ReactNode } from "react";
 import type { Rich } from "../domain/types.ts";
-import { linksIn } from "./links.ts";
+import { elsewhere, linksIn } from "./links.ts";
 
 const LINK = "text-accent underline underline-offset-2";
 const external = { target: "_blank", rel: "noreferrer noopener" } as const;
+
+/** Says where a link really goes, if its words name another site. */
+function Destination({ words, href }: { words: string; href: string }) {
+    const host = elsewhere(words, href);
+    return host && ` (goes to ${host})`;
+}
 
 /** Shows text with its web addresses as links. Nothing from a message is ever treated as HTML. */
 function Linked({ text }: { text: string }) {
@@ -14,6 +20,7 @@ function Linked({ text }: { text: string }) {
             text.slice(at, from),
             <a key={from} href={url} {...external} className={LINK}>
                 {url}
+                <Destination words={url} href={url} />
             </a>,
         );
         at = to;
@@ -26,19 +33,14 @@ const words = (nodes: Rich[]): string => nodes.map((n) => (typeof n === "string"
 /** The host of an address, or nothing if it isn't one. */
 const hostOf = (address: string) => (URL.canParse(address) ? new URL(address).host : "");
 
-/** A link whose words look like another address says where it really goes. */
+/** A link with words of its own. */
 function Link({ href, children }: { href: string; children: Rich[] }) {
     const text = words(children).trim();
-    const host = hostOf(href);
-    const claims = /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?$/i.test(text)
-        ? hostOf(/^https?:/i.test(text) ? text : `https://${text}`)
-        : "";
-    const misleading = claims && host && claims.replace(/^www\./, "") !== host.replace(/^www\./, "");
     return (
         <a href={href} title={href} {...external} className={LINK}>
             {/* Links inside links aren't allowed, so the words stay plain. */}
-            {text || host}
-            {misleading && ` (goes to ${host})`}
+            {text || hostOf(href)}
+            <Destination words={text} href={href} />
         </a>
     );
 }

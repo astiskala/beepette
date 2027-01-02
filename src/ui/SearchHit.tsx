@@ -8,7 +8,7 @@ import { listTime } from "./format.ts";
 import { KINDS } from "./searchParts.ts";
 
 /** What kind of file a message is, by its picture or, without any words, by name too. A sticker has only its name. */
-export function MessageKind({ hit }: { hit: Entry }) {
+function FileKind({ hit }: { hit: Entry }) {
     if (hit.sticker) return "Sticker";
     const kind = KINDS.find((k) => k.id === hit.kind);
     if (!kind) return null;
@@ -20,6 +20,14 @@ export function MessageKind({ hit }: { hit: Entry }) {
         </>
     );
 }
+
+/** What to know about a message before its words: that it came unencrypted, and what kind of file it is. */
+export const MessageKind = ({ hit }: { hit: Entry }) => (
+    <>
+        {hit.unencrypted && "Not encrypted: "}
+        <FileKind hit={hit} />
+    </>
+);
 
 /** One message that was found, with its chat unless only that one was searched. */
 export function SearchHit({ hit, c, query, scoped }: { scoped: boolean; hit: Entry; c: Conversation; query: string }) {

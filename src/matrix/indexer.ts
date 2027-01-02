@@ -11,7 +11,8 @@ import { entryOf, type Narrow } from "../domain/findable.ts";
 import type { Activity } from "../source/source.ts";
 import { coveredBy, keptOf, type Reach } from "./covered.ts";
 import { lasts, stateOf } from "./readable.ts";
-import { aboutMe, disappears, editIn, isLocked, isMessage, isUnreadable, toMessage } from "./messages.ts";
+import { editOf, isLocked, mayChange } from "./edits.ts";
+import { aboutMe, disappears, editIn, isMessage, isUnreadable, toMessage } from "./messages.ts";
 import { noChange, type Change, type Depth, type Goal, type Results, type SearchDesk } from "./messageIndex.ts";
 import { UnreadMessages } from "./unread.ts";
 
@@ -165,7 +166,8 @@ export class Indexer {
         this.seen.set(e, state);
         const chatId = room.roomId;
         const id = e.getId() ?? "";
-        if (e.getType() === "m.room.redaction") {
+        // The server can't check a deletion that came inside an encrypted message, so that isn't one.
+        if (e.getWireType() === "m.room.redaction") {
             const gone = str(e.event.redacts) ?? str(obj(e.getContent()).redacts);
             if (!gone) return;
             this.gone.add(`${chatId} ${gone}`);
@@ -196,6 +198,8 @@ export class Indexer {
     private mayKeep(room: Room, of: string, edit: MatrixEvent): boolean {
         if (this.gone.has(`${room.roomId} ${of}`)) return false;
         const target = room.findEventById(of);
+        // Of a message that isn't loaded, only the chat tells that it was encrypted.
+        if (target ? !mayChange(edit, target) : room.hasEncryptionStateEvent() && !edit.isEncrypted()) return false;
         return target && !isLocked(target) ? !target.isRedacted() && lasts(target) : !disappears(edit);
     }
 
@@ -205,7 +209,7 @@ export class Indexer {
         const m = toMessage(room, e, me, true);
         const entry = entryOf(m, aboutMe(room, e, me));
         if (!entry) return;
-        const version = m.edited && e.replacingEvent();
+        const version = m.edited && editOf(e);
         if (version) entry.edit = { id: version.getId() ?? "", at: version.getTs() };
         this.change((c) => c.put.push(entry));
     }

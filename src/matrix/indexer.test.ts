@@ -6,8 +6,22 @@ import type { Json } from "../beeper/formats.ts";
 import { SearchIndex } from "../domain/search.ts";
 import { Filling } from "./filling.ts";
 import { Indexer } from "./indexer.ts";
+import { deletedIn } from "./latest.ts";
 import type { Change, Depth, SearchDesk } from "./messageIndex.ts";
-import { bridged, CHAT, FRIEND, ME, people, raw, receive, STRANGER, testClient, testRoom, text } from "./testing.ts";
+import {
+    bridged,
+    CHAT,
+    FRIEND,
+    ME,
+    people,
+    raw,
+    receive,
+    state,
+    STRANGER,
+    testClient,
+    testRoom,
+    text,
+} from "./testing.ts";
 
 let client: MatrixClient;
 let index: SearchIndex;
@@ -101,6 +115,28 @@ describe("feeding the index", () => {
         await chatWith([raw("m.room.redaction", FRIEND, { redacts: "$old" }, { redacts: "$old" })]);
         await read();
         expect(texts()).toEqual([]);
+    });
+    it("takes no deletion that is hidden inside an encrypted message", async () => {
+        const said = text(FRIEND, "kept");
+        const room = await chatWith([said]);
+        const hidden = new sdk.MatrixEvent(raw("m.room.redaction", FRIEND, { redacts: said.event_id }));
+        hidden.makeEncrypted("m.room.encrypted", {}, "", "");
+        await room.addLiveEvents([hidden], { addToState: false });
+        await read();
+        expect([texts(), deletedIn(room).size]).toEqual([["kept"], 0]);
+    });
+    it("keeps the words of an encrypted message when an unencrypted edit arrives", async () => {
+        const [said, old] = [text(FRIEND, "kept"), text(FRIEND, "old")];
+        const room = await chatWith([state("m.room.encryption", {}), said]);
+        room.findEventById(String(said.event_id))?.makeEncrypted("m.room.encrypted", {}, "", "");
+        await receive(room, [edit(FRIEND, said, "changed"), edit(FRIEND, old, "changed")]);
+        await read();
+        expect([texts(), index.waiting()]).toEqual([["kept"], []]);
+    });
+    it("marks what came unencrypted in an encrypted chat", async () => {
+        await chatWith([state("m.room.encryption", {}), text(FRIEND, "open")]);
+        await read();
+        expect(index.in(CHAT)).toMatchObject([{ text: "open", unencrypted: true }]);
     });
     it("keeps a disappearing message until its time, and leaves out one without a known time", async () => {
         const timed = (body: string, timer: Json) => text(FRIEND, body, { "com.beeper.disappearing_timer": timer });

@@ -86,4 +86,4 @@ export const hasItems = (m: Message, can: Allowed, threaded: boolean): boolean =
 
 /** Whether there is something to say under a message in the middle of a run. */
 export const needsStatus = (m: Message, bad: boolean): boolean =>
-    m.queuedId !== undefined || bad || !!m.edited || !!m.outdated || !!m.disappears;
+    m.queuedId !== undefined || bad || !!m.edited || !!m.outdated || !!m.unencrypted || !!m.disappears;
