@@ -25,7 +25,7 @@ const power = (mine: number) =>
 let requests: { path: string; body: Json }[];
 /** The chats that a bridge was told are being viewed. */
 let views: string[];
-/** How the bridge answers that, and how the server answers what is sent. */
+/** How the bridge answers that, or 0 if its answer is lost, and how the server answers what is sent. */
 let [viewing, sending] = [200, 200];
 let client: MatrixClient;
 let guard: GuardState;
@@ -61,8 +61,10 @@ beforeEach(() => {
     const answer: typeof fetch = (input, init) => {
         const path = decodeURIComponent(new URL(input instanceof Request ? input.url : input).pathname);
         if (init?.method === "PUT") requests.push({ path, body: JSON.parse(init.body as string) as Json });
-        if (path.includes("/viewing_chat/")) views.push(path);
-        const status = (path.includes("/viewing_chat/") && viewing) || (path.includes("/send/") && sending) || 200;
+        const isView = path.includes("/viewing_chat/");
+        if (isView) views.push(path);
+        if (isView && !viewing) return Promise.reject(new TypeError("lost"));
+        const status = (isView && viewing) || (path.includes("/send/") && sending) || 200;
         const refusal = { errcode: status === 403 ? "M_FORBIDDEN" : "M_NOT_FOUND" };
         const answered = path.includes("/state/") ? { event_id: "$set" } : { event_id: "$sent", chunk: [] };
         const body = JSON.stringify(status === 200 ? answered : refusal);
@@ -170,12 +172,19 @@ describe("deleting a chat", () => {
         const rights = (level: number) =>
             state("m.room.power_levels", { events_default: 42, events: { "com.beeper.delete_chat": level } });
 
-        it("has the bridge bring the rights up to date first", async () => {
+        it.each([
+            ["", 200],
+            [", also when it answers with an error", 500],
+            [", also when its answer is lost", 0],
+        ])("has the bridge bring the rights up to date first%s", async (_when, status) => {
+            viewing = status;
             const room = await open(named, features(ALL), rights(95));
             expect(can()).toMatchObject({ deleteChat: true });
             const done = source.deleteChat(CHAT);
             await vi.waitFor(() => expect(views).toHaveLength(1));
             expect(views[0]).toContain(`com.beeper.bridge/telegram/_matrix/provision/v3/viewing_chat/${CHAT}`);
+            // Long enough for the answer to be read.
+            await new Promise((r) => setTimeout(r, 50));
             expect(requests).toEqual([]);
             await arrive(room, [rights(0)]);
             await vi.waitFor(() => expect(requests).toHaveLength(1));

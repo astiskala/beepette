@@ -73,14 +73,17 @@ async function refreshRights({ client, guard, room, subscribe }: At, stop: () =>
     const name = rooms.bridgesOf(room)[0]?.places.at(-1);
     const prefix = name === undefined ? undefined : bridgeAddress(name);
     if (!prefix) return;
-    try {
-        await viewChat({ client, guard, prefix, stop }, room.roomId);
-    } catch (e) {
-        // Not every bridge can do this. The server still decides about the deletion.
-        if (e instanceof MatrixError) return;
-        throw e;
-    }
-    await untilSeen(subscribe, () => rooms.mayDelete(room), REFRESH).catch((e: unknown) => {
+    const given = untilSeen(subscribe, () => rooms.mayDelete(room), REFRESH);
+    const asked = viewChat({ client, guard, prefix, stop }, room.roomId).then(
+        () => given,
+        (e: unknown) => {
+            if (e instanceof Blocked) throw e;
+            // Not every bridge can do this. After any other error it may have begun, so the wait goes on.
+            return e instanceof MatrixError && (e.httpStatus ?? 500) < 500 ? undefined : given;
+        },
+    );
+    // Without the right, the server still decides about the deletion.
+    await Promise.race([given, asked]).catch((e: unknown) => {
         if (!(e instanceof Unseen)) throw e;
     });
 }
